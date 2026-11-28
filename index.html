@@ -10,10 +10,10 @@
 /* VOICE: chaleureux, digne, direct — on demande un geste généreux sans culpabiliser
    IDEA: une carte de don remise de main en main lors d'une soirée
    PICTURE: le formulaire lui-même, une colonne calme ; le montant et son coût réel en grand
-   COLOUR and TYPE: blanc chaud, vert olive profond, rouge pastèque en accent ; Outfit + Inter
+   COLOUR and TYPE: bleu IMAR #014b94 et blanc, charte de l'association ; Outfit + Inter
    LAYOUT: colonne unique 560px, barre de validation collante en bas */
 :root{color-scheme:light;
---bg:#fbfaf7;--card:#ffffff;--ink:#16201a;--mute:#5d6a62;--line:#e3e6e1;--olive:#1e5b3a;--olive-ink:#ffffff;--soft:#eef5f0;--red:#c8243a;--err:#b3261e}
+--bg:#f5f7fb;--card:#ffffff;--ink:#16201a;--mute:#5d6a62;--line:#e3e6e1;--olive:#014b94;--olive-ink:#ffffff;--soft:#eaf1fa;--red:#014b94;--err:#b3261e}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
 .top{background:var(--olive);color:var(--olive-ink);padding:28px max(5vw,18px) 64px}
@@ -43,7 +43,7 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 .field{margin-bottom:14px}
 .field[hidden]{display:none}
 .field label{display:block;font-weight:600;font-size:14px;margin-bottom:6px}
-.field label i{color:var(--red);font-style:normal}
+.field label i{color:#c8243a;font-style:normal}
 .field label small{font-weight:400;color:var(--mute)}
 .field input{width:100%;font:16px Inter,sans-serif;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;min-height:48px}
 .field input:focus{outline:3px solid color-mix(in srgb,var(--olive) 30%,transparent);border-color:var(--olive)}
@@ -102,7 +102,7 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 .step{display:none}.step.on{display:block}
 .spin{width:54px;height:54px;border-radius:50%;border:5px solid var(--soft);border-top-color:var(--olive);margin:34px auto 14px;animation:rot .8s linear infinite}
 @keyframes rot{to{transform:rotate(360deg)}}
-.check{width:96px;height:96px;border-radius:50%;background:#1f9d55;margin:10px auto 16px;display:grid;place-items:center;animation:pop .4s cubic-bezier(.2,1.6,.4,1)}
+.check{width:96px;height:96px;border-radius:50%;background:var(--olive);margin:10px auto 16px;display:grid;place-items:center;animation:pop .4s cubic-bezier(.2,1.6,.4,1)}
 @keyframes pop{from{transform:scale(.4);opacity:0}}
 .center{text-align:center}
 .center h3{font:800 26px/1.15 Outfit,sans-serif;margin:0 0 8px;text-wrap:balance}
@@ -118,7 +118,7 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 </head>
 <body>
 <header class="top"><div class="in">
-<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="rgba(255,255,255,.12)"/><path d="M14 46 C26 40 38 30 50 16" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round"/><g fill="currentColor"><ellipse cx="22" cy="38" rx="7" ry="3" transform="rotate(-50 22 38)"/><ellipse cx="30" cy="40" rx="7" ry="3" transform="rotate(20 30 40)"/><ellipse cx="32" cy="29" rx="7" ry="3" transform="rotate(-55 32 29)"/><ellipse cx="40" cy="30" rx="7" ry="3" transform="rotate(15 40 30)"/><ellipse cx="42" cy="21" rx="6" ry="2.6" transform="rotate(-60 42 21)"/></g><circle cx="47" cy="25" r="3.2" fill="#ff6b7d"/></svg>
+<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="rgba(255,255,255,.12)"/><path d="M14 46 C26 40 38 30 50 16" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round"/><g fill="currentColor"><ellipse cx="22" cy="38" rx="7" ry="3" transform="rotate(-50 22 38)"/><ellipse cx="30" cy="40" rx="7" ry="3" transform="rotate(20 30 40)"/><ellipse cx="32" cy="29" rx="7" ry="3" transform="rotate(-55 32 29)"/><ellipse cx="40" cy="30" rx="7" ry="3" transform="rotate(15 40 30)"/><ellipse cx="42" cy="21" rx="6" ry="2.6" transform="rotate(-60 42 21)"/></g></svg>
 <div><h1>Soirée de solidarité Gaza</h1><p>Don direct · reçu fiscal envoyé par e-mail</p></div>
 </div></header>
 
@@ -232,6 +232,7 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 </div></div>
 
 <script>
+const APP_VERSION="20261128215304";
 {
 const TYPES={
  perso:{rate:.66,label:"Particulier",sub:"Grâce à la réduction d'impôt de 66 %, votre don vous coûte trois fois moins.",
@@ -342,6 +343,18 @@ document.querySelectorAll("[data-cancel]").forEach(b=>b.addEventListener("click"
 document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>closeOv(b.closest(".ov"),true)));
 document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;const ov=document.querySelector(".ov.on");if(!ov)return;
  const finished=ov.id==="okOv"||$("s4").classList.contains("on");if(ov.id==="payOv"&&$("s3").classList.contains("on"))return;closeOv(ov,finished)});
+
+// Mise à jour automatique : recharge la page quand une nouvelle version est publiée
+let pendingReload=false;
+const idle=()=>!document.querySelector(".ov.on")&&!st.amount&&!$("prenom").value&&!$("mail").value&&!$("org").value;
+async function checkUpdate(){
+ if(location.protocol!=="https:"&&location.protocol!=="http:")return;
+ try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
+  if(j.version&&j.version!==APP_VERSION){pendingReload=true;if(idle())location.reload()}}catch(e){}
+}
+setInterval(checkUpdate,30000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate()});
+const _reset=reset;reset=function(){_reset();if(pendingReload)location.reload()};
 $("go").addEventListener("click",submit);
 $("f").addEventListener("submit",submit);
 function reset(){$("f").reset();st.amount=0;st.pay=null;st.type="perso";$("addr").hidden=false;$("netBox").classList.remove("on");$("modeBtn").setAttribute("aria-expanded","false");
