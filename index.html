@@ -232,7 +232,7 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 </div></div>
 
 <script>
-const APP_VERSION="20261128221317";
+const APP_VERSION="20261128221516";
 {
 const TYPES={
  perso:{rate:.66,label:"Particulier",sub:"Grâce à la réduction d'impôt de 66 %, votre don vous coûte trois fois moins.",
@@ -252,6 +252,7 @@ const PAYS=[
  {k:"cheque",t:"Chèque",s:"À l'ordre d'IMAR-ONG",i:'<path d="M3 7h18v10H3z" stroke="currentColor" stroke-width="2" fill="none"/><path d="M6 13c2-2 3 1 5-1s3 0 5-1" stroke="currentColor" stroke-width="1.8" fill="none"/>',h:"Libellez le chèque à l'ordre d'IMAR-ONG et remettez-le à un bénévole."},
  {k:"especes",t:"Espèces",s:"Remises à un bénévole",i:'<rect x="2" y="6" width="20" height="12" rx="2" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2" fill="none"/>',h:"Remettez la somme à un bénévole ; le reçu fiscal reste valable."},
 
+ {k:"virement",t:"Virement",s:"Vers le compte d'IMAR-ONG",i:'<path d="M3 10l9-6 9 6" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',h:"Un bénévole vous communique le RIB de l'association. Indiquez la référence de votre don dans le libellé du virement."}
 ];
 const $=id=>document.getElementById(id);
 const eur=n=>new Intl.NumberFormat("fr-FR",{maximumFractionDigits:0}).format(Math.round(n))+" €";
@@ -325,7 +326,7 @@ function submit(e){
   $("pWho").textContent="Don de "+name+" à IMAR-ONG";
   ov.dataset.fill="1";ov._fill=fill;go(1);
  }else{
-  ov.querySelector(".pm").textContent=p.k==="cheque"?"Préparez votre chèque à l'ordre d'IMAR-ONG.":p.k==="especes"?"Préparez votre don en espèces.":"";
+  ov.querySelector(".pm").textContent=p.k==="cheque"?"Préparez votre chèque à l'ordre d'IMAR-ONG.":p.k==="especes"?"Préparez votre don en espèces.":p.k==="virement"?`Il vous communiquera le RIB d'IMAR-ONG. Pensez à indiquer la référence ${ref} dans le libellé du virement.`:"";
   fill([["Paiement",p.t]]);
  }
  openOv(ov);
