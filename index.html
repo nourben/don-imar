@@ -21,7 +21,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-
 .top h1{font:800 clamp(26px,6vw,36px)/1.05 Outfit,sans-serif;margin:0;text-wrap:balance}
 .top p{margin:6px 0 0;opacity:.88;font-size:15px}
 .top .in{flex-direction:column;align-items:flex-start;gap:14px}.logo{display:block;width:150px;height:auto}
-main{max-width:560px;margin:-40px auto 0;padding:0 14px 140px}
+main{max-width:560px;margin:-40px auto 0;padding:0 14px 40px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px 20px;margin-bottom:14px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
 h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 .sub{color:var(--mute);font-size:14px;margin:0 0 16px}
@@ -84,7 +84,12 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 .ticket dt{color:var(--mute)}.ticket dd{margin:0;font-weight:600;overflow-wrap:anywhere}
 .ref{display:inline-block;margin-top:16px;font:700 18px Outfit,sans-serif;letter-spacing:.06em;background:var(--soft);padding:8px 14px;border-radius:10px}
 .again{margin-top:20px;background:none;border:1.5px solid var(--line);color:var(--ink);border-radius:12px;padding:12px 18px;font:600 15px Inter,sans-serif;cursor:pointer;min-height:44px}
-.submit{display:block;width:100%;margin-top:16px;min-height:56px;font-size:17px}
+.submit{display:block;width:100%;margin-top:10px;min-height:56px;font-size:17px}
+.recapbox{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 18px}
+.recapbox div{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.recapbox span{font-weight:600;color:var(--mute);font-size:14px}
+.recapbox b{font:800 30px/1 Outfit,sans-serif;color:var(--olive);white-space:nowrap}
+.recapbox small{display:block;text-align:right;color:var(--mute);font-size:13px;margin-top:4px}
 .ov{position:fixed;inset:0;background:rgba(14,22,17,.55);display:none;align-items:flex-end;justify-content:center;z-index:20;padding:0}
 .ov.on{display:flex}
 .sheet{background:var(--card);width:100%;max-width:480px;border-radius:22px 22px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom));max-height:92vh;overflow-y:auto;animation:up .25s ease-out}
@@ -180,7 +185,8 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 </div>
 </section>
 <p class="legal" id="legal"></p>
-<button class="go submit" type="submit">Valider mon don</button>
+<div class="recapbox" aria-live="polite"><div><span>Montant de votre don</span><b id="barAmt">—</b></div><small id="barReal">Indiquez un montant</small></div>
+<button class="go submit" id="go" type="submit">Valider mon don</button>
 </form>
 </main>
 
@@ -226,13 +232,10 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 <button class="close" type="button" data-close>Terminer</button>
 </div></div>
 
-<div class="bar" id="bar"><div class="in">
-<div class="sum">Votre don<b id="barAmt">—</b><span id="barReal">Indiquez un montant</span></div>
-<button class="go" id="go" type="button">Valider mon don</button>
-</div></div>
+
 
 <script>
-const APP_VERSION="20261128221516";
+const APP_VERSION="20261128230035";
 {
 const TYPES={
  perso:{rate:.66,label:"Particulier",sub:"Grâce à la réduction d'impôt de 66 %, votre don vous coûte trois fois moins.",
@@ -280,7 +283,7 @@ function render(){
  $("realBox").hidden=T().rate===0;
  $("realCost").textContent=eur(real);$("gross").textContent=eur(a);
  $("barAmt").textContent=a?eur(a):"—";
- $("barReal").textContent=!a?"Indiquez un montant":T().rate===0?T().label:tax?`soit ${eur(real)} après impôt`:`${eur(real)} avec reçu fiscal`;
+ $("barReal").textContent=!a?"Indiquez un montant":T().rate===0?"Don d'association":tax?`Coût réel après impôt : ${eur(real)}`:`Coût réel avec reçu fiscal : ${eur(real)}`;
  const p=PAYS.find(x=>x.k===st.pay);
  $("payHint").textContent=p?p.h:"";$("payHint").classList.toggle("on",!!p);
 }
@@ -362,7 +365,6 @@ async function checkUpdate(){
 setInterval(checkUpdate,30000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate()});
 const _reset=reset;reset=function(){_reset();if(pendingReload)location.reload()};
-$("go").addEventListener("click",submit);
 $("f").addEventListener("submit",submit);
 function reset(){$("f").reset();st.amount=0;st.pay=null;st.type="perso";$("addr").hidden=true;$("netBox").classList.remove("on");$("modeBtn").setAttribute("aria-expanded","false");
  $("payMsg").style.display="none";applyType();window.scrollTo({top:0,behavior:"smooth"})}
