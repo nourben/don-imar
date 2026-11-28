@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Don · Solidarité Gaza</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: chaleureux, digne, direct — on demande un geste généreux sans culpabiliser
+   IDEA: une carte de don remise de main en main lors d'une soirée
+   PICTURE: le formulaire lui-même, une colonne calme ; le montant et son coût réel en grand
+   COLOUR and TYPE: blanc chaud, vert olive profond, rouge pastèque en accent ; Outfit + Inter
+   LAYOUT: colonne unique 560px, barre de validation collante en bas */
+:root{color-scheme:light;
+--bg:#fbfaf7;--card:#ffffff;--ink:#16201a;--mute:#5d6a62;--line:#e3e6e1;--olive:#1e5b3a;--olive-ink:#ffffff;--soft:#eef5f0;--red:#c8243a;--err:#b3261e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.top{background:var(--olive);color:var(--olive-ink);padding:28px max(5vw,18px) 64px}
+.top .in{max-width:560px;margin:0 auto;display:flex;gap:16px;align-items:center}
+.top h1{font:800 clamp(26px,6vw,36px)/1.05 Outfit,sans-serif;margin:0;text-wrap:balance}
+.top p{margin:6px 0 0;opacity:.88;font-size:15px}
+.top svg{flex:none;width:58px;height:58px}
+main{max-width:560px;margin:-40px auto 0;padding:0 14px 140px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px 20px;margin-bottom:14px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
+.sub{color:var(--mute);font-size:14px;margin:0 0 16px}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:var(--soft);padding:4px;border-radius:14px}
+.seg button{border:0;background:transparent;color:var(--ink);font:600 15px Inter,sans-serif;border-radius:10px;min-height:46px;cursor:pointer;padding:0 6px}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--olive);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.custom{display:flex;align-items:center;gap:8px;border:2px solid var(--line);border-radius:14px;padding:6px 18px;background:var(--card)}
+.custom:focus-within{border-color:var(--olive)}
+.custom input{border:0;outline:0;background:transparent;font:700 20px Outfit,sans-serif;color:var(--ink);padding:10px 0;width:100%}
+.custom em{font-style:normal;color:var(--mute);font-weight:600}
+.custom.main input{font-size:32px;padding:12px 0}.custom.main em{font:700 26px Outfit,sans-serif}
+.real{margin-top:16px;border-radius:14px;background:var(--soft);padding:16px;display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+.real[hidden]{display:none}
+.real .big{font:800 clamp(30px,8vw,40px)/1 Outfit,sans-serif;color:var(--olive);white-space:nowrap}
+.real small{display:block;color:var(--mute);font-size:13px}
+.mode{margin-top:12px;font-size:14px;background:none;border:0;color:var(--olive);font-weight:600;cursor:pointer;padding:10px 0;text-decoration:underline;text-underline-offset:3px;min-height:44px}
+.mode[hidden]{display:none}
+.net{display:none;margin-top:4px}.net.on{display:block}
+.field{margin-bottom:14px}
+.field[hidden]{display:none}
+.field label{display:block;font-weight:600;font-size:14px;margin-bottom:6px}
+.field label i{color:var(--red);font-style:normal}
+.field label small{font-weight:400;color:var(--mute)}
+.field input{width:100%;font:16px Inter,sans-serif;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;min-height:48px}
+.field input:focus{outline:3px solid color-mix(in srgb,var(--olive) 30%,transparent);border-color:var(--olive)}
+.field.bad input{border-color:var(--err)}
+.msg{color:var(--err);font-size:13px;margin-top:5px;display:none}
+.field.bad .msg{display:block}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.pays{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pay{border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;padding:12px;cursor:pointer;font:inherit;text-align:left;min-height:64px;display:flex;gap:10px;align-items:center}
+.pay svg{flex:none;width:26px;height:26px;color:var(--olive)}
+.pay b{display:block;font-weight:600;font-size:15px}
+.pay span{display:block;font-size:12px;color:var(--mute)}
+.pay[aria-pressed=true]{border-color:var(--olive);background:var(--soft)}
+.hint{margin-top:12px;font-size:14px;color:var(--mute);background:var(--soft);border-radius:12px;padding:10px 12px;display:none}
+.hint.on{display:block}
+.group{font:600 13px Inter,sans-serif;color:var(--mute);margin:6px 0 10px}
+.group[hidden]{display:none}
+.switch{display:flex;gap:12px;align-items:flex-start;cursor:pointer;padding:6px 0}
+.switch input{appearance:none;flex:none;width:46px;height:28px;border-radius:99px;background:var(--line);position:relative;cursor:pointer;margin:0;transition:background .2s}
+.switch input::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.switch input:checked{background:var(--olive)}.switch input:checked::after{transform:translateX(18px)}
+.switch input:focus-visible{outline:3px solid color-mix(in srgb,var(--olive) 40%,transparent)}
+.switch b{display:block;font-weight:600}.switch span{font-size:13px;color:var(--mute)}
+.addr{margin-top:14px}.addr[hidden]{display:none}
+.legal{font-size:13px;color:var(--mute);margin:6px 4px 0}
+.bar{position:fixed;left:0;right:0;bottom:0;background:rgba(255,255,255,.94);backdrop-filter:blur(10px);border-top:1px solid var(--line);padding:12px max(4vw,14px) calc(12px + env(safe-area-inset-bottom))}
+.bar .in{max-width:560px;margin:0 auto;display:flex;gap:12px;align-items:center}
+.bar .sum{flex:1;font-size:13px;color:var(--mute);line-height:1.3}
+.bar .sum b{display:block;font:800 20px Outfit,sans-serif;color:var(--ink);white-space:nowrap}
+.go{border:0;background:var(--red);color:#fff;font:700 16px Outfit,sans-serif;border-radius:14px;padding:0 22px;min-height:52px;cursor:pointer;white-space:nowrap}
+.go:focus-visible,.pay:focus-visible,.mode:focus-visible,.seg button:focus-visible{outline:3px solid color-mix(in srgb,var(--olive) 45%,transparent);outline-offset:2px}
+#done{display:none}
+.ticket{text-align:center;padding:30px 20px}
+.ticket .ok{width:64px;height:64px;border-radius:50%;background:var(--olive);margin:0 auto 14px;display:grid;place-items:center}
+.ticket h2{font-size:26px}
+.ticket .amount{font:800 52px/1 Outfit,sans-serif;color:var(--olive);margin:14px 0 4px}
+.ticket dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 14px;text-align:left;margin:22px 0 0;border-top:1px dashed var(--line);padding-top:18px;font-size:15px}
+.ticket dt{color:var(--mute)}.ticket dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.ref{display:inline-block;margin-top:16px;font:700 18px Outfit,sans-serif;letter-spacing:.06em;background:var(--soft);padding:8px 14px;border-radius:10px}
+.again{margin-top:20px;background:none;border:1.5px solid var(--line);color:var(--ink);border-radius:12px;padding:12px 18px;font:600 15px Inter,sans-serif;cursor:pointer;min-height:44px}
+@media(max-width:420px){.row2{grid-template-columns:1fr}.pays{grid-template-columns:1fr}.seg button{font-size:14px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top"><div class="in">
+<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="rgba(255,255,255,.12)"/><path d="M14 46 C26 40 38 30 50 16" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round"/><g fill="currentColor"><ellipse cx="22" cy="38" rx="7" ry="3" transform="rotate(-50 22 38)"/><ellipse cx="30" cy="40" rx="7" ry="3" transform="rotate(20 30 40)"/><ellipse cx="32" cy="29" rx="7" ry="3" transform="rotate(-55 32 29)"/><ellipse cx="40" cy="30" rx="7" ry="3" transform="rotate(15 40 30)"/><ellipse cx="42" cy="21" rx="6" ry="2.6" transform="rotate(-60 42 21)"/></g><circle cx="47" cy="25" r="3.2" fill="#ff6b7d"/></svg>
+<div><h1>Soirée de solidarité Gaza</h1><p>Don direct · reçu fiscal envoyé par e-mail</p></div>
+</div></header>
+
+<main>
+<form id="f" novalidate autocomplete="off">
+<section class="card" aria-labelledby="h-who">
+<h2 id="h-who">Je donne en tant que</h2>
+<p class="sub">Particulier, entreprise ou association : le reçu est établi au bon nom.</p>
+<div class="seg" id="seg">
+<button type="button" data-t="perso" aria-pressed="true">Particulier</button>
+<button type="button" data-t="pro" aria-pressed="false">Entreprise</button>
+<button type="button" data-t="asso" aria-pressed="false">Association</button>
+</div>
+</section>
+
+<section class="card" aria-labelledby="h-amt">
+<h2 id="h-amt">Votre don</h2>
+<p class="sub" id="amtSub"></p>
+<div class="custom main"><input id="other" inputmode="numeric" placeholder="Montant" aria-label="Montant de votre don en euros"><em>€</em></div>
+<div class="real" id="realBox" aria-live="polite">
+<div><small>Coût réel après réduction d'impôt</small><div class="big" id="realCost">0 €</div></div>
+<div style="text-align:right"><small>Don versé à l'association</small><div style="font:700 20px Outfit,sans-serif;white-space:nowrap" id="gross">0 €</div></div>
+</div>
+<button type="button" class="mode" id="modeBtn" aria-expanded="false">Je préfère choisir ce que ça me coûte vraiment</button>
+<div class="net" id="netBox">
+<div class="field"><label for="net">Combien êtes-vous prêt à dépenser, au final ?</label>
+<div class="custom"><input id="net" inputmode="numeric" placeholder="ex. 100"><em>€ net</em></div>
+<p class="legal" id="netHint"></p></div>
+</div>
+</section>
+
+<section class="card" aria-labelledby="h-pay">
+<h2 id="h-pay">Je paie par</h2>
+<p class="sub">Le paiement se fait auprès d'un bénévole.</p>
+<div class="pays" id="pays"></div>
+<div class="hint" id="payHint"></div>
+<div class="msg" id="payMsg" style="margin-top:8px">Choisissez un moyen de paiement.</div>
+</section>
+
+<section class="card" aria-labelledby="h-me">
+<h2 id="h-me">Vos coordonnées</h2>
+<p class="sub" id="meSub">Pour vous envoyer le reçu et vous remercier.</p>
+<div class="field" id="fOrg" hidden><label for="org"><span id="orgLbl">Raison sociale</span> <i>*</i></label><input id="org" autocomplete="off"><div class="msg">Champ obligatoire.</div></div>
+<div class="field" id="fSiret" hidden><label for="siret"><span id="siretLbl">SIREN ou SIRET</span> <i id="siretStar">*</i></label><input id="siret" inputmode="numeric" autocomplete="off"><div class="msg" id="siretMsg">9 ou 14 chiffres.</div></div>
+<div class="group" id="contactLbl" hidden>Personne à contacter</div>
+<div class="row2">
+<div class="field"><label for="prenom">Prénom <i>*</i></label><input id="prenom" autocomplete="off"><div class="msg">Indiquez le prénom.</div></div>
+<div class="field"><label for="nom">Nom <i>*</i></label><input id="nom" autocomplete="off"><div class="msg">Indiquez le nom.</div></div>
+</div>
+<div class="field"><label for="tel">Téléphone <i>*</i></label><input id="tel" type="tel" inputmode="tel" autocomplete="off" placeholder="06 12 34 56 78"><div class="msg">Numéro incomplet.</div></div>
+<div class="field"><label for="mail">E-mail <i>*</i></label><input id="mail" type="email" inputmode="email" autocomplete="off" placeholder="prenom@exemple.fr"><div class="msg">Adresse e-mail invalide.</div></div>
+<label class="switch"><input type="checkbox" id="recu" checked><div><b>Je souhaite recevoir un reçu fiscal</b><span id="recuSub"></span></div></label>
+<div class="addr" id="addr">
+<div class="field"><label for="rue"><span id="rueLbl">Adresse</span> <i>*</i></label><input id="rue" autocomplete="off" placeholder="12 rue des Oliviers"><div class="msg">Indiquez l'adresse.</div></div>
+<div class="row2">
+<div class="field"><label for="cp">Code postal <i>*</i></label><input id="cp" inputmode="numeric" autocomplete="off" maxlength="5"><div class="msg">5 chiffres.</div></div>
+<div class="field"><label for="ville">Ville <i>*</i></label><input id="ville" autocomplete="off"><div class="msg">Indiquez la ville.</div></div>
+</div>
+</div>
+</section>
+<p class="legal" id="legal"></p>
+</form>
+
+<section class="card ticket" id="done" aria-live="polite">
+<div class="ok"><svg width="32" height="32" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/></svg></div>
+<h2>Merci <span id="dName"></span> !</h2>
+<p class="sub" style="margin:0">Montrez cet écran à un bénévole pour finaliser le don.</p>
+<div class="amount" id="dAmt"></div>
+<div style="color:var(--mute);font-size:14px" id="dReal"></div>
+<div class="ref" id="dRef"></div>
+<dl id="dList"></dl>
+<button class="again" id="again" type="button">Nouveau don</button>
+</section>
+</main>
+
+<div class="bar" id="bar"><div class="in">
+<div class="sum">Votre don<b id="barAmt">—</b><span id="barReal">Indiquez un montant</span></div>
+<button class="go" id="go" type="button">Valider mon don</button>
+</div></div>
+
+<script>
+{
+const TYPES={
+ perso:{rate:.66,label:"Particulier",sub:"Grâce à la réduction d'impôt de 66 %, votre don vous coûte trois fois moins.",
+  legal:"Vos coordonnées servent uniquement au suivi de votre don et à l'envoi de votre reçu fiscal. Réduction d'impôt de 66 % du montant donné, dans la limite de 20 % du revenu imposable.",
+  recu:"Indispensable pour profiter de la réduction d'impôt.",me:"Pour vous envoyer le reçu et vous remercier."},
+ pro:{rate:.60,label:"Entreprise",org:"Raison sociale",siret:"SIREN ou SIRET",siretReq:true,rue:"Adresse du siège",
+  sub:"Votre entreprise déduit 60 % du don de son impôt (IR ou IS).",
+  legal:"Les coordonnées servent uniquement au suivi du don et à l'envoi du reçu fiscal. Réduction d'impôt de 60 % du montant donné, dans la limite de 20 000 € ou 0,5 % du chiffre d'affaires HT (le plus élevé des deux).",
+  recu:"Reçu établi au nom de l'entreprise, à joindre à votre déclaration.",me:"Le reçu est établi au nom de l'entreprise."},
+ asso:{rate:0,label:"Association",org:"Nom de l'association",siret:"N° RNA ou SIRET",siretReq:false,rue:"Adresse du siège",
+  sub:"Merci pour ce geste de solidarité entre associations.",
+  legal:"Les coordonnées servent uniquement au suivi du don et à l'envoi du reçu.",
+  recu:"Reçu établi au nom de l'association.",me:"Le reçu est établi au nom de l'association."}
+};
+const PAYS=[
+ {k:"carte",t:"Carte bancaire",s:"Auprès d'un bénévole",i:'<rect x="2" y="5" width="20" height="14" rx="2.5" stroke="currentColor" stroke-width="2" fill="none"/><path d="M2 10h20" stroke="currentColor" stroke-width="2"/>',h:"Un bénévole équipé d'un terminal vous encaisse sur place."},
+ {k:"cheque",t:"Chèque",s:"À l'ordre d'IMAR-ONG",i:'<path d="M3 7h18v10H3z" stroke="currentColor" stroke-width="2" fill="none"/><path d="M6 13c2-2 3 1 5-1s3 0 5-1" stroke="currentColor" stroke-width="1.8" fill="none"/>',h:"Libellez le chèque à l'ordre d'IMAR-ONG et remettez-le à un bénévole."},
+ {k:"especes",t:"Espèces",s:"Remises à un bénévole",i:'<rect x="2" y="6" width="20" height="12" rx="2" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2" fill="none"/>',h:"Remettez la somme à un bénévole ; le reçu fiscal reste valable."},
+ {k:"sms",t:"SMS",s:"Don par message",i:'<path d="M4 5h16v11H9l-5 4z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/>',h:"Un bénévole vous indique le numéro et le mot-clé à envoyer."}
+];
+const $=id=>document.getElementById(id);
+const eur=n=>new Intl.NumberFormat("fr-FR",{maximumFractionDigits:0}).format(Math.round(n))+" €";
+const st={amount:0,pay:null,type:"perso"};
+const T=()=>TYPES[st.type];
+const hasTax=()=>T().rate>0&&$("recu").checked;
+
+$("pays").innerHTML=PAYS.map(p=>`<button type="button" class="pay" data-k="${p.k}" aria-pressed="false"><svg viewBox="0 0 24 24">${p.i}</svg><div><b>${p.t}</b><span>${p.s}</span></div></button>`).join("");
+
+function netHint(){const r=T().rate;const n=+$("net").value||100;$("netHint").textContent=`Pour ${eur(n)} net, vous pouvez donner ${eur(n/(1-r))}.`}
+function applyType(){
+ const t=T(),isOrg=st.type!=="perso";
+ document.querySelectorAll("#seg button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.t===st.type)));
+ $("amtSub").textContent=t.sub;$("legal").textContent=t.legal;$("recuSub").textContent=t.recu;$("meSub").textContent=t.me;
+ $("fOrg").hidden=!isOrg;$("fSiret").hidden=!isOrg;$("contactLbl").hidden=!isOrg;
+ if(isOrg){$("orgLbl").textContent=t.org;$("siretLbl").textContent=t.siret;$("siretStar").hidden=!t.siretReq;$("siretMsg").textContent=t.siretReq?"9 ou 14 chiffres.":"Format invalide.";}
+ $("rueLbl").textContent=t.rue||"Adresse";
+ $("modeBtn").hidden=t.rate===0;if(t.rate===0){$("netBox").classList.remove("on");$("modeBtn").setAttribute("aria-expanded","false")}
+ document.querySelectorAll(".field.bad").forEach(f=>f.classList.remove("bad"));
+ netHint();render();
+}
+function render(){
+ const a=st.amount||0,tax=hasTax(),real=tax?a*(1-T().rate):a;
+ document.querySelectorAll(".pay").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.k===st.pay)));
+ $("realBox").hidden=T().rate===0;
+ $("realCost").textContent=eur(real);$("gross").textContent=eur(a);
+ $("barAmt").textContent=a?eur(a):"—";
+ $("barReal").textContent=!a?"Indiquez un montant":tax?`soit ${eur(real)} après impôt`:T().rate===0?T().label:"sans reçu fiscal";
+ const p=PAYS.find(x=>x.k===st.pay);
+ $("payHint").textContent=p?p.h:"";$("payHint").classList.toggle("on",!!p);
+}
+$("seg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;st.type=b.dataset.t;applyType()});
+$("other").addEventListener("input",e=>{const v=e.target.value.replace(/\D/g,"").slice(0,7);e.target.value=v;st.amount=+v||0;render()});
+$("pays").addEventListener("click",e=>{const b=e.target.closest(".pay");if(!b)return;st.pay=b.dataset.k;$("payMsg").style.display="none";render()});
+$("modeBtn").addEventListener("click",()=>{const on=$("netBox").classList.toggle("on");$("modeBtn").setAttribute("aria-expanded",on);if(on)$("net").focus()});
+$("net").addEventListener("input",e=>{const v=e.target.value.replace(/\D/g,"").slice(0,7);e.target.value=v;netHint();const n=+v;if(!n)return;
+ const g=Math.round(n/(1-T().rate));st.amount=g;$("other").value=g;$("recu").checked=true;$("addr").hidden=false;render()});
+$("recu").addEventListener("change",()=>{$("addr").hidden=!$("recu").checked;render()});
+$("tel").addEventListener("input",e=>{let d=e.target.value.replace(/[^\d+]/g,"");if(!d.startsWith("+"))d=d.slice(0,10).replace(/(\d{2})(?=\d)/g,"$1 ");e.target.value=d});
+$("cp").addEventListener("input",e=>{e.target.value=e.target.value.replace(/\D/g,"").slice(0,5)});
+
+const isOrg=()=>st.type!=="perso";
+const rules={
+ org:v=>!isOrg()||v.trim().length>1,
+ siret:v=>{if(!isOrg())return true;const s=v.trim();if(!s)return !T().siretReq;const d=s.replace(/\s/g,"");return st.type==="asso"?/^(W\d{9}|\d{9}|\d{14})$/i.test(d):/^(\d{9}|\d{14})$/.test(d)},
+ prenom:v=>v.trim().length>0,nom:v=>v.trim().length>0,tel:v=>v.replace(/\D/g,"").length>=10,mail:v=>/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim()),
+ rue:v=>!$("recu").checked||v.trim().length>3,cp:v=>!$("recu").checked||/^\d{5}$/.test(v),ville:v=>!$("recu").checked||v.trim().length>0};
+const check=id=>{const ok=rules[id]($(id).value);$(id).closest(".field").classList.toggle("bad",!ok);return ok};
+Object.keys(rules).forEach(id=>{$(id).addEventListener("blur",()=>{if($(id).value)check(id)});$(id).addEventListener("input",()=>{if($(id).closest(".field").classList.contains("bad"))check(id)})});
+
+$("go").addEventListener("click",()=>{
+ let first=null;
+ if(!st.amount){const c=$("other").closest(".custom");$("other").focus();c.scrollIntoView({behavior:"smooth",block:"center"});c.style.borderColor="var(--err)";setTimeout(()=>c.style.borderColor="",1500);return}
+ if(!st.pay){$("payMsg").style.display="block";first=$("pays")}
+ Object.keys(rules).forEach(id=>{if(!check(id))first=first||$(id)});
+ if(first){first.scrollIntoView({behavior:"smooth",block:"center"});if(first.focus)first.focus({preventScroll:true});return}
+ const p=PAYS.find(x=>x.k===st.pay),contact=$("prenom").value.trim()+" "+$("nom").value.trim();
+ $("dName").textContent=isOrg()?$("org").value.trim():$("prenom").value.trim();
+ $("dAmt").textContent=eur(st.amount);
+ $("dReal").textContent=hasTax()?`Soit ${eur(st.amount*(1-T().rate))} après réduction d'impôt`:$("recu").checked?"Reçu à envoyer":"Sans reçu fiscal";
+ $("dRef").textContent="DON-"+Date.now().toString(36).slice(-5).toUpperCase();
+ const rows=[["Donateur",T().label]];
+ if(isOrg()){rows.push([T().org,$("org").value.trim()]);if($("siret").value.trim())rows.push([T().siret,$("siret").value.trim()]);rows.push(["Contact",contact])}
+ else rows.push(["Nom",contact]);
+ rows.push(["Paiement",p.t+(p.k==="cheque"?" · ordre IMAR-ONG":"")],["Téléphone",$("tel").value],["E-mail",$("mail").value.trim()]);
+ if($("recu").checked)rows.push(["Reçu fiscal",`${$("rue").value.trim()}, ${$("cp").value} ${$("ville").value.trim()}`]);
+ const dl=$("dList");dl.textContent="";rows.forEach(([k,v])=>{const dt=document.createElement("dt");dt.textContent=k;const dd=document.createElement("dd");dd.textContent=v;dl.append(dt,dd)});
+ $("f").style.display="none";$("bar").style.display="none";$("done").style.display="block";window.scrollTo({top:0,behavior:"smooth"});
+});
+function reset(){$("f").reset();st.amount=0;st.pay=null;st.type="perso";$("addr").hidden=false;$("netBox").classList.remove("on");$("modeBtn").setAttribute("aria-expanded","false");
+ $("payMsg").style.display="none";$("f").style.display="";$("bar").style.display="";$("done").style.display="none";applyType();window.scrollTo({top:0})}
+$("again").addEventListener("click",reset);
+try{localStorage.removeItem("don-gaza")}catch(e){}
+window.addEventListener("pageshow",e=>{if(e.persisted)reset()});
+reset();
+}
+</script>
+</body>
+</html>
