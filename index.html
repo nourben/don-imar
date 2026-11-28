@@ -69,7 +69,7 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 .switch b{display:block;font-weight:600}.switch span{font-size:13px;color:var(--mute)}
 .addr{margin-top:14px}.addr[hidden]{display:none}
 .legal{font-size:13px;color:var(--mute);margin:6px 4px 0}
-.bar{position:fixed;left:0;right:0;bottom:0;background:rgba(255,255,255,.94);backdrop-filter:blur(10px);border-top:1px solid var(--line);padding:12px max(4vw,14px) calc(12px + env(safe-area-inset-bottom))}
+.bar{z-index:10;position:fixed;left:0;right:0;bottom:0;background:rgba(255,255,255,.94);backdrop-filter:blur(10px);border-top:1px solid var(--line);padding:12px max(4vw,14px) calc(12px + env(safe-area-inset-bottom))}
 .bar .in{max-width:560px;margin:0 auto;display:flex;gap:12px;align-items:center}
 .bar .sum{flex:1;font-size:13px;color:var(--mute);line-height:1.3}
 .bar .sum b{display:block;font:800 20px Outfit,sans-serif;color:var(--ink);white-space:nowrap}
@@ -84,6 +84,34 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 .ticket dt{color:var(--mute)}.ticket dd{margin:0;font-weight:600;overflow-wrap:anywhere}
 .ref{display:inline-block;margin-top:16px;font:700 18px Outfit,sans-serif;letter-spacing:.06em;background:var(--soft);padding:8px 14px;border-radius:10px}
 .again{margin-top:20px;background:none;border:1.5px solid var(--line);color:var(--ink);border-radius:12px;padding:12px 18px;font:600 15px Inter,sans-serif;cursor:pointer;min-height:44px}
+.submit{display:block;width:100%;margin-top:16px;min-height:56px;font-size:17px}
+.ov{position:fixed;inset:0;background:rgba(14,22,17,.55);display:none;align-items:flex-end;justify-content:center;z-index:20;padding:0}
+.ov.on{display:flex}
+.sheet{background:var(--card);width:100%;max-width:480px;border-radius:22px 22px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom));max-height:92vh;overflow-y:auto;animation:up .25s ease-out}
+@media(min-width:600px){.ov{align-items:center}.sheet{border-radius:22px}}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.demo{background:#fff4d6;color:#7a5200;font-size:12px;font-weight:600;border-radius:8px;padding:6px 10px;text-align:center;margin-bottom:14px}
+.ph{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
+.ph b{font:700 16px Outfit,sans-serif}.ph span{font-size:13px;color:var(--mute)}
+.x{border:0;background:var(--soft);width:40px;height:40px;border-radius:50%;font-size:20px;cursor:pointer;color:var(--ink);flex:none}
+.payamt{font:800 44px/1 Outfit,sans-serif;text-align:center;margin:16px 0 4px;white-space:nowrap}
+.payto{text-align:center;color:var(--mute);font-size:14px;margin-bottom:18px}
+.wallet{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:54px;border-radius:14px;border:0;font:600 17px Inter,sans-serif;cursor:pointer;margin-bottom:10px}
+.w-apple{background:#000;color:#fff}.w-google{background:#fff;color:#1f1f1f;border:1.5px solid #d6d6d6}.w-paypal{background:#ffc439;color:#14284b}.w-card{background:var(--olive);color:#fff}
+.or{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:13px;margin:6px 0 14px}.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.step{display:none}.step.on{display:block}
+.spin{width:54px;height:54px;border-radius:50%;border:5px solid var(--soft);border-top-color:var(--olive);margin:34px auto 14px;animation:rot .8s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+.check{width:96px;height:96px;border-radius:50%;background:#1f9d55;margin:10px auto 16px;display:grid;place-items:center;animation:pop .4s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(.4);opacity:0}}
+.center{text-align:center}
+.center h3{font:800 26px/1.15 Outfit,sans-serif;margin:0 0 8px;text-wrap:balance}
+.center p{color:var(--mute);margin:0 0 6px}
+.recap{background:var(--soft);border-radius:14px;padding:14px;margin:16px 0;text-align:left;font-size:14px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px}
+.recap dt{color:var(--mute)}.recap dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.close{width:100%;min-height:52px;border-radius:14px;border:0;background:var(--olive);color:#fff;font:700 16px Outfit,sans-serif;cursor:pointer}
+.link{display:block;margin:6px auto 0;background:none;border:0;color:var(--mute);font:500 14px Inter,sans-serif;min-height:44px;cursor:pointer;text-decoration:underline}
+@media(prefers-reduced-motion:reduce){.sheet,.check,.spin{animation:none}}
 @media(max-width:420px){.row2{grid-template-columns:1fr}.pays{grid-template-columns:1fr}.seg button{font-size:14px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -152,19 +180,51 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 </div>
 </section>
 <p class="legal" id="legal"></p>
+<button class="go submit" type="submit">Valider mon don</button>
 </form>
-
-<section class="card ticket" id="done" aria-live="polite">
-<div class="ok"><svg width="32" height="32" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/></svg></div>
-<h2>Merci <span id="dName"></span> !</h2>
-<p class="sub" style="margin:0">Montrez cet écran à un bénévole pour finaliser le don.</p>
-<div class="amount" id="dAmt"></div>
-<div style="color:var(--mute);font-size:14px" id="dReal"></div>
-<div class="ref" id="dRef"></div>
-<dl id="dList"></dl>
-<button class="again" id="again" type="button">Nouveau don</button>
-</section>
 </main>
+
+<div class="ov" id="payOv" role="dialog" aria-modal="true" aria-labelledby="payTitle">
+<div class="sheet">
+<div class="demo">Simulation · aucun paiement réel n'est effectué</div>
+<div class="step on" id="s1">
+<div class="ph"><div><b id="payTitle">Paiement sécurisé</b><br><span>IMAR-ONG · Soirée de solidarité Gaza</span></div><button class="x" type="button" data-cancel aria-label="Annuler">×</button></div>
+<div class="payamt" id="pAmt"></div>
+<div class="payto" id="pWho"></div>
+<button class="wallet w-apple" type="button" data-m="Apple Pay">Payer avec Apple Pay</button>
+<button class="wallet w-google" type="button" data-m="Google Pay">Payer avec Google Pay</button>
+<button class="wallet w-paypal" type="button" data-m="PayPal">Payer avec PayPal</button>
+<div class="or">ou</div>
+<button class="wallet w-card" type="button" data-m="Carte bancaire">Carte bancaire (terminal du bénévole)</button>
+<button class="link" type="button" data-cancel>Annuler et revenir au formulaire</button>
+</div>
+<div class="step" id="s2">
+<div class="ph"><div><b id="mTitle"></b><br><span>Confirmez votre don</span></div><button class="x" type="button" data-back aria-label="Retour">‹</button></div>
+<div class="payamt" id="pAmt2"></div>
+<div class="payto">à IMAR-ONG</div>
+<button class="wallet w-card" type="button" id="confirm"></button>
+<button class="link" type="button" data-back>Choisir un autre moyen</button>
+</div>
+<div class="step center" id="s3"><div class="spin"></div><p>Traitement du paiement…</p></div>
+<div class="step center" id="s4">
+<div class="check"><svg width="52" height="52" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+<h3>Merci <span class="nm"></span> !</h3>
+<p>Votre don de <b class="am"></b> a bien été enregistré.</p>
+<p class="rl"></p>
+<dl class="recap"></dl>
+<button class="close" type="button" data-close>Terminer</button>
+</div>
+</div></div>
+
+<div class="ov" id="okOv" role="dialog" aria-modal="true" aria-labelledby="okTitle">
+<div class="sheet center">
+<div class="check"><svg width="52" height="52" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+<h3 id="okTitle">Merci <span class="nm"></span> !</h3>
+<p>Un bénévole arrive pour valider votre don de <b class="am"></b>.</p>
+<p class="pm"></p>
+<dl class="recap"></dl>
+<button class="close" type="button" data-close>Terminer</button>
+</div></div>
 
 <div class="bar" id="bar"><div class="in">
 <div class="sum">Votre don<b id="barAmt">—</b><span id="barReal">Indiquez un montant</span></div>
@@ -236,33 +296,56 @@ const isOrg=()=>st.type!=="perso";
 const rules={
  org:v=>!isOrg()||v.trim().length>1,
  siret:v=>{if(!isOrg())return true;const s=v.trim();if(!s)return !T().siretReq;const d=s.replace(/\s/g,"");return st.type==="asso"?/^(W\d{9}|\d{9}|\d{14})$/i.test(d):/^(\d{9}|\d{14})$/.test(d)},
- prenom:v=>v.trim().length>0,nom:v=>v.trim().length>0,tel:v=>v.replace(/\D/g,"").length>=10,mail:v=>/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim()),
+ prenom:v=>v.trim().length>0,nom:v=>v.trim().length>0,tel:v=>v.replace(/\D/g,"").length>=9,mail:v=>/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim()),
  rue:v=>!$("recu").checked||v.trim().length>3,cp:v=>!$("recu").checked||/^\d{5}$/.test(v),ville:v=>!$("recu").checked||v.trim().length>0};
 const check=id=>{const ok=rules[id]($(id).value);$(id).closest(".field").classList.toggle("bad",!ok);return ok};
 Object.keys(rules).forEach(id=>{$(id).addEventListener("blur",()=>{if($(id).value)check(id)});$(id).addEventListener("input",()=>{if($(id).closest(".field").classList.contains("bad"))check(id)})});
 
-$("go").addEventListener("click",()=>{
+function submit(e){
+ if(e)e.preventDefault();
  let first=null;
  if(!st.amount){const c=$("other").closest(".custom");$("other").focus();c.scrollIntoView({behavior:"smooth",block:"center"});c.style.borderColor="var(--err)";setTimeout(()=>c.style.borderColor="",1500);return}
  if(!st.pay){$("payMsg").style.display="block";first=$("pays")}
  Object.keys(rules).forEach(id=>{if(!check(id))first=first||$(id)});
  if(first){first.scrollIntoView({behavior:"smooth",block:"center"});if(first.focus)first.focus({preventScroll:true});return}
  const p=PAYS.find(x=>x.k===st.pay),contact=$("prenom").value.trim()+" "+$("nom").value.trim();
- $("dName").textContent=isOrg()?$("org").value.trim():$("prenom").value.trim();
- $("dAmt").textContent=eur(st.amount);
- $("dReal").textContent=hasTax()?`Soit ${eur(st.amount*(1-T().rate))} après réduction d'impôt`:$("recu").checked?"Reçu à envoyer":"Sans reçu fiscal";
- $("dRef").textContent="DON-"+Date.now().toString(36).slice(-5).toUpperCase();
- const rows=[["Donateur",T().label]];
- if(isOrg()){rows.push([T().org,$("org").value.trim()]);if($("siret").value.trim())rows.push([T().siret,$("siret").value.trim()]);rows.push(["Contact",contact])}
- else rows.push(["Nom",contact]);
- rows.push(["Paiement",p.t+(p.k==="cheque"?" · ordre IMAR-ONG":"")],["Téléphone",$("tel").value],["E-mail",$("mail").value.trim()]);
- if($("recu").checked)rows.push(["Reçu fiscal",`${$("rue").value.trim()}, ${$("cp").value} ${$("ville").value.trim()}`]);
- const dl=$("dList");dl.textContent="";rows.forEach(([k,v])=>{const dt=document.createElement("dt");dt.textContent=k;const dd=document.createElement("dd");dd.textContent=v;dl.append(dt,dd)});
- $("f").style.display="none";$("bar").style.display="none";$("done").style.display="block";window.scrollTo({top:0,behavior:"smooth"});
-});
+ const name=isOrg()?$("org").value.trim():$("prenom").value.trim();
+ const ref="DON-"+Date.now().toString(36).slice(-5).toUpperCase();
+ const rows=[["Référence",ref],["Donateur",isOrg()?`${name} (${T().label})`:contact]];
+ if(isOrg())rows.push(["Contact",contact]);
+ rows.push(["E-mail",$("mail").value.trim()]);
+ if($("recu").checked)rows.push(["Reçu fiscal",hasTax()?`envoyé par e-mail · coût réel ${eur(st.amount*(1-T().rate))}`:"envoyé par e-mail"]);
+ const ov=$(st.pay==="carte"?"payOv":"okOv");
+ ov.querySelectorAll(".nm").forEach(x=>x.textContent=name);
+ ov.querySelectorAll(".am").forEach(x=>x.textContent=eur(st.amount));
+ const fill=(extra)=>{const dl=ov.querySelector(".recap");dl.textContent="";rows.concat(extra).forEach(([k,v])=>{const dt=document.createElement("dt");dt.textContent=k;const dd=document.createElement("dd");dd.textContent=v;dl.append(dt,dd)})};
+ if(st.pay==="carte"){
+  $("pAmt").textContent=$("pAmt2").textContent=eur(st.amount);
+  $("pWho").textContent="Don de "+name+" à IMAR-ONG";
+  ov.dataset.fill="1";ov._fill=fill;go(1);
+ }else{
+  ov.querySelector(".pm").textContent=p.k==="cheque"?"Préparez votre chèque à l'ordre d'IMAR-ONG.":p.k==="especes"?"Préparez votre don en espèces.":"Le bénévole vous indique le numéro et le mot-clé à envoyer.";
+  fill([["Paiement",p.t]]);
+ }
+ openOv(ov);
+}
+let lastFocus=null;
+function openOv(ov){lastFocus=document.activeElement;ov.classList.add("on");document.body.style.overflow="hidden";setTimeout(()=>{const b=ov.querySelector(".step.on button,.close");b&&b.focus()},50)}
+function closeOv(ov,done){ov.classList.remove("on");document.body.style.overflow="";if(done)reset();else if(lastFocus)lastFocus.focus()}
+function go(n){for(let i=1;i<=4;i++)$("s"+i).classList.toggle("on",i===n);const b=$("s"+n).querySelector("button");b&&b.focus()}
+let method="";
+document.querySelectorAll("#s1 [data-m]").forEach(b=>b.addEventListener("click",()=>{method=b.dataset.m;$("mTitle").textContent=method;
+ $("confirm").textContent=method==="Carte bancaire"?`Paiement de ${eur(st.amount)} validé sur le terminal`:`Confirmer ${eur(st.amount)} avec ${method}`;go(2)}));
+$("confirm").addEventListener("click",()=>{go(3);setTimeout(()=>{const ov=$("payOv");ov._fill([["Paiement",method]]);ov.querySelector(".rl").textContent="Votre reçu fiscal vous sera envoyé par e-mail.";if(!$("recu").checked)ov.querySelector(".rl").textContent="Merci pour votre générosité.";go(4)},1600)});
+document.querySelectorAll("[data-back]").forEach(b=>b.addEventListener("click",()=>go(1)));
+document.querySelectorAll("[data-cancel]").forEach(b=>b.addEventListener("click",()=>closeOv($("payOv"),false)));
+document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>closeOv(b.closest(".ov"),true)));
+document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;const ov=document.querySelector(".ov.on");if(!ov)return;
+ const finished=ov.id==="okOv"||$("s4").classList.contains("on");if(ov.id==="payOv"&&$("s3").classList.contains("on"))return;closeOv(ov,finished)});
+$("go").addEventListener("click",submit);
+$("f").addEventListener("submit",submit);
 function reset(){$("f").reset();st.amount=0;st.pay=null;st.type="perso";$("addr").hidden=false;$("netBox").classList.remove("on");$("modeBtn").setAttribute("aria-expanded","false");
- $("payMsg").style.display="none";$("f").style.display="";$("bar").style.display="";$("done").style.display="none";applyType();window.scrollTo({top:0})}
-$("again").addEventListener("click",reset);
+ $("payMsg").style.display="none";applyType();window.scrollTo({top:0,behavior:"smooth"})}
 try{localStorage.removeItem("don-gaza")}catch(e){}
 window.addEventListener("pageshow",e=>{if(e.persisted)reset()});
 reset();
