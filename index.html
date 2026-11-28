@@ -139,7 +139,7 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 <p class="sub" id="amtSub"></p>
 <div class="custom main"><input id="other" inputmode="numeric" placeholder="Montant" aria-label="Montant de votre don en euros"><em>€</em></div>
 <div class="real" id="realBox" aria-live="polite">
-<div><small>Coût réel après réduction d'impôt</small><div class="big" id="realCost">0 €</div></div>
+<div><small>Coût réel avec reçu fiscal</small><div class="big" id="realCost">0 €</div></div>
 <div style="text-align:right"><small>Don versé à l'association</small><div style="font:700 20px Outfit,sans-serif;white-space:nowrap" id="gross">0 €</div></div>
 </div>
 <button type="button" class="mode" id="modeBtn" aria-expanded="false">Je préfère choisir ce que ça me coûte vraiment</button>
@@ -170,8 +170,8 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 </div>
 <div class="field"><label for="tel">Téléphone <i>*</i></label><input id="tel" type="tel" inputmode="tel" autocomplete="off" placeholder="06 12 34 56 78"><div class="msg">Numéro incomplet.</div></div>
 <div class="field"><label for="mail">E-mail <i>*</i></label><input id="mail" type="email" inputmode="email" autocomplete="off" placeholder="prenom@exemple.fr"><div class="msg">Adresse e-mail invalide.</div></div>
-<label class="switch"><input type="checkbox" id="recu" checked><div><b>Je souhaite recevoir un reçu fiscal</b><span id="recuSub"></span></div></label>
-<div class="addr" id="addr">
+<label class="switch"><input type="checkbox" id="recu"><div><b>Je souhaite recevoir un reçu fiscal</b><span id="recuSub"></span></div></label>
+<div class="addr" id="addr" hidden>
 <div class="field"><label for="rue"><span id="rueLbl">Adresse</span> <i>*</i></label><input id="rue" autocomplete="off" placeholder="12 rue des Oliviers"><div class="msg">Indiquez l'adresse.</div></div>
 <div class="row2">
 <div class="field"><label for="cp">Code postal <i>*</i></label><input id="cp" inputmode="numeric" autocomplete="off" maxlength="5"><div class="msg">5 chiffres.</div></div>
@@ -209,7 +209,7 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 <div class="step center" id="s4">
 <div class="check"><svg width="52" height="52" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
 <h3>Merci <span class="nm"></span> !</h3>
-<p>Votre don de <b class="am"></b> a bien été enregistré.</p>
+<p class="m4"></p>
 <p class="rl"></p>
 <dl class="recap"></dl>
 <button class="close" type="button" data-close>Terminer</button>
@@ -232,7 +232,7 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 </div></div>
 
 <script>
-const APP_VERSION="20261128220011";
+const APP_VERSION="20261128221317";
 {
 const TYPES={
  perso:{rate:.66,label:"Particulier",sub:"Grâce à la réduction d'impôt de 66 %, votre don vous coûte trois fois moins.",
@@ -251,7 +251,7 @@ const PAYS=[
  {k:"carte",t:"Carte bancaire",s:"En ligne ou sur terminal",i:'<rect x="2" y="5" width="20" height="14" rx="2.5" stroke="currentColor" stroke-width="2" fill="none"/><path d="M2 10h20" stroke="currentColor" stroke-width="2"/>',h:"Après validation : payez en ligne (Apple Pay, Google Pay, PayPal) ou par carte sur le terminal d'un bénévole."},
  {k:"cheque",t:"Chèque",s:"À l'ordre d'IMAR-ONG",i:'<path d="M3 7h18v10H3z" stroke="currentColor" stroke-width="2" fill="none"/><path d="M6 13c2-2 3 1 5-1s3 0 5-1" stroke="currentColor" stroke-width="1.8" fill="none"/>',h:"Libellez le chèque à l'ordre d'IMAR-ONG et remettez-le à un bénévole."},
  {k:"especes",t:"Espèces",s:"Remises à un bénévole",i:'<rect x="2" y="6" width="20" height="12" rx="2" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2" fill="none"/>',h:"Remettez la somme à un bénévole ; le reçu fiscal reste valable."},
- {k:"sms",t:"SMS",s:"Don par message",i:'<path d="M4 5h16v11H9l-5 4z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/>',h:"Un bénévole vous indique le numéro et le mot-clé à envoyer."}
+
 ];
 const $=id=>document.getElementById(id);
 const eur=n=>new Intl.NumberFormat("fr-FR",{maximumFractionDigits:0}).format(Math.round(n))+" €";
@@ -274,12 +274,12 @@ function applyType(){
  netHint();render();
 }
 function render(){
- const a=st.amount||0,tax=hasTax(),real=tax?a*(1-T().rate):a;
+ const a=st.amount||0,tax=hasTax(),real=a*(1-T().rate);
  document.querySelectorAll(".pay").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.k===st.pay)));
  $("realBox").hidden=T().rate===0;
  $("realCost").textContent=eur(real);$("gross").textContent=eur(a);
  $("barAmt").textContent=a?eur(a):"—";
- $("barReal").textContent=!a?"Indiquez un montant":tax?`soit ${eur(real)} après impôt`:T().rate===0?T().label:"sans reçu fiscal";
+ $("barReal").textContent=!a?"Indiquez un montant":T().rate===0?T().label:tax?`soit ${eur(real)} après impôt`:`${eur(real)} avec reçu fiscal`;
  const p=PAYS.find(x=>x.k===st.pay);
  $("payHint").textContent=p?p.h:"";$("payHint").classList.toggle("on",!!p);
 }
@@ -288,7 +288,7 @@ $("other").addEventListener("input",e=>{const v=e.target.value.replace(/\D/g,"")
 $("pays").addEventListener("click",e=>{const b=e.target.closest(".pay");if(!b)return;st.pay=b.dataset.k;$("payMsg").style.display="none";render()});
 $("modeBtn").addEventListener("click",()=>{const on=$("netBox").classList.toggle("on");$("modeBtn").setAttribute("aria-expanded",on);if(on)$("net").focus()});
 $("net").addEventListener("input",e=>{const v=e.target.value.replace(/\D/g,"").slice(0,7);e.target.value=v;netHint();const n=+v;if(!n)return;
- const g=Math.round(n/(1-T().rate));st.amount=g;$("other").value=g;$("recu").checked=true;$("addr").hidden=false;render()});
+ const g=Math.round(n/(1-T().rate));st.amount=g;$("other").value=g;render()});
 $("recu").addEventListener("change",()=>{$("addr").hidden=!$("recu").checked;render()});
 $("tel").addEventListener("input",e=>{let d=e.target.value.replace(/[^\d+]/g,"");if(!d.startsWith("+"))d=d.slice(0,10).replace(/(\d{2})(?=\d)/g,"$1 ");e.target.value=d});
 $("cp").addEventListener("input",e=>{e.target.value=e.target.value.replace(/\D/g,"").slice(0,5)});
@@ -325,7 +325,7 @@ function submit(e){
   $("pWho").textContent="Don de "+name+" à IMAR-ONG";
   ov.dataset.fill="1";ov._fill=fill;go(1);
  }else{
-  ov.querySelector(".pm").textContent=p.k==="cheque"?"Préparez votre chèque à l'ordre d'IMAR-ONG.":p.k==="especes"?"Préparez votre don en espèces.":"Le bénévole vous indique le numéro et le mot-clé à envoyer.";
+  ov.querySelector(".pm").textContent=p.k==="cheque"?"Préparez votre chèque à l'ordre d'IMAR-ONG.":p.k==="especes"?"Préparez votre don en espèces.":"";
   fill([["Paiement",p.t]]);
  }
  openOv(ov);
@@ -336,8 +336,14 @@ function closeOv(ov,done){ov.classList.remove("on");document.body.style.overflow
 function go(n){for(let i=1;i<=4;i++)$("s"+i).classList.toggle("on",i===n);const b=$("s"+n).querySelector("button");b&&b.focus()}
 let method="";
 document.querySelectorAll("#s1 [data-m]").forEach(b=>b.addEventListener("click",()=>{method=b.dataset.m;$("mTitle").textContent=method;
- $("confirm").textContent=method==="Carte bancaire"?`Paiement de ${eur(st.amount)} validé sur le terminal`:`Confirmer ${eur(st.amount)} avec ${method}`;go(2)}));
-$("confirm").addEventListener("click",()=>{go(3);setTimeout(()=>{const ov=$("payOv");ov._fill([["Paiement",method]]);ov.querySelector(".rl").textContent="Votre reçu fiscal vous sera envoyé par e-mail.";if(!$("recu").checked)ov.querySelector(".rl").textContent="Merci pour votre générosité.";go(4)},1600)});
+ if(method==="Carte bancaire"){finish(true);return}
+ $("confirm").textContent=`Confirmer ${eur(st.amount)} avec ${method}`;go(2)}));
+function finish(terminal){const ov=$("payOv");
+ ov._fill([["Paiement",terminal?"Carte bancaire (terminal)":method]]);
+ ov.querySelector(".m4").textContent=terminal?`Un bénévole de l'association va venir à vous avec un terminal de paiement pour finaliser votre don de ${eur(st.amount)}. Gardez votre carte à portée de main.`:`Votre don de ${eur(st.amount)} a bien été enregistré.`;
+ ov.querySelector(".rl").textContent=$("recu").checked?(terminal?"Votre reçu fiscal vous sera envoyé par e-mail une fois le paiement effectué.":"Votre reçu fiscal vous sera envoyé par e-mail."):"Merci du fond du cœur pour votre générosité.";
+ go(4)}
+$("confirm").addEventListener("click",()=>{go(3);setTimeout(()=>finish(false),1600)});
 document.querySelectorAll("[data-back]").forEach(b=>b.addEventListener("click",()=>go(1)));
 document.querySelectorAll("[data-cancel]").forEach(b=>b.addEventListener("click",()=>closeOv($("payOv"),false)));
 document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>closeOv(b.closest(".ov"),true)));
@@ -357,7 +363,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdat
 const _reset=reset;reset=function(){_reset();if(pendingReload)location.reload()};
 $("go").addEventListener("click",submit);
 $("f").addEventListener("submit",submit);
-function reset(){$("f").reset();st.amount=0;st.pay=null;st.type="perso";$("addr").hidden=false;$("netBox").classList.remove("on");$("modeBtn").setAttribute("aria-expanded","false");
+function reset(){$("f").reset();st.amount=0;st.pay=null;st.type="perso";$("addr").hidden=true;$("netBox").classList.remove("on");$("modeBtn").setAttribute("aria-expanded","false");
  $("payMsg").style.display="none";applyType();window.scrollTo({top:0,behavior:"smooth"})}
 try{localStorage.removeItem("don-gaza")}catch(e){}
 window.addEventListener("pageshow",e=>{if(e.persisted)reset()});
