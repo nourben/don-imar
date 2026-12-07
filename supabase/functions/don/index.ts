@@ -1,0 +1,51 @@
+// POST /functions/v1/don : enregistre le don, puis crée le paiement SumUp si besoin.
+// Rejouable sans risque : le même client_id renvoie toujours le même don.
+import { cors, creerCheckout, db, json } from "../_shared/sumup.ts";
+
+const UUID = /^[0-9a-f-]{36}$/i;
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: cors });
+  if (req.method !== "POST") return json({ erreur: "méthode" }, 405);
+  let d: Record<string, unknown>;
+  try { d = await req.json(); } catch { return json({ erreur: "json" }, 400); }
+
+  const montant = Number(d.montant);
+  if (!UUID.test(String(d.client_id)) || !(montant > 0 && montant <= 1_000_000) ||
+      !["perso", "pro", "asso"].includes(String(d.type)) ||
+      !["carte", "cheque", "especes", "virement"].includes(String(d.moyen)) ||
+      !d.prenom || !d.nom || !d.email || !d.telephone) {
+    return json({ erreur: "champs" }, 400);
+  }
+  const enLigne = d.moyen === "carte" && d.en_ligne === true;
+
+  const { data: reference, error } = await db.rpc("enregistrer_don", { d: { ...d, en_ligne: enLigne } });
+  if (error || !reference) { console.error(error); return json({ erreur: "base" }, 500); }
+
+  if (!enLigne) return json({ reference });
+
+  // Paiement en ligne. Renvoi du même don : on réutilise la tentative en cours si elle a moins de 25 min.
+  const { data: don } = await db.from("dons").select("id, statut, montant_eur").eq("reference", reference).single();
+  if (!don) return json({ reference, erreur_paiement: true });
+  if (don.statut === "encaisse") return json({ reference, deja_paye: true });
+  const { data: enCours } = await db.from("paiements").select("url")
+    .eq("don_id", don.id).eq("statut", "PENDING")
+    .gte("cree_le", new Date(Date.now() - 25 * 60e3).toISOString())
+    .order("cree_le", { ascending: false }).limit(1).maybeSingle();
+  if (enCours?.url) return json({ reference, pay_url: enCours.url });
+
+  try {
+    const retour = `${Deno.env.get("SITE_URL")}?ref=${encodeURIComponent(reference)}`;
+    const ref = `${reference}-${crypto.randomUUID().slice(0, 8)}`;
+    const c = await creerCheckout(ref, Number(don.montant_eur), retour, reference);
+    const { error: e } = await db.from("paiements").insert({
+      don_id: don.id, checkout_id: c.id, checkout_ref: ref, url: c.hosted_checkout_url, statut: c.status ?? "PENDING",
+    });
+    if (e) throw e;
+    return json({ reference, pay_url: c.hosted_checkout_url });
+  } catch (e) {
+    console.error(e);
+    // Le don est enregistré quoi qu'il arrive : le site propose alors le terminal d'un bénévole.
+    return json({ reference, erreur_paiement: true });
+  }
+});
