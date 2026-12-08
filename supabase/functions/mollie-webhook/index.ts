@@ -21,11 +21,16 @@ async function mollie(path: string, init: RequestInit = {}) {
 }
 // Statuts Mollie : open, pending, authorized, paid, canceled, expired, failed.
 const statutMollie = (s: string): Statut => s === "paid" ? "PAID" : s === "expired" ? "EXPIRED" : s === "failed" || s === "canceled" ? "FAILED" : "PENDING";
-const lireMollie = async (id: string) => statutMollie((await mollie(`/payments/${encodeURIComponent(id)}`)).status);
 
 // Source de vérité : on relit toujours le paiement chez le prestataire, puis on l'écrit en base.
 async function synchroniser(id: string): Promise<Statut> {
-  const statut = await lireMollie(id);
+  const pm = await mollie(`/payments/${encodeURIComponent(id)}`);
+  const statut = statutMollie(pm.status);
+  // Le donateur a choisi PayPal sur la page Mollie : on l'indique sur le don (moyen « paypal » au lieu de « carte »).
+  if (statut === "PAID" && pm.method === "paypal") {
+    const { data: pa } = await db.from("paiements").select("don_id").eq("checkout_id", id).maybeSingle();
+    if (pa?.don_id) await db.from("dons").update({ moyen: "paypal" }).eq("id", pa.don_id).eq("moyen", "carte");
+  }
   const { error } = await db.rpc("paiement_confirme", { p_checkout_id: id, p_statut: statut });
   if (error) throw error;
   return statut;

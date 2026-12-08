@@ -25,7 +25,8 @@ paiement_confirme et passer_au_terminal (paiement en ligne Mollie), admin_affect
 
 ## Paiement en ligne : Mollie (carte bancaire, Apple Pay, Google Pay, PayPal)
 
-Le formulaire propose la carte bancaire en ligne (avec Apple Pay et Google Pay selon le téléphone) et PayPal, en plus du
+Le formulaire propose une option « Carte bancaire ». À la validation, une fenêtre demande : payer en ligne
+(page Mollie : carte, PayPal, Apple Pay, Google Pay) ou sur le
 terminal d'un bénévole (`PAIEMENT_EN_LIGNE: true` dans `assets/config.js`). Tant que Mollie n'est pas
 prêt, le don bascule tout seul sur le terminal : rien n'est perdu.
 
