@@ -450,6 +450,38 @@ begin
   return ref;
 end $$;
 
+-- Régie : corriger une saisie manuelle (erreur de frappe…), même déjà affichée sur le grand écran.
+create or replace function public.modifier_saisie_regie(p_id bigint, p jsonb) returns void
+language plpgsql security definer set search_path = public as $$
+declare qui text := _exiger(array['regie','responsable']); avant jsonb; v_montant numeric; v_table int;
+begin
+  select to_jsonb(d) into avant from dons d where id = p_id for update;
+  if avant is null or avant->>'canal' <> 'manuel' then raise exception 'Seules les saisies manuelles de la régie sont modifiables ici'; end if;
+  if avant->>'statut' = 'annule' then raise exception 'Don supprimé : modification impossible'; end if;
+  begin
+    v_montant := nullif(p->>'montant','')::numeric; v_table := nullif(p->>'table','')::int;
+  exception when others then raise exception 'Données invalides' using errcode = '22023'; end;
+  if p ? 'montant' and (v_montant is null or v_montant < 1 or v_montant > 1000000) then raise exception 'Montant invalide' using errcode = '22023'; end if;
+  if nullif(p->>'moyen','') is not null and p->>'moyen' not in ('carte','cheque','especes','virement') then raise exception 'Moyen de paiement invalide' using errcode = '22023'; end if;
+  update dons set
+    montant_eur = coalesce(v_montant, montant_eur),
+    moyen       = case when p ? 'moyen' then nullif(p->>'moyen','') else moyen end,
+    table_num   = case when p ? 'table' then v_table else table_num end,
+    numero_formulaire = case when p ? 'numero_formulaire' then _txt(p,'numero_formulaire', 40) else numero_formulaire end,
+    prenom    = case when p ? 'prenom'    then _txt(p,'prenom')    else prenom end,
+    nom       = case when p ? 'nom'       then _txt(p,'nom')       else nom end,
+    telephone = case when p ? 'telephone' then _txt(p,'telephone', 30) else telephone end,
+    email     = case when p ? 'email'     then _txt(p,'email', 200)     else email end,
+    adresse   = case when p ? 'adresse'   then _txt(p,'adresse', 200)   else adresse end,
+    commentaire = case when p ? 'commentaire' then _txt(p,'commentaire', 500) else commentaire end,
+    date_promesse = case when p ? 'date_promesse' and nature = 'promesse' then nullif(p->>'date_promesse','')::date else date_promesse end,
+    modifie_le = now()
+  where id = p_id;
+  insert into historique (don_id, qui, action, avant, apres) values (p_id, qui, 'modification_saisie_regie', avant, p);
+end $$;
+revoke all on function public.modifier_saisie_regie(bigint,jsonb) from public, anon;
+grant execute on function public.modifier_saisie_regie(bigint,jsonb) to authenticated;
+
 revoke all on function public.modifier_don(bigint,jsonb), public.valider_benevole(bigint), public.valider_final(bigint), public.annuler_don(bigint,text),
   public.afficher_camembert(bigint,boolean), public.regler(jsonb), public.saisie_manuelle(jsonb),
   public._exiger(text[]), public._nouvelle_ref(text)

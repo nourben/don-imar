@@ -10,6 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
+tr.modif{cursor:pointer}tr.modif:hover td{background:#f4f8fd}tr.modif:focus-visible{outline:3px solid color-mix(in srgb,var(--blue) 40%,transparent);outline-offset:-3px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:14px}
 .kpi small{display:block;color:var(--mute);font-weight:600;font-size:13px}
 .kpi b{display:block;font:800 28px/1.15 Outfit,sans-serif;color:var(--blue);white-space:nowrap}
@@ -105,7 +106,40 @@ td .amt{font-size:17px}
     const tous = async (oui) => { for (const d of E.dons.filter((d) => d.nature === "don" && (oui ? ["valide_final", "saisie_regie"].includes(d.statut) : d.statut === "affiche"))) await E.rpc("afficher_camembert", { p_id: d.id, p_oui: oui }); };
     c.querySelector("#toutAff").onclick = () => tous(true);
     c.querySelector("#rienAff").onclick = () => tous(false);
+    // Saisie manuelle : clic sur la ligne = fenêtre de correction.
+    const ouvrirLigne = (e) => { if (e.target.closest(".chk, a, button, input")) return; const tr = e.target.closest("tr.modif"); if (tr) corriger(+tr.dataset.id); };
+    c.querySelector("#liste").addEventListener("click", ouvrirLigne);
+    c.querySelector("#liste").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("tr.modif")) corriger(+e.target.dataset.id); });
     c.querySelector("#liste").onchange = async (e) => { const k = e.target.closest(".chk"); if (!k) return; if ((await E.rpc("afficher_camembert", { p_id: +k.dataset.id, p_oui: k.checked })).error) k.checked = !k.checked; };
+  }
+
+  function corriger(id) {
+    const d = E.dons.find((x) => x.id === id); if (!d) return;
+    const ch = (k, lib, val, type = "text", extra = "") => `<div><label class="f" for="c_${k}">${lib}</label><input id="c_${k}" data-k="${k}" type="${type}" value="${esc(val ?? "")}" ${extra}></div>`;
+    const corps = `<p class="muted" style="margin:0;font-size:13px">Saisie manuelle de la régie (${esc(d.reference)}). Corrigez les champs puis enregistrez : le total du grand écran se met à jour tout seul si le don est affiché.</p>
+      <form id="corrF" style="display:grid;gap:10px" novalidate><div class="grid2">
+        ${ch("montant", "Montant (€) *", d.montant_eur, "number", 'min="1" step="1" inputmode="numeric"')}
+        ${ch("table", "Table", d.table_num, "number", 'min="1" inputmode="numeric"')}
+        <div><label class="f" for="c_moyen">Moyen</label><select id="c_moyen" data-k="moyen"><option value="">—</option>${Object.entries(MOYENS).map(([k, v]) => `<option value="${k}"${d.moyen === k ? " selected" : ""}>${v}</option>`).join("")}</select></div>
+        ${ch("numero_formulaire", "N° de formulaire", d.numero_formulaire)}
+        ${ch("prenom", "Prénom", d.prenom)}${ch("nom", "Nom", d.nom)}
+        ${ch("email", "E-mail", d.email, "email")}${ch("telephone", "Téléphone", d.telephone, "tel")}
+        ${d.nature === "promesse" ? ch("date_promesse", "Virement prévu le", d.date_promesse, "date") : ""}
+      </div>${ch("adresse", "Adresse postale", d.adresse)}
+      <div><label class="f" for="c_commentaire">Commentaire</label><textarea id="c_commentaire" data-k="commentaire">${esc(d.commentaire || "")}</textarea></div></form>`;
+    E.Drawer.ouvrir(`Corriger la saisie · ${d.reference}`, corps, `<button class="btn ok" id="corrOk" type="button">Enregistrer les corrections</button><button class="btn" id="corrNon" type="button">Fermer</button>`);
+    document.getElementById("corrNon").onclick = () => E.Drawer.fermer();
+    const f = document.getElementById("corrF");
+    const ok = document.getElementById("corrOk");
+    const envoyer = async () => {
+      const p = {}, avant = { montant: d.montant_eur, table: d.table_num };
+      f.querySelectorAll("[data-k]").forEach((el) => { const k = el.dataset.k, v = el.value.trim(); if (String(v) !== String((k in avant ? avant[k] : d[k]) ?? "")) p[k] = v; });
+      if ("montant" in p && !(+p.montant >= 1)) { const m = document.getElementById("c_montant"); m.focus(); m.style.borderColor = "var(--err)"; E.toast("Le montant est obligatoire", true); return; }
+      if (!Object.keys(p).length) { E.toast("Aucune modification"); return; }
+      ok.disabled = true;
+      if (!(await E.rpc("modifier_saisie_regie", { p_id: id, p })).error) { E.toast("Saisie corrigée ✓"); E.Drawer.fermer(); } else ok.disabled = false;
+    };
+    ok.onclick = envoyer; f.onsubmit = (e) => { e.preventDefault(); envoyer(); };
   }
 
   function rendu({ nouveaux = [] } = {}) {
@@ -128,7 +162,7 @@ td .amt{font-size:17px}
     c.querySelector("#toutAff").hidden = c.querySelector("#rienAff").hidden = onglet !== "dons";
     c.querySelector("#liste").innerHTML = !liste.length ? `<div class="card empty">${onglet === "dons" ? "Aucun don validé pour l'instant." : "Aucune promesse pour l'instant."}</div>` :
       `<table><thead><tr><th class="r">Montant</th><th>Donateur</th><th>Table</th><th>${onglet === "dons" ? "Validé le" : "Virement prévu"}</th><th>Moyen</th><th>Validé par</th>${onglet === "dons" ? '<th class="r">Affiché</th>' : "<th>Statut</th>"}</tr></thead><tbody>` +
-      liste.map((d) => `<tr class="${neufs.has(d.id) ? "flash" : ""}"><td class="r"><span class="amt">${eur(d.montant_eur)}</span></td><td>${esc(nomDe(d))}<div class="muted" style="font-size:12px">${esc(d.reference)}${d.numero_formulaire ? " · form. " + esc(d.numero_formulaire) : ""}${d.canal === "manuel" ? " · saisie régie" : ""}</div></td>
+      liste.map((d) => `<tr class="${neufs.has(d.id) ? "flash" : ""}${d.canal === "manuel" ? " modif" : ""}" data-id="${d.id}"${d.canal === "manuel" ? ' tabindex="0" title="Cliquer pour corriger cette saisie"' : ""}><td class="r"><span class="amt">${eur(d.montant_eur)}</span></td><td>${esc(nomDe(d))}<div class="muted" style="font-size:12px">${esc(d.reference)}${d.numero_formulaire ? " · form. " + esc(d.numero_formulaire) : ""}${d.canal === "manuel" ? " · saisie régie ✏️" : ""}</div></td>
         <td>${esc(d.table_num ?? "—")}</td><td>${onglet === "dons" ? dateHeure(d.valide_le) : d.date_promesse ? new Date(d.date_promesse + "T12:00").toLocaleDateString("fr-FR") : "—"}</td>
         <td>${d.moyen ? `<span class="tag ${esc(d.moyen)}">${MOYENS[d.moyen]}</span>` : "—"}</td><td>${esc(d.valide_par || "—")}</td>
         ${onglet === "dons" ? `<td class="r"><input type="checkbox" class="chk" data-id="${d.id}" aria-label="Afficher ${esc(eur(d.montant_eur))} sur le grand écran"${d.statut === "affiche" ? " checked" : ""}></td>` : `<td><span class="tag etat-${esc(d.statut)}">${ETATS[d.statut]}</span></td>`}</tr>`).join("") + `</tbody></table>`;

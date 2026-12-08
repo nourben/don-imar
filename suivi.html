@@ -16,6 +16,10 @@
 .seg button[aria-pressed=true]{background:#fff;color:var(--blue);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .filters input{max-width:280px}
 .filters select{width:auto}
+.plat .ph{display:flex;align-items:center;gap:10px;margin:0;padding:12px 16px;background:#fafbfd;border-bottom:1px solid var(--line);font:800 18px Outfit,sans-serif}
+.plat .ph small{font:600 13px Inter,sans-serif;color:var(--mute);margin-left:auto}
+.plat .row .t{width:auto;min-width:58px;display:grid;line-height:1.2}
+.tn{font:800 15px Outfit,sans-serif;color:var(--blue)}
 .tables{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px;align-items:start}
 .tbl{padding:0;overflow:hidden}
 .tbl h2{margin:0}
@@ -85,7 +89,8 @@ body:has(.alertes:not(:empty)) .toasts{bottom:calc(16px + min(33vh, var(--hA, 0p
 <script>
 (() => {
   const E = Equipe, { esc, eur, heure, dateHeure, MOYENS, ETATS } = E;
-  const f = { vue: null, moyen: "", q: "" };   // vue par défaut selon le rôle (voir rendu)
+  const f = { vue: null, moyen: "", q: "" };
+  let parMontant = localStorage.getItem("suivi-tri-montant") === "1";   // bouton « Classer par montant » (mémorisé sur l'appareil)   // vue par défaut selon le rôle (voir rendu)
   let ouvert = null, statutOuvert = null;
   // Tables ouvertes, mémorisées sur l'appareil : chaque bénévole garde SES tables ouvertes.
   // null = aucun choix (tout est ouvert). Dès qu'un choix est fait, une nouvelle table arrive réduite.
@@ -153,8 +158,10 @@ body:has(.alertes:not(:empty)) .toasts{bottom:calc(16px + min(33vh, var(--hA, 0p
         <div class="seg" id="vue">${Object.entries(VUES).map(([k, [t]]) => `<button data-v="${k}" aria-pressed="${k === f.vue}">${t} <b data-n="${k}"></b></button>`).join("")}</div>
         <select id="moyen" aria-label="Moyen de paiement"><option value="">Tous les moyens</option><option value="especes">Espèces</option><option value="cheque">Chèque</option><option value="virement">Virement</option><option value="carte">Carte</option><option value="promesse">Promesses</option></select>
         <input id="q" type="search" placeholder="Nom, référence, téléphone…" aria-label="Rechercher">
+        <button class="btn tri" id="triMt" type="button" aria-pressed="false" title="Classer toutes les demandes par montant, du plus grand au plus petit">↓ Classer par montant</button>
         <button class="btn" id="toutOuv" type="button">Tout ouvrir</button><button class="btn" id="toutRed" type="button">Tout réduire</button>
         <div class="sum" id="sum"></div></div><div id="liste"></div>`;
+      c.querySelector("#triMt").onclick = () => { parMontant = !parMontant; localStorage.setItem("suivi-tri-montant", parMontant ? "1" : ""); rendu(); };
       c.querySelector("#toutOuv").onclick = () => { ouvertes = null; memo(); rendu(); };
       c.querySelector("#toutRed").onclick = () => { ouvertes = []; memo(); rendu(); };
       c.querySelector("#vue").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; f.vue = b.dataset.v; c.querySelectorAll("#vue button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); rendu(); };
@@ -172,11 +179,18 @@ body:has(.alertes:not(:empty)) .toasts{bottom:calc(16px + min(33vh, var(--hA, 0p
     const enCours = E.dons.filter((d) => aTraiter(d) || d.statut === "valide_benevole");
     document.getElementById("sum").innerHTML = `<span class="pill">${eur(enCours.reduce((a, d) => a + +d.montant_eur, 0))} en cours de traitement</span>`;
     const neufs = new Set(nouveaux.map((d) => d.id));
+    const tb = document.getElementById("triMt"); tb.setAttribute("aria-pressed", String(parMontant)); tb.classList.toggle("primary", parMontant);
+    document.getElementById("toutOuv").style.display = document.getElementById("toutRed").style.display = parMontant ? "none" : "";
+    const ligne = (d, avecTable) => `<button type="button" class="row ${esc(d.statut)}${neufs.has(d.id) ? " flash" : ""}" data-id="${d.id}"><span class="t">${avecTable ? `<b class="tn">${d.table_num ? "T" + esc(d.table_num) : "—"}</b>` : ""}${heure(d.cree_le)}</span><span class="n">${esc(nomDe(d))}</span><span class="amt">${eur(d.montant_eur)}</span><span class="tags">${tags(d)}</span>${d.statut === "annule" ? `<span class="motif">🗑 ${esc(d.annule_par || "")}${d.annule_le ? " · " + dateHeure(d.annule_le) : ""}${d.motif_annulation ? " · " + esc(d.motif_annulation) : ""}</span>` : ""}</button>`;
+    if (liste.length && parMontant) {
+      const tri = [...liste].sort((a, b) => b.montant_eur - a.montant_eur || a.cree_le.localeCompare(b.cree_le));
+      document.getElementById("liste").innerHTML = `<section class="card tbl plat"><h2 class="ph">Classées par montant <small>${tri.length} · ${eur(tri.reduce((a, d) => a + +d.montant_eur, 0))}</small></h2><div class="rows">${tri.map((d) => ligne(d, true)).join("")}</div></section>`;
+    } else
     document.getElementById("liste").innerHTML = !liste.length ? `<div class="card empty">Aucune demande ${f.vue === "tous" ? "pour ces filtres" : "dans « " + VUES[f.vue][0] + " » pour l'instant"}.</div>` :
       `<div class="tables">${cles.some(estReduite) && cles.some((k) => !estReduite(k)) ? '<div class="sep">Tables réduites</div>' : ""}${cles.map((k) => { const ds = parTable.get(k).sort((a, b) => a.cree_le.localeCompare(b.cree_le));
         const red = estReduite(k), nbNeufs = ds.filter((d) => neufs.has(d.id)).length;
         return `<section class="card tbl${red ? " reduite" : ""}" data-k="${k}"><h2><button type="button" class="th" aria-expanded="${!red}">${k === "∅" ? "Sans table" : "Table " + k}${nbNeufs ? `<span class="neuf">+${nbNeufs}</span>` : ""}<small>${ds.length} · ${eur(ds.reduce((a, d) => a + +d.montant_eur, 0))}</small></button></h2><div class="rows">` +
-          ds.map((d) => `<button type="button" class="row ${esc(d.statut)}${neufs.has(d.id) ? " flash" : ""}" data-id="${d.id}"><span class="t">${heure(d.cree_le)}</span><span class="n">${esc(nomDe(d))}</span><span class="amt">${eur(d.montant_eur)}</span><span class="tags">${tags(d)}</span>${d.statut === "annule" ? `<span class="motif">🗑 ${esc(d.annule_par || "")}${d.annule_le ? " · " + dateHeure(d.annule_le) : ""}${d.motif_annulation ? " · " + esc(d.motif_annulation) : ""}</span>` : ""}</button>`).join("") + `</div></section>`; }).join("")}</div>`;
+          ds.map((d) => ligne(d, false)).join("") + `</div></section>`; }).join("")}</div>`;
     // Panneau ouvert : on ne le redessine que si le don a changé de statut ailleurs (validé par quelqu'un d'autre…).
     if (ouvert && E.Drawer.ouvert()) { const d = E.dons.find((x) => x.id === ouvert); if (d && d.statut !== statutOuvert) detail(ouvert); }
   }

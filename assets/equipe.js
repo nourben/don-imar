@@ -127,6 +127,13 @@
         histo(p_id, "camembert", { affiche: p_oui }); },
       regler({ p }) { exiger(["regie", "responsable"]); Object.assign(db.reglages, p); histo(null, "reglages", p); },
       admin_mode_demo({ p_oui }) { if (Equipe.role !== "admin") throw new Error("Accès refusé"); db.reglages.mode_demo = p_oui; },
+      modifier_saisie_regie({ p_id, p }) { exiger(["regie", "responsable"]); const d = db.dons.find((x) => x.id === p_id);
+        if (!d || d.canal !== "manuel") throw new Error("Seules les saisies manuelles de la régie sont modifiables ici");
+        if (d.statut === "annule") throw new Error("Don supprimé : modification impossible");
+        if ("montant" in p && !(+p.montant >= 1)) throw new Error("Montant invalide");
+        const map = { montant: "montant_eur", table: "table_num" };
+        for (const [k, v] of Object.entries(p)) d[map[k] || k] = k === "montant" ? +v : k === "table" ? (v === "" ? null : +v) : (v === "" ? null : v);
+        d.modifie_le = new Date().toISOString(); histo(p_id, "modification_saisie_regie", p); },
       saisie_manuelle({ p }) { exiger(["regie", "responsable"]); if (!p.montant) throw new Error("Montant obligatoire"); const prom = p.nature === "promesse";
         const d = { id: ++id, reference: (prom ? "PRO-" : "MAN-") + Math.random().toString(36).slice(2, 8).toUpperCase(), cree_le: p.le || new Date().toISOString(), nature: prom ? "promesse" : "don", canal: "manuel",
           montant_eur: +p.montant, moyen: p.moyen || null, table_num: p.table ? +p.table : null, numero_formulaire: p.numero_formulaire || null, prenom: p.prenom || null, nom: p.nom || null, email: p.email || null, telephone: p.telephone || null,
