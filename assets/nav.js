@@ -22,9 +22,9 @@
     (/[?&]promesse\b/.test(location.search) ? "promesse" : "don");
 
   // Version publique (Cloudflare, domaine de l'asso) : la page de don s'affiche seule, sans barre latérale.
-  // La barre reste sur GitHub Pages (version équipe), en local, et sur les pages équipe partout.
+  // Idem pour le grand écran. La barre reste sur GitHub Pages (version équipe), en local, et sur les autres pages équipe.
   const equipeVisible = /(^|\.)github\.io$/.test(location.hostname) || /^(localhost|127\.0\.0\.1|)$/.test(location.hostname);
-  if (!equipeVisible && (courante === "don" || courante === "promesse")) return;
+  if (!equipeVisible && ["don", "promesse", "ecran"].includes(courante)) return;
 
   const nav = document.createElement("nav");
   nav.className = "side"; nav.id = "side"; nav.setAttribute("aria-label", "Pages du site");

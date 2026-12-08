@@ -16,7 +16,8 @@ create table if not exists public.reglages (
   mode_promesses boolean not null default false,   -- la régie affiche les promesses sur le camembert
   nb_tables      int not null default 15,
   mode_demo      boolean not null default false,  -- admin : pages en démonstration (données fictives, choix du rôle)
-  dernier_rapprochement timestamptz              -- dernière vérification globale des paiements en attente
+  dernier_rapprochement timestamptz,             -- dernière vérification globale des paiements en attente
+  son_ecran      boolean not null default true    -- régie : son du grand écran activé
 );
 insert into public.reglages default values on conflict do nothing;
 
@@ -81,6 +82,7 @@ create table if not exists public.paiements (
 -- ---------- Mises à jour d'une base créée avec une version précédente de ce fichier ----------
 alter table public.reglages add column if not exists mode_demo boolean not null default false;
 alter table public.reglages add column if not exists dernier_rapprochement timestamptz;
+alter table public.reglages add column if not exists son_ecran boolean not null default true;
 alter table public.profils drop constraint if exists profils_role_check;
 alter table public.profils add constraint profils_role_check check (role in ('benevole','responsable','regie','admin'));
 alter table public.paiements add column if not exists fournisseur text not null default 'sumup';
@@ -401,7 +403,8 @@ begin
   update reglages set
     mode_promesses = coalesce((p->>'mode_promesses')::boolean, mode_promesses),
     objectif_eur   = coalesce((p->>'objectif_eur')::numeric, objectif_eur),
-    nb_tables      = coalesce((p->>'nb_tables')::int, nb_tables);
+    nb_tables      = coalesce((p->>'nb_tables')::int, nb_tables),
+    son_ecran      = coalesce((p->>'son_ecran')::boolean, son_ecran);
   insert into historique (qui, action, apres) values (qui, 'reglages', p);
 end $$;
 

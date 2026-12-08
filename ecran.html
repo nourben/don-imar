@@ -25,8 +25,9 @@ body{background:var(--imar);color:#fff;
 .bar .btn.primary{background:#fff;color:var(--imar);border-color:#fff}
 .bar select{color:#fff!important}.bar option{color:#16201a}
 .side{background:#fff}
-#attentePill[hidden]{display:none}
-#attentePill{text-decoration:none;background:#fff6e5!important;color:#6b4a00!important}
+/* Rien en haut du grand écran : la barre équipe (statut, son, déconnexion…) est masquée. */
+.bar{display:none!important}
+.entete img{cursor:default;user-select:none;-webkit-user-select:none}
 /* Écran de connexion / accès refusé : carte blanche, texte foncé (le reste de la page est en blanc sur bleu) */
 .login{color:var(--ink)}.login .muted{color:var(--mute)}
 
@@ -70,11 +71,9 @@ body{background:var(--imar);color:#fff;
 .confettis i{position:absolute;top:-20px;width:10px;height:16px;border-radius:2px;animation:tombe linear forwards}
 @keyframes tombe{to{transform:translate(var(--dx),110vh) rotate(var(--r))}}
 
-/* Projection : plein écran, sans barre latérale ni barre équipe (sauf statut) */
-body.projection .side,body.projection .burger,body.projection .bar>*:not(#livePill):not(#fsBtn){display:none!important}
+/* Projection : sans barre latérale (automatique hors GitHub, ou double-clic sur le logo) */
+body.projection .side,body.projection .burger,body.projection .scrim{display:none!important}
 body.projection{padding-left:0!important}
-body.projection .bar{position:fixed;top:10px;right:14px;z-index:5;opacity:.35}
-body.projection .bar:hover{opacity:1}
 body.projection .ecran{min-height:calc(100vh - 50px)}
 @media(max-width:900px){.scene{grid-template-columns:1fr}.entete{flex-direction:column;align-items:flex-start}}
 @media(prefers-reduced-motion:reduce){.anneau path,.prog i{transition:none}.bulle.on{animation-duration:.01s}.confettis{display:none}}
@@ -98,6 +97,9 @@ body.projection .ecran{min-height:calc(100vh - 50px)}
     return `M${x0},${y0}A${R},${R} 0 ${big} 1 ${x1},${y1}L${x2},${y2}A${r},${r} 0 ${big} 0 ${x3},${y3}Z`;
   }
   const $ = (id) => document.getElementById(id);
+  // Hors GitHub Pages (Cloudflare, domaine de l'asso) : affichage projection d'office, sans barre latérale.
+  const PUBLIC = !(/(^|\.)github\.io$/.test(location.hostname) || /^(localhost|127\.0\.0\.1|)$/.test(location.hostname));
+  if (PUBLIC) document.body.classList.add("projection");
   let precedent = null, affiche = 0, anim = 0;
 
   // Le total « compte » jusqu'à la nouvelle valeur.
@@ -126,14 +128,6 @@ body.projection .ecran{min-height:calc(100vh - 50px)}
 
   function squelette(c) {
     c.dataset.ok = 1;
-    document.querySelector(".bar").insertAdjacentHTML("afterbegin", `<a class="pill" id="attentePill" href="regie.html" hidden title="Seuls les dons cochés « Affiché » dans la régie apparaissent ici"></a>`);
-    document.querySelector(".bar").insertAdjacentHTML("beforeend", `<button class="btn" id="fsBtn" type="button">⛶ Plein écran</button>`);
-    $("fsBtn").onclick = () => {
-      const on = !document.body.classList.contains("projection");
-      document.body.classList.toggle("projection", on);
-      if (on) document.documentElement.requestFullscreen?.().catch(() => {}); else document.exitFullscreen?.().catch(() => {});
-    };
-    document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) document.body.classList.remove("projection"); });
     c.innerHTML = `<div class="ecran">
       <header class="entete"><img src="logo.png" alt="IMAR-ONG" width="360" height="195">
         <div><h1>Soirée de solidarité Gaza</h1><p>Merci d'être là ce soir. Chaque don, petit ou grand, apporte de l'aide concrète aux familles de Gaza.</p></div></header>
@@ -152,13 +146,20 @@ body.projection .ecran{min-height:calc(100vh - 50px)}
       </div>
       <footer class="pied"><div class="legende" id="legende"></div><div class="merci">Merci pour votre générosité 💙</div></footer>
     </div>`;
+    // Fonction cachée : double-clic sur le logo = plein écran (et débloque le son du navigateur).
+    c.querySelector(".entete img").addEventListener("dblclick", () => {
+      E.Son.debloquer();
+      if (document.fullscreenElement) { document.exitFullscreen?.().catch(() => {}); if (!PUBLIC) document.body.classList.remove("projection"); }
+      else { document.body.classList.add("projection"); document.documentElement.requestFullscreen?.().catch(() => {}); }
+    });
+    document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && !PUBLIC) document.body.classList.remove("projection"); });
   }
 
   async function rendu() {
-    const c = $("contenu"); if (!c.dataset.ok) squelette(c);
-    // Rappel pour l'équipe (masqué en plein écran) : dons validés pas encore cochés « Affiché » en régie.
-    const nAtt = (E.dons || []).filter((d) => d.nature === "don" && ["valide_final", "saisie_regie"].includes(d.statut)).length;
-    const pil = $("attentePill"); pil.hidden = !nAtt; pil.textContent = `${nAtt} don${nAtt > 1 ? "s" : ""} validé${nAtt > 1 ? "s" : ""} à afficher depuis la régie ›`;
+    const c = $("contenu"); if (!c) return; if (!c.dataset.ok) squelette(c);
+    // Son piloté depuis la régie (reglages.son_ecran) ; quand on le réactive, petit son de test.
+    const son = (E.reglages || {}).son_ecran !== false;
+    if (son !== E.Son.actif) { E.Son.actif = son; if (son && precedent !== null) E.Son.jouer(); }
     let k; try { k = await E.camembert(); } catch (e) { console.error(e); E.statut("off"); return; }
     const obj = +k.objectif || 1, dons = +k.dons_total, prom = k.mode_promesses ? +k.promesses_total : 0;
     const echelle = Math.max(obj, dons + prom), T = 2 * Math.PI;

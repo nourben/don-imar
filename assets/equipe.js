@@ -88,7 +88,7 @@
     const noms = ["Benali", "Martin", "Haddad", "Diallo", "Bernard", "Cherif", "Petit", "Mansour", "Robert", "Kaci"];
     const pick = (a) => a[Math.floor(Math.random() * a.length)];
     let id = 0; const now = Date.now();
-    const db = { dons: [], reglages: { objectif_eur: 700000, mode_promesses: false, nb_tables: 15 }, historique: [] };
+    const db = { dons: [], reglages: { objectif_eur: 700000, mode_promesses: false, nb_tables: 15, son_ecran: true }, historique: [] };
     const fabrique = (minutesAvant, extra = {}) => {
       const nature = Math.random() < 0.18 ? "promesse" : "don";
       const moyen = nature === "promesse" ? "virement" : pick(["especes", "especes", "cheque", "cheque", "carte", "virement"]);
