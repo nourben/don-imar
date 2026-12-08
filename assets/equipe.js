@@ -116,29 +116,26 @@
   let choixOuvert = null;
   function fermerChoix() { if (!choixOuvert) return; const c = choixOuvert; choixOuvert = null; c.pop.remove(); c.btn.setAttribute("aria-expanded", "false");
     document.removeEventListener("pointerdown", c.dehors, true); document.removeEventListener("keydown", c.clavier, true); removeEventListener("scroll", c.placer, true); removeEventListener("resize", c.placer); }
-  // input : <input type="hidden"> qui garde la valeur (carte, cheque…). Écrire input.value met le bouton à jour.
-  function choixMoyen(input, { libelleVide = "Sélectionner" } = {}) {
+  // Bouton qui ouvre une mini-fenêtre sous lui (moyen de paiement, table). input : <input type="hidden"> qui garde la valeur ;
+  // écrire input.value met le bouton à jour. contenu(v) : HTML de la mini-fenêtre, chaque choix = bouton [data-val].
+  function selecteur(input, { classe, affichage, contenu, label }) {
     if (!input || input._choix) return input;
     const btn = document.createElement("button"); btn.type = "button"; btn.className = "mbtn"; btn.setAttribute("aria-haspopup", "dialog"); btn.setAttribute("aria-expanded", "false");
     if (input.id) { btn.id = input.id + "_btn"; document.querySelectorAll(`label[for="${input.id}"]`).forEach((l) => l.setAttribute("for", btn.id)); }
     input.after(btn);
     const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
-    const maj = () => { const v = desc.get.call(input); btn.classList.toggle("vide", !v);
-      btn.innerHTML = v && MOYENS[v] ? `${iconeMoyen(v, 30)}<b>${MOYENS[v]}</b><small>Changer</small>` : `<span class="mplus">＋</span><b>${libelleVide}</b>`; };
+    const maj = () => { const v = desc.get.call(input); btn.classList.toggle("vide", !v); btn.innerHTML = affichage(v); };
     Object.defineProperty(input, "value", { configurable: true, get() { return desc.get.call(this); }, set(v) { desc.set.call(this, v); maj(); } });
-    input.form?.addEventListener("reset", () => setTimeout(maj));
     btn.onclick = () => {
       if (choixOuvert) { const meme = choixOuvert.btn === btn; fermerChoix(); if (meme) return; }
-      const pop = document.createElement("div"); pop.className = "mpop"; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "Moyen de paiement");
-      const v = input.value;
-      pop.innerHTML = `<div class="mgrid">${Object.keys(MOYENS).map((k) => `<button type="button" data-m="${k}" class="${k === v ? "sel" : ""}">${iconeMoyen(k, 40)}<span>${MOYENS[k]}</span></button>`).join("")}</div>${v ? '<button type="button" class="mclear" data-m="">Retirer le moyen de paiement</button>' : ""}`;
-      document.body.append(pop);
+      const pop = document.createElement("div"); pop.className = "mpop " + classe; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", label);
+      pop.innerHTML = contenu(input.value); document.body.append(pop);
       const placer = () => { const r = btn.getBoundingClientRect(), h = pop.offsetHeight, w = pop.offsetWidth;
         const enHaut = r.bottom + h + 8 > innerHeight && r.top - h - 8 > 0;
         pop.style.top = (scrollY + (enHaut ? r.top - h - 6 : r.bottom + 6)) + "px"; pop.style.left = (scrollX + Math.max(8, Math.min(r.left, innerWidth - w - 8))) + "px"; };
       const dehors = (e) => { if (!pop.contains(e.target) && !btn.contains(e.target)) fermerChoix(); };
       const clavier = (e) => { if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); fermerChoix(); btn.focus(); } };
-      pop.onclick = (e) => { const b = e.target.closest("button[data-m]"); if (!b) return; input.value = b.dataset.m;
+      pop.onclick = (e) => { const b = e.target.closest("button[data-val]"); if (!b) return; input.value = b.dataset.val;
         input.dispatchEvent(new Event("change", { bubbles: true })); fermerChoix(); btn.focus(); };
       choixOuvert = { pop, btn, dehors, clavier, placer }; placer(); btn.setAttribute("aria-expanded", "true");
       document.addEventListener("pointerdown", dehors, true); document.addEventListener("keydown", clavier, true); addEventListener("scroll", placer, true); addEventListener("resize", placer);
@@ -146,6 +143,15 @@
     };
     input._choix = { maj, btn }; maj(); return input;
   }
+  // Moyen de paiement : bouton « Sélectionner » + icônes en couleur.
+  const choixMoyen = (input, { libelleVide = "Sélectionner" } = {}) => selecteur(input, { classe: "moyens", label: "Moyen de paiement",
+    affichage: (v) => v && MOYENS[v] ? `${iconeMoyen(v, 30)}<b>${MOYENS[v]}</b><small>Changer</small>` : `<span class="mplus">＋</span><b>${libelleVide}</b>`,
+    contenu: (v) => `<div class="mgrid">${Object.keys(MOYENS).map((k) => `<button type="button" data-val="${k}" class="${k === v ? "sel" : ""}">${iconeMoyen(k, 40)}<span>${MOYENS[k]}</span></button>`).join("")}</div>${v ? '<button type="button" class="mclear" data-val="">Retirer le moyen de paiement</button>' : ""}` });
+  // Table : même grille de numéros que sur la page de don (nombre de tables réglé dans l'admin).
+  const choixTable = (input) => selecteur(input, { classe: "tables", label: "Numéro de table",
+    affichage: (v) => v ? `<span class="tnum">${esc(v)}</span><b>Table ${esc(v)}</b><small>Changer</small>` : `<span class="mplus">＋</span><b>Choisir la table</b>`,
+    contenu: (v) => { const n = Math.max(+Equipe.reglages?.nb_tables || 15, +v || 0);
+      return `<div class="tpop-t">Numéro de table</div><div class="tgrid2">${Array.from({ length: n }, (_, i) => `<button type="button" data-val="${i + 1}" class="${String(i + 1) === String(v) ? "sel" : ""}">${i + 1}</button>`).join("")}</div>${v ? '<button type="button" class="mclear" data-val="">Sans table</button>' : ""}`; } });
   // Sélecteur à deux choix (Don / Promesse) : boutons [data-v] dans un .bascule ; input caché = valeur.
   function bascule(conteneur, input) {
     const maj = () => conteneur.querySelectorAll("[data-v]").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.v === input.value)));
@@ -249,7 +255,7 @@
 
   // ---------- Équipe ----------
   const Equipe = {
-    DEMO, esc, eur, heure, dateHeure, MOYENS, ROLES, ETATS, toast, Drawer, Son, versEmail, identifiant, choixMoyen, iconeMoyen, bascule, htmlBascule,
+    DEMO, esc, eur, heure, dateHeure, MOYENS, ROLES, ETATS, toast, Drawer, Son, versEmail, identifiant, choixMoyen, choixTable, iconeMoyen, bascule, htmlBascule,
     sb: null, role: null, nom: null, dons: [], reglages: {}, affectations: [],
     // Tables attribuées au compte connecté (affectation des tables, page admin).
     mesTables() { return this.affectations.filter((a) => a.user_id === this._uid).map((a) => a.table_num).sort((x, y) => x - y); }, connu: new Set(), _demo: null,

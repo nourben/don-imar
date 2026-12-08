@@ -71,16 +71,22 @@ td .amt{font-size:17px}
       </div>
       <details class="card manuel" id="manuel"><summary>Saisie manuelle <span>mode dégradé · un don papier, une enveloppe…</span></summary>
         <form id="manF" novalidate>
-          <div class="grid3">
+          <div class="ligne l3">
             <div><label class="f" for="m_montant">Montant (€) <span class="req">*</span></label><input id="m_montant" name="montant" type="number" min="1" step="1" inputmode="numeric" required></div>
             <div><label class="f" for="m_le">Date et heure</label><input id="m_le" name="le" type="datetime-local"></div>
+            <div id="m_dpBox" hidden><label class="f" for="m_date_promesse">Virement prévu le</label><input id="m_date_promesse" name="date_promesse" type="date"></div>
+          </div>
+          <div class="ligne l3">
             <div><label class="f">Don ou promesse</label>${E.htmlBascule("m_nature")}</div>
             <div><label class="f" for="m_moyen">Moyen de paiement</label><input type="hidden" id="m_moyen" name="moyen"></div>
-            <div id="m_dpBox" hidden><label class="f" for="m_date_promesse">Virement prévu le</label><input id="m_date_promesse" name="date_promesse" type="date"></div>
-            <div><label class="f" for="m_table">Table</label><input id="m_table" name="table" type="number" min="1" inputmode="numeric"></div>
-            <div><label class="f" for="m_prenom">Prénom</label><input id="m_prenom" name="prenom"></div>
+            <div><label class="f" for="m_table">Table</label><input type="hidden" id="m_table" name="table"></div>
+          </div>
+          <div class="ligne l3">
             <div><label class="f" for="m_nom">Nom</label><input id="m_nom" name="nom"></div>
+            <div><label class="f" for="m_prenom">Prénom</label><input id="m_prenom" name="prenom"></div>
             <div><label class="f" for="m_formulaire">N° de formulaire</label><input id="m_formulaire" name="numero_formulaire"></div>
+          </div>
+          <div class="ligne l3">
             <div><label class="f" for="m_email">E-mail</label><input id="m_email" name="email" type="email"></div>
             <div><label class="f" for="m_telephone">Téléphone</label><input id="m_telephone" name="telephone" type="tel"></div>
             <div><label class="f" for="m_adresse">Adresse postale</label><input id="m_adresse" name="adresse"></div>
@@ -96,12 +102,13 @@ td .amt{font-size:17px}
     DateHeure.monter(c.querySelector("#m_le"), { heure: true });
     DateHeure.monter(c.querySelector("#m_date_promesse"));
     E.choixMoyen(c.querySelector("#m_moyen"));
+    E.choixTable(c.querySelector("#m_table"));
     const natM = c.querySelector("#m_nature"), dpBox = c.querySelector("#m_dpBox"), btnMan = c.querySelector("#manF button[type=submit]");
     const majNature = () => { const prom = natM.value === "promesse"; dpBox.hidden = !prom; btnMan.textContent = prom ? "Enregistrer la promesse" : "Enregistrer le don"; };
     E.bascule(c.querySelector('.bascule[data-pour="m_nature"]'), natM);
     natM.addEventListener("change", () => { majNature(); const mo = c.querySelector("#m_moyen"); if (natM.value === "promesse" && !mo.value) mo.value = "virement"; });
     // Les champs cachés ne reviennent pas tout seuls à leur valeur de départ : on les remet à zéro ici.
-    c.querySelector("#manF").addEventListener("reset", () => { natM.value = "don"; c.querySelector("#m_moyen").value = ""; c.querySelector("#m_date_promesse").value = ""; setTimeout(majNature); });
+    c.querySelector("#manF").addEventListener("reset", () => { natM.value = "don"; c.querySelector("#m_moyen").value = ""; c.querySelector("#m_table").value = ""; c.querySelector("#m_date_promesse").value = ""; setTimeout(majNature); });
     man.addEventListener("toggle", () => { if (man.open) { c.querySelector("#m_le").value = localNow(); c.querySelector("#m_montant").focus(); } });
     c.querySelector("#manF").onsubmit = async (e) => {
       e.preventDefault(); const fm = e.target, mt = fm.montant;
@@ -131,23 +138,30 @@ td .amt{font-size:17px}
     const d = E.dons.find((x) => x.id === id); if (!d) return;
     const ch = (k, lib, val, type = "text", extra = "") => `<div><label class="f" for="c_${k}">${lib}</label><input id="c_${k}" data-k="${k}" type="${type}" value="${esc(val ?? "")}" ${extra}></div>`;
     const corps = `<p class="muted" style="margin:0;font-size:13px">Saisie manuelle de la régie (${esc(d.reference)}). Corrigez les champs puis enregistrez : le total du grand écran se met à jour tout seul si le don est affiché.</p>
-      <form id="corrF" style="display:grid;gap:10px" novalidate><div class="grid2">
+      <form id="corrF" style="display:grid;gap:10px" novalidate>
+      <div class="ligne l2">
         ${ch("montant", "Montant (€) *", d.montant_eur, "number", 'min="1" step="1" inputmode="numeric"')}
         <div><label class="f" for="c_le">Date et heure</label><input id="c_le" data-k="le" type="datetime-local" value="${versLocal(d.cree_le)}"></div>
+      </div>
+      <div class="ligne l2">
         <div><label class="f">Don ou promesse</label>${E.htmlBascule("c_nature", d.nature === "promesse" ? "promesse" : "don")}</div>
         <div><label class="f" for="c_moyen">Moyen de paiement</label><input type="hidden" id="c_moyen" data-k="moyen" value="${esc(d.moyen || "")}"></div>
-        <div id="c_dpBox"${d.nature === "promesse" ? "" : " hidden"}><label class="f" for="c_date_promesse">Virement prévu le</label><input id="c_date_promesse" data-k="date_promesse" type="date" value="${esc(d.date_promesse || "")}"></div>
-        ${ch("table", "Table", d.table_num, "number", 'min="1" inputmode="numeric"')}
-        ${ch("prenom", "Prénom", d.prenom)}${ch("nom", "Nom", d.nom)}
+      </div>
+      <div class="ligne l2" id="c_dpBox"${d.nature === "promesse" ? "" : " hidden"}><div><label class="f" for="c_date_promesse">Virement prévu le</label><input id="c_date_promesse" data-k="date_promesse" type="date" value="${esc(d.date_promesse || "")}"></div></div>
+      <div class="ligne l2">
         ${ch("numero_formulaire", "N° de formulaire", d.numero_formulaire)}
-        ${ch("email", "E-mail", d.email, "email")}${ch("telephone", "Téléphone", d.telephone, "tel")}
-      </div>${ch("adresse", "Adresse postale", d.adresse)}
+        <div><label class="f" for="c_table">Table</label><input type="hidden" id="c_table" data-k="table" value="${esc(d.table_num ?? "")}"></div>
+      </div>
+      <div class="ligne l2">${ch("nom", "Nom", d.nom)}${ch("prenom", "Prénom", d.prenom)}</div>
+      <div class="ligne l2">${ch("email", "E-mail", d.email, "email")}${ch("telephone", "Téléphone", d.telephone, "tel")}</div>
+      ${ch("adresse", "Adresse postale", d.adresse)}
       <div><label class="f" for="c_commentaire">Commentaire</label><textarea id="c_commentaire" data-k="commentaire">${esc(d.commentaire || "")}</textarea></div></form>`;
     E.Drawer.ouvrir(`Corriger la saisie · ${d.reference}`, corps, `<button class="btn ok" id="corrOk" type="button">Enregistrer les corrections</button><button class="btn" id="corrNon" type="button">Fermer</button>`);
     const f = document.getElementById("corrF");
     DateHeure.monter(document.getElementById("c_le"), { heure: true });
     DateHeure.monter(document.getElementById("c_date_promesse"));
     E.choixMoyen(document.getElementById("c_moyen"));
+    E.choixTable(document.getElementById("c_table"));
     const nat = document.getElementById("c_nature");
     E.bascule(f.querySelector('.bascule[data-pour="c_nature"]'), nat);
     nat.addEventListener("change", () => { document.getElementById("c_dpBox").hidden = nat.value !== "promesse"; });

@@ -1,6 +1,7 @@
 // Sélecteur de date (et d'heure) moderne, sans dépendance, utilisé par la régie et la page de promesse.
 // DateHeure.monter(input, { heure: true }) : l'<input> d'origine devient caché et garde la valeur
 // (« AAAA-MM-JJTHH:MM » avec l'heure, « AAAA-MM-JJ » sans). input.min (« AAAA-MM-JJ ») est respecté.
+// Heure : grille des heures (00 h à 23 h) puis des minutes par 5 ; « Maintenant » donne l'heure exacte.
 // Écrire input.value met l'affichage à jour ; choisir une date déclenche « input » et « change » sur l'input.
 (function () {
   const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
@@ -27,26 +28,23 @@
 .dh-grid button.sel{background:var(--dh,#014b94);color:#fff;font-weight:700}
 .dh-grid button:disabled{color:#c3c9c5;cursor:default}
 .dh-grid .hors{visibility:hidden}
-.dh-time{display:flex;flex-direction:column;gap:6px;border-left:1px solid var(--line,#e3e6e1);padding-left:14px}
-.dh-time>b{font-size:12px;color:var(--mute,#5d6a62);text-transform:uppercase;letter-spacing:.05em}
-.dh-cols{display:flex;gap:6px;align-items:stretch}
-.dh-col{height:262px;width:58px;overflow-y:auto;scroll-snap-type:y mandatory;display:flex;flex-direction:column;gap:2px;scrollbar-width:thin;padding:2px}
-.dh-col button{flex:none;height:34px;border:0;border-radius:10px;background:transparent;font:600 15px ui-monospace,Menlo,monospace;color:inherit;cursor:pointer;scroll-snap-align:center}
-.dh-col button:hover{background:var(--soft,#eaf1fa)}
-.dh-col button.sel{background:var(--dh,#014b94);color:#fff}
-.dh-sep{align-self:center;font:700 18px Outfit,sans-serif;color:var(--mute,#5d6a62)}
+.dh-time{display:flex;flex-direction:column;gap:6px;border-left:1px solid var(--line,#e3e6e1);padding-left:14px;width:262px}
+.dh-time>b{font-size:12px;color:var(--mute,#5d6a62);text-transform:uppercase;letter-spacing:.05em;margin-top:2px}
+.dh-hgrid,.dh-mgrid{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.dh-hgrid button,.dh-mgrid button{height:34px;border:1.5px solid var(--line,#e3e6e1);border-radius:9px;background:#fff;font:600 14px Inter,system-ui,sans-serif;color:inherit;cursor:pointer;padding:0}
+.dh-hgrid button:hover,.dh-mgrid button:hover{border-color:var(--dh,#014b94);background:var(--soft,#eaf1fa)}
+.dh-hgrid button.sel,.dh-mgrid button.sel{background:var(--dh,#014b94);border-color:var(--dh,#014b94);color:#fff}
+.dh-hgrid button.nuit{color:var(--mute,#5d6a62)}
 .dh-foot{display:flex;gap:8px;align-items:center;border-top:1px solid var(--line,#e3e6e1);padding-top:12px}
 .dh-foot .dh-res{flex:1;font-weight:600;color:var(--dh,#014b94)}
 .dh-foot button{border:1.5px solid var(--line,#e3e6e1);background:#fff;border-radius:10px;min-height:38px;padding:0 14px;font:600 14px Inter,sans-serif;cursor:pointer;color:inherit}
 .dh-foot .dh-ok{background:var(--dh,#014b94);border-color:var(--dh,#014b94);color:#fff}
 .dh-scrim{position:fixed;inset:0;background:rgba(10,20,40,.35);z-index:999}
 @media (max-width:560px){
-  .dh-pop{position:fixed;left:0!important;right:0;bottom:0;top:auto!important;border-radius:20px 20px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+  .dh-pop{position:fixed;left:0!important;right:0;bottom:0;top:auto!important;border-radius:20px 20px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-height:92dvh;overflow-y:auto}
   .dh-main{flex-direction:column;align-items:stretch}.dh-cal{width:auto}
-  .dh-time{border-left:0;padding-left:0;border-top:1px solid var(--line,#e3e6e1);padding-top:10px}
-  .dh-cols{justify-content:center}.dh-col{height:auto;max-height:none;width:auto;flex:1;flex-direction:row;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory}
-  .dh-col button{width:46px;height:40px}
-  .dh-cols{flex-direction:column}.dh-sep{display:none}
+  .dh-time{border-left:0;padding-left:0;border-top:1px solid var(--line,#e3e6e1);padding-top:10px;width:auto}
+  .dh-hgrid button,.dh-mgrid button{height:38px}
 }`;
   const ICO = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
   let ouvert = null;
@@ -91,9 +89,9 @@
       }
       const col = (n, cur, k) => Array.from({ length: n }, (_, i) => `<button type="button" data-${k}="${i}" class="${i === cur ? "sel" : ""}">${p2(i)}</button>`).join("");
       pop.innerHTML = `<div class="dh-main"><div class="dh-cal"><div class="dh-head"><button type="button" class="dh-nav" data-n="-1" aria-label="Mois précédent">‹</button><b>${MOIS[vue.getMonth()]} ${vue.getFullYear()}</b><button type="button" class="dh-nav" data-n="1" aria-label="Mois suivant">›</button></div><div class="dh-grid">${cases}</div></div>`
-        + (o.heure ? `<div class="dh-time"><b>Heure</b><div class="dh-cols"><div class="dh-col" data-col="h">${col(24, hh, "h")}</div><span class="dh-sep">:</span><div class="dh-col" data-col="m">${col(60, mm, "m")}</div></div></div>` : "")
+        + (o.heure ? `<div class="dh-time"><b>Heure</b><div class="dh-hgrid">${Array.from({ length: 24 }, (_, i) => `<button type="button" data-h="${i}" class="${i === hh ? "sel" : ""}${i < 7 ? " nuit" : ""}">${p2(i)} h</button>`).join("")}</div>`
+          + `<b>Minutes</b><div class="dh-mgrid">${Array.from({ length: 12 }, (_, i) => i * 5).map((m) => `<button type="button" data-m="${m}" class="${m === mm ? "sel" : ""}">${p2(m)}</button>`).join("")}</div></div>` : "")
         + `</div><div class="dh-foot"><span class="dh-res">${sel ? format(valeur(), o.heure) : "Choisissez un jour"}</span><button type="button" class="dh-now">${o.heure ? "Maintenant" : "Aujourd'hui"}</button>${o.heure ? '<button type="button" class="dh-ok">Valider</button>' : ""}</div>`;
-      pop.querySelectorAll(".dh-col .sel").forEach((b) => { const c = b.parentElement; if (c.scrollHeight > c.clientHeight) c.scrollTop = b.offsetTop - c.clientHeight / 2 + b.offsetHeight / 2; else c.scrollLeft = b.offsetLeft - c.clientWidth / 2 + b.offsetWidth / 2; });
     }
     pop.addEventListener("click", (e) => {
       const b = e.target.closest("button"); if (!b || b.disabled) return;
