@@ -40,6 +40,7 @@ async function creerPaiement(o: { ref: string; montant: number; reference: strin
   const p = await mollie("/payments", { method: "POST", headers: { "Idempotency-Key": o.ref }, body: JSON.stringify({
     amount: { currency: "EUR", value: o.montant.toFixed(2) }, description: `Don ${o.reference} – Soirée de solidarité Gaza`,
     redirectUrl: o.retour, webhookUrl: `${Deno.env.get("SUPABASE_URL")}/functions/v1/mollie-webhook`,
+    // Carte : la page Mollie propose aussi Apple Pay (appareils Apple) et Google Pay (inclus dans « creditcard ») s'ils sont activés.
     method: o.methode === "paypal" ? "paypal" : ["creditcard", "applepay"], locale: "fr_FR",
     metadata: { reference: o.reference, tentative: o.ref } }) });
   return { id: p.id as string, url: p._links?.checkout?.href as string, statut: statutMollie(p.status) };

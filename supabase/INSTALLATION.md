@@ -23,9 +23,9 @@ annuler_don, afficher_camembert, regler, saisie_manuelle, camembert, mode_demo,
 admin_mode_demo, admin_comptes, admin_definir_role, reinitialiser_dons, archives_resume,
 paiement_confirme et passer_au_terminal (paiement en ligne Mollie), admin_affecter, nb_tables.
 
-## Paiement en ligne : Mollie (carte bancaire + PayPal)
+## Paiement en ligne : Mollie (carte bancaire, Apple Pay, Google Pay, PayPal)
 
-Le formulaire propose la carte bancaire en ligne (Apple Pay selon l'appareil) et PayPal, en plus du
+Le formulaire propose la carte bancaire en ligne (avec Apple Pay et Google Pay selon le téléphone) et PayPal, en plus du
 terminal d'un bénévole (`PAIEMENT_EN_LIGNE: true` dans `assets/config.js`). Tant que Mollie n'est pas
 prêt, le don bascule tout seul sur le terminal : rien n'est perdu.
 
@@ -45,8 +45,11 @@ Secrets (Edge Functions › Secrets, à saisir dans Supabase, jamais dans un cha
 | MOLLIE_API_KEY | `test_…` pour les essais, `live_…` le jour J | créer et relire les paiements Mollie |
 | SITES_AUTORISES | `https://nourben.github.io,https://gala-imar.pages.dev` | les sites qui ont le droit d'appeler « don » ; le donateur revient sur celui d'où il vient |
 
-Côté Mollie (tableau de bord) : activer les moyens de paiement **Cartes** et **PayPal** (PayPal demande
-de relier le compte PayPal de l'association), Apple Pay en option.
+Côté Mollie (tableau de bord, sur ordinateur, profil du site) : activer les moyens de paiement **Cartes**,
+**Apple Pay**, **Google Pay** et **PayPal** (PayPal demande de relier le compte PayPal de l'association).
+Apple Pay et Google Pay s'affichent sur la page de paiement Mollie quand le téléphone les propose
+(iPhone/Safari pour Apple Pay, Android/Chrome pour Google Pay). Aucune vérification de domaine à faire :
+le paiement se passe sur la page Mollie, pas sur notre site.
 
 Retour après paiement : sur la page de don du site d'origine, avec `?paiement=REF` ; la page fait
 vérifier le paiement par « rapprocher » puis affiche le merci, ou propose de réessayer / de payer au terminal.
