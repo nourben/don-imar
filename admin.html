@@ -25,6 +25,11 @@
 .btn.rouge[disabled]{opacity:.45}
 .phrase{font:700 15px ui-monospace,Menlo,monospace;background:#fdecea;color:#8a1c12;border-radius:6px;padding:1px 6px}
 .reserve{background:#fff6e5;border:1px solid #f1d29a;color:#6b4a00;border-radius:12px;padding:10px 14px}
+.switch{display:flex;gap:12px;align-items:center;cursor:pointer}
+.switch input{appearance:none;flex:none;width:52px;height:30px;border-radius:99px;background:var(--line);position:relative;cursor:pointer;margin:0;transition:background .2s;min-height:0;padding:0;border:0}
+.switch input::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.switch input:checked{background:var(--blue)}.switch input:checked::after{transform:translateX(22px)}
+.switch b{display:block}.switch span{font-size:13px;color:var(--mute)}
 .comptes{width:100%;border-collapse:collapse;font-size:14px}
 .comptes th{text-align:left;color:var(--mute);font-weight:600;font-size:12px;padding:6px 8px;border-bottom:1px solid var(--line)}
 .comptes td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
@@ -73,6 +78,9 @@
         <div class="etape" id="e3"><i>3</i><div><button class="btn rouge" id="goBtn" type="button" disabled>Tout remettre à zéro</button>
           <p class="muted" id="goAide" style="font-size:13px">Disponible une fois la sauvegarde téléchargée et la phrase tapée.</p></div></div>
       </section>
+      <section class="card"><h2>Mode démo</h2>
+        <label class="switch" style="display:flex;gap:12px;align-items:center;cursor:pointer"><input type="checkbox" id="demoSw"><div><b>Pages en démonstration</b><br><span class="muted" style="font-size:13px">Activé : données fictives, choix du rôle et formulaire de don simulé sur toutes les pages (sauf celle-ci). Désactivé : vraie base, connexion avec son compte, aucune mention de démo.</span></div></label>
+        <p class="muted" id="demoEtat" style="font-size:13px;margin-top:8px"></p></section>
       <section class="card"><h2>Comptes de l'équipe</h2>
         <p class="muted">Pour ajouter quelqu'un : dans Supabase, <b>Authentication › Users › Add user › Create new user</b> (e-mail + mot de passe, cocher « Auto Confirm User »). Le compte apparaît ici : donnez-lui un nom et un rôle, puis Enregistrer.</p>
         <p class="muted" style="font-size:13px"><b>Bénévole</b> : suivi de ses tables, valide les demandes traitées · <b>Responsable</b> : validation finale · <b>Régie</b> : régie, saisie manuelle, grand écran · <b>Admin</b> : tout, plus cette page.</p>
@@ -101,6 +109,9 @@
       const r = await E.rpc("admin_definir_role", { p_user_id: b.dataset.save, p_nom: tr.querySelector("input").value.trim(), p_role: role });
       if (!r.error) { E.toast(role ? "Rôle enregistré" : "Accès retiré"); comptes(); }
     };
+    const sw = c.querySelector("#demoSw");
+    sw.onchange = async () => { const on = sw.checked; const r = await E.rpc("admin_mode_demo", { p_oui: on });
+      if (r.error) sw.checked = !on; else E.toast(on ? "Mode démo activé sur toutes les pages" : "Mode démo désactivé : les pages utilisent la vraie base"); };
     lots(); comptes();
   }
 
@@ -136,11 +147,13 @@
     c.querySelector("#chiffres").innerHTML = [["Dons", dons.length, eur(somme(dons))], ["Promesses", prom.length, eur(somme(prom))], ["Lignes au total", E.dons.length, "annulés compris"]]
       .map(([t, n, s]) => `<div><small>${t}</small><b>${n}</b><span class="muted" style="font-size:13px"> · ${s}</span></div>`).join("");
     c.querySelector("#reserve").hidden = E.role === "admin";
+    const sw = c.querySelector("#demoSw"); sw.checked = !!E.reglages.mode_demo; sw.disabled = E.role !== "admin" || E.DEMO;
+    c.querySelector("#demoEtat").textContent = E.DEMO ? "Aucune base configurée : le site est forcément en démo." : E.reglages.mode_demo ? "Actuellement : démonstration." : "Actuellement : vraie base.";
     c._maj(); if (role) { lots(); comptes(); }
   }
 
   // Page visible par toute l'équipe ; seule la base décide qui peut remettre à zéro (rôle admin).
-  E.demarrer({ titre: "Administration", roles: ["benevole", "responsable", "regie", "admin"], racine: document.getElementById("app"), rendu, son: "admin" });
+  E.demarrer({ titre: "Administration", roles: ["benevole", "responsable", "regie", "admin"], racine: document.getElementById("app"), rendu, son: "admin", vraieBase: true });
 })();
 </script>
 </body>

@@ -52,6 +52,7 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 .msg{color:var(--err);font-size:13px;margin-top:5px;display:none}
 .senderr{display:none;background:#fdecea;border:1px solid #f5c2bd;color:#8a1c12;border-radius:12px;padding:10px 14px;margin-top:12px;font-size:14px}
 .senderr.on{display:block}
+.demoban{background:#fff6e5;border:1px solid #f1d29a;color:#6b4a00;border-radius:12px;padding:10px 14px;margin-bottom:12px;font-size:14px;text-align:center}
 .go[disabled]{opacity:.65;cursor:progress}
 .attente{background:#fff6e5;border:1px solid #f1d29a;color:#6b4a00;border-radius:12px;padding:10px 14px;font-size:14px;text-align:left;margin:10px 0}
 .field.bad .msg{display:block}
@@ -156,6 +157,7 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 </div></header>
 
 <main>
+<div class="demoban" id="demoBan" hidden>Mode démonstration : ce formulaire est un essai, aucun don n'est enregistré.</div>
 <form id="f" novalidate autocomplete="off">
 <section class="card" aria-labelledby="h-who">
 <h2 id="h-who">Je donne en tant que</h2>
@@ -288,7 +290,7 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 
 <script src="assets/config.js"></script>
 <script>
-const APP_VERSION="20261208143013";
+const APP_VERSION="20261208150438";
 {
 const TYPES={
  perso:{rate:.66,label:"Particulier",sub:"Grâce à la réduction d'impôt de 66 %, votre don vous coûte trois fois moins.",
@@ -314,7 +316,7 @@ const $=id=>document.getElementById(id);
 const eur=n=>new Intl.NumberFormat("fr-FR",{maximumFractionDigits:0}).format(Math.round(n))+" €";
 const NB_TABLES=15; // à ajuster (identique à reglages.nb_tables dans la base)
 const CFG=window.CONFIG||{};
-const BASE=!!(CFG.SUPABASE_URL&&CFG.SUPABASE_ANON_KEY); // sans base : simulation, rien n'est enregistré
+let BASE=!!(CFG.SUPABASE_URL&&CFG.SUPABASE_ANON_KEY); // sans base (ou mode démo de l'admin) : simulation, rien n'est enregistré
 const EN_LIGNE=!!CFG.PAIEMENT_EN_LIGNE;                  // false = mode manuel : carte sur le terminal d'un bénévole
 const PROM=/[?&]promesse\b/.test(location.search); // index.html?promesse : page des promesses de don
 const today=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
@@ -407,6 +409,8 @@ async function viderFile(){
  finally{vidage=false;if(!lireFile().length)$("attente").hidden=true}
 }
 addEventListener("online",viderFile);setInterval(viderFile,20000);viderFile();
+// Mode démo activé depuis la page admin : le formulaire simule, rien n'est enregistré.
+if(BASE)appel("mode_demo",{}).then(d=>{if(d===true){BASE=false;$("demoBan").hidden=false}}).catch(()=>{});
 const uuid=()=>crypto.randomUUID?crypto.randomUUID():"10000000-1000-4000-8000-100000000000".replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16));
 function charge(){const o=isOrg(),v=id=>$(id).value.trim(),recu=$("recu").checked;
  return {client_id:st.cid,nature:PROM?"promesse":"don",type:st.type,montant:st.amount,moyen:PROM?"virement":st.pay,en_ligne:false,

@@ -14,7 +14,8 @@ create table if not exists public.reglages (
   id             boolean primary key default true check (id),
   objectif_eur   numeric(12,2) not null default 700000,
   mode_promesses boolean not null default false,   -- la régie affiche les promesses sur le camembert
-  nb_tables      int not null default 15
+  nb_tables      int not null default 15,
+  mode_demo      boolean not null default false   -- admin : pages en démonstration (données fictives, choix du rôle)
 );
 insert into public.reglages default values on conflict do nothing;
 
@@ -77,6 +78,7 @@ create table if not exists public.paiements (
 );
 
 -- ---------- Mises à jour d'une base créée avec une version précédente de ce fichier ----------
+alter table public.reglages add column if not exists mode_demo boolean not null default false;
 alter table public.profils drop constraint if exists profils_role_check;
 alter table public.profils add constraint profils_role_check check (role in ('benevole','responsable','regie','admin'));
 alter table public.paiements add column if not exists fournisseur text not null default 'sumup';
@@ -538,3 +540,22 @@ end $$;
 
 revoke all on function public.admin_comptes(), public.admin_definir_role(uuid,text,text) from public, anon;
 grant execute on function public.admin_comptes(), public.admin_definir_role(uuid,text,text) to authenticated;
+
+-- ---------- Mode démo (page admin) ----------
+-- Lu par toutes les pages, même sans être connecté : true = démonstration (données fictives,
+-- choix du rôle, formulaire simulé). La page admin, elle, reste toujours sur la vraie base.
+create or replace function public.mode_demo() returns boolean
+language sql stable security definer set search_path = public as
+$$ select coalesce((select mode_demo from reglages), false) $$;
+
+create or replace function public.admin_mode_demo(p_oui boolean) returns void
+language plpgsql security definer set search_path = public as $$
+declare v_qui text := _exiger(array['admin']);
+begin
+  update reglages set mode_demo = p_oui;
+  insert into historique (qui, action, apres) values (v_qui, 'mode_demo', jsonb_build_object('actif', p_oui));
+end $$;
+
+revoke all on function public.mode_demo(), public.admin_mode_demo(boolean) from public, anon;
+grant execute on function public.mode_demo() to anon, authenticated;
+grant execute on function public.admin_mode_demo(boolean) to authenticated;

@@ -4,7 +4,9 @@
 // Sans configuration Supabase (assets/config.js vide), tout tourne en MODE DÉMO.
 (() => {
   const C = window.CONFIG || {};
-  const DEMO = !C.SUPABASE_URL || !C.SUPABASE_ANON_KEY;
+  const SANS_BASE = !C.SUPABASE_URL || !C.SUPABASE_ANON_KEY;
+  // Mode démo : pas de base configurée, OU mode démo activé par l'admin (reglages.mode_demo, lu au démarrage).
+  let DEMO = SANS_BASE;
   const $ = (s, r = document) => r.querySelector(s);
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const eur = (n) => new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(Math.round(+n || 0)) + " €";
@@ -124,6 +126,7 @@
         else { if (d.statut !== "affiche") return; Object.assign(d, { statut: d.canal === "manuel" ? "saisie_regie" : "valide_final", affiche_le: null }); }
         histo(p_id, "camembert", { affiche: p_oui }); },
       regler({ p }) { exiger(["regie"]); Object.assign(db.reglages, p); histo(null, "reglages", p); },
+      admin_mode_demo({ p_oui }) { if (Equipe.role !== "admin") throw new Error("Accès refusé"); db.reglages.mode_demo = p_oui; },
       saisie_manuelle({ p }) { exiger(["regie"]); if (!p.montant) throw new Error("Montant obligatoire"); const prom = p.nature === "promesse";
         const d = { id: ++id, reference: (prom ? "PRO-" : "MAN-") + Math.random().toString(36).slice(2, 8).toUpperCase(), cree_le: p.le || new Date().toISOString(), nature: prom ? "promesse" : "don", canal: "manuel",
           montant_eur: +p.montant, moyen: p.moyen || null, table_num: p.table ? +p.table : null, numero_formulaire: p.numero_formulaire || null, prenom: p.prenom || null, nom: p.nom || null, email: p.email || null, telephone: p.telephone || null,
@@ -193,7 +196,7 @@
     planifier() { clearTimeout(this._t); this._t = setTimeout(() => this.recharger(), 250); },
     barreHtml(titre) {
       return `<div class="bar"><h1>${esc(titre)}</h1><span class="pill" id="livePill"><i></i>Connexion…</span>` +
-        (DEMO ? `<label class="pill demo">Rôle démo <select id="demoRole" style="min-height:0;padding:2px 6px;width:auto;border:0;background:transparent;font:inherit;color:inherit">${Object.entries(ROLES).filter(([k]) => this._roles.includes(k) || k === "admin").map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label>`
+        (DEMO ? (SANS_BASE ? "" : `<span class="pill demo" title="Activé depuis la page admin">Démo : données fictives</span>`) + `<label class="pill demo">Rôle démo <select id="demoRole" style="min-height:0;padding:2px 6px;width:auto;border:0;background:transparent;font:inherit;color:inherit">${Object.entries(ROLES).filter(([k]) => this._roles.includes(k) || k === "admin").map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label>`
               : `<span class="pill" title="Connecté">${esc(this.nom || "")} · ${esc(ROLES[this.role] || "")}</span>`) +
         `<button class="btn" type="button" id="sonBtn" aria-pressed="true"></button>` +
         (DEMO ? "" : `<button class="btn" type="button" id="logoutBtn">Déconnexion</button>`) + `</div>`;
@@ -220,8 +223,14 @@
     },
     // Point d'entrée d'une page équipe.
     // son : profil sonore de la page (suivi, regie, ecran, admin). L'admin a accès à toutes les pages.
-    async demarrer({ titre, roles, racine, rendu, son = "suivi", alerte = true }) {
+    // vraieBase : la page ignore le mode démo de l'admin (page admin, pour pouvoir le couper).
+    async demarrer({ titre, roles, racine, rendu, son = "suivi", alerte = true, vraieBase = false }) {
       this._rendu = rendu; this._roles = roles; this._alerte = alerte; Son.regler(son);
+      if (!SANS_BASE) {
+        this.sb = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY);
+        if (!vraieBase) { try { const { data } = await this.sb.rpc("mode_demo"); DEMO = data === true; } catch (e) { DEMO = false; } }
+      }
+      this.DEMO = DEMO;
       const permis = (r) => r === "admin" || roles.includes(r);
       if (DEMO) {
         this._demo = baseDemo();
@@ -229,7 +238,6 @@
         this.role = permis(memo) ? memo : roles.filter((r) => r !== "admin").pop() || "admin";
         this.nom = "Démo";
       } else {
-        this.sb = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY);
         let { data: { session } } = await this.sb.auth.getSession();
         if (!session) { await this.connexion(racine); }
         const [{ data: role }, { data: prof }] = await Promise.all([this.sb.rpc("mon_role"), this.sb.from("profils").select("nom").maybeSingle()]);
