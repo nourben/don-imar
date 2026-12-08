@@ -5,9 +5,14 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 import * as sumup from "./sumup.ts";
 import * as mollie from "./mollie.ts";
 
+// Clé secrète fournie automatiquement par Supabase (nouveau format SUPABASE_SECRET_KEYS, sinon l'ancien).
+const CLE_SECRETE = (() => {
+  try { const k = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}"); if (k.default) return k.default as string; } catch { /* ancien format */ }
+  return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+})();
 export const db = createClient(
   Deno.env.get("SUPABASE_URL")!,
-  Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+  CLE_SECRETE,
   { auth: { persistSession: false } },
 );
 

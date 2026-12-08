@@ -43,6 +43,10 @@
 .rub>summary h2{margin:0}
 .rubc{margin-top:10px}
 .rubbar{display:flex;gap:8px;justify-content:flex-end}
+.ajout{margin:4px 0 14px}.ajout>summary{list-style:none;display:inline-flex}.ajout>summary::-webkit-details-marker{display:none}
+.ajoutf{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;padding:14px;border:1.5px dashed var(--line);border-radius:14px}
+.ajoutf .plein{grid-column:1/-1}
+@media(max-width:700px){.ajoutf{grid-template-columns:1fr}}
 .pages{display:flex;gap:10px;align-items:center;justify-content:center;margin-top:12px}
 #confirm{max-width:320px;font:600 15px ui-monospace,Menlo,monospace;letter-spacing:.04em}
 </style>
@@ -89,8 +93,16 @@
         <div class="etape" id="e3"><i>3</i><div><button class="btn rouge" id="goBtn" type="button" disabled>Tout remettre à zéro</button>
           <p class="muted" style="font-size:13px">Disponible une fois la sauvegarde téléchargée et la phrase tapée.</p></div></div>
         <h3 style="margin:18px 0 6px;font:700 16px Outfit,sans-serif">Remises à zéro déjà faites</h3><div id="lots" class="muted">—</div>`)}
-      ${rub("comptes", "Comptes de l'équipe", `<p class="muted">Pour ajouter quelqu'un : dans Supabase, <b>Authentication › Users › Add user › Create new user</b> (e-mail + mot de passe, cocher « Auto Confirm User »). Le compte apparaît ici : donnez-lui un nom et un rôle, puis Enregistrer.</p>
+      ${rub("comptes", "Comptes de l'équipe", `<p class="muted">Ajoutez quelqu'un avec le bouton ci-dessous. Un compte créé directement dans Supabase (Authentication › Users) apparaît aussi ici, « sans rôle » : donnez-lui un nom et un rôle, puis Enregistrer.</p>
         <p class="muted" style="font-size:13px"><b>Bénévole</b> : suivi des tables, valide les demandes traitées · <b>Responsable</b> : comme un bénévole + validation finale et annulation · <b>Régie</b> : comme un responsable + régie, saisie manuelle, grand écran · <b>Admin</b> : tout, plus cette page.</p>
+        <details class="ajout" id="ajout"><summary class="btn primary">＋ Ajouter un compte</summary>
+          <form id="ajoutF" class="ajoutf" autocomplete="off">
+            <div><label class="f" for="a_email">E-mail</label><input id="a_email" type="email" required></div>
+            <div><label class="f" for="a_mdp">Mot de passe (8 caractères min.)</label><div style="display:flex;gap:6px"><input id="a_mdp" required minlength="8" autocomplete="new-password"><button class="btn" type="button" id="a_gen" title="Générer un mot de passe">Générer</button></div></div>
+            <div><label class="f" for="a_nom">Nom affiché</label><input id="a_nom" required maxlength="80" placeholder="Prénom"></div>
+            <div><label class="f" for="a_role">Rôle</label><select id="a_role">${Object.entries(E.ROLES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></div>
+            <div class="plein"><button class="btn primary" type="submit">Créer le compte</button> <span class="muted" style="font-size:13px">Le compte est confirmé tout de suite : transmettez l'e-mail et le mot de passe à la personne.</span></div>
+          </form></details>
         <div id="comptes" class="muted">—</div>`)}
     </div>`;
     // Rubriques réductibles : l'état est mémorisé sur cet appareil.
@@ -126,7 +138,29 @@
     const sw = c.querySelector("#demoSw");
     sw.onchange = async () => { const on = sw.checked; const r = await E.rpc("admin_mode_demo", { p_oui: on });
       if (r.error) sw.checked = !on; else E.toast(on ? "Mode démo activé sur toutes les pages" : "Mode démo désactivé : les pages utilisent la vraie base"); };
+    c.querySelector("#a_gen").onclick = () => { const a = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789", r = crypto.getRandomValues(new Uint32Array(12));
+      c.querySelector("#a_mdp").value = Array.from(r, (n) => a[n % a.length]).join(""); };
+    c.querySelector("#ajoutF").onsubmit = async (e) => {
+      e.preventDefault(); const f = e.target, btn = f.querySelector("[type=submit]");
+      const corps = { email: f.querySelector("#a_email").value.trim(), mot_de_passe: f.querySelector("#a_mdp").value, nom: f.querySelector("#a_nom").value.trim(), role: f.querySelector("#a_role").value };
+      btn.disabled = true;
+      try { await creerCompte(corps); E.toast(`Compte créé : ${corps.email} (${E.ROLES[corps.role]})`); f.reset(); c.querySelector("#ajout").open = false; comptes(); }
+      catch (err) { E.toast(err.message, true); }
+      finally { btn.disabled = false; }
+    };
     lots(); comptes();
+  }
+
+  // Création d'un compte : fonction serveur « admin-compte » (elle seule peut créer un utilisateur Supabase).
+  async function creerCompte(corps) {
+    if (E.role !== "admin") throw new Error("Réservé à l'administrateur");
+    if (E.DEMO) { const db = E._demo.db; if (db.comptes.some((x) => x.email === corps.email)) throw new Error("Un compte existe déjà avec cet e-mail");
+      db.comptes.push({ user_id: "demo-" + Date.now(), email: corps.email, nom: corps.nom, role: corps.role, cree_le: new Date().toISOString(), derniere_connexion: null }); return; }
+    const { data, error } = await E.sb.functions.invoke("admin-compte", { body: corps });
+    if (!error) return data;
+    let msg = null; try { msg = (await error.context.json()).erreur; } catch (e) { /* pas de réponse lisible */ }
+    if (!msg && (error.name === "FunctionsFetchError" || error.context?.status === 404)) msg = "La fonction « admin-compte » n'est pas encore installée dans Supabase";
+    throw new Error(msg || error.message);
   }
 
   async function lots() {
