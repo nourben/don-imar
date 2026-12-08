@@ -29,7 +29,7 @@ Deno.serve(async (req) => {
   // Paiement en ligne. Renvoi du même don : on réutilise la tentative en cours si elle a moins de 25 min.
   const { data: don } = await db.from("dons").select("id, statut, montant_eur").eq("reference", reference).single();
   if (!don) return json({ reference, erreur_paiement: true });
-  if (don.statut === "valide") return json({ reference, deja_paye: true });
+  if (["valide_final", "affiche"].includes(don.statut)) return json({ reference, deja_paye: true });
   const { data: enCours } = await db.from("paiements").select("url")
     .eq("don_id", don.id).eq("statut", "PENDING")
     .gte("cree_le", new Date(Date.now() - 25 * 60e3).toISOString())

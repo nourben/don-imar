@@ -12,6 +12,8 @@
   const dateHeure = (t) => t ? new Date(t).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
   const MOYENS = { carte: "Carte", cheque: "Chèque", especes: "Espèces", virement: "Virement" };
   const ROLES = { benevole: "Bénévole", responsable: "Responsable", regie: "Régie" };
+  // Cycle de vie d'un don (voir supabase/schema.sql)
+  const ETATS = { enregistre: "Enregistré", valide_benevole: "Validé bénévole", valide_final: "Validé (final)", affiche: "Affiché", annule: "Annulé" };
 
   // ---------- Toasts ----------
   function toast(msg, err = false) {
@@ -74,28 +76,38 @@
       const d = { id: ++id, reference: (nature === "promesse" ? "PRO-" : "DON-") + Math.random().toString(36).slice(2, 8).toUpperCase(), cree_le: new Date(now - minutesAvant * 60000).toISOString(),
         nature, canal: "site", type_donateur: "perso", montant_eur: pick([20, 50, 50, 100, 100, 150, 200, 300, 500, 1000, 2500, 5000]), moyen,
         paiement_en_ligne: false, table_num: 1 + Math.floor(Math.random() * 15), prenom: pick(prenoms), nom: pick(noms), telephone: "06 " + Math.floor(10000000 + Math.random() * 89999999).toString().replace(/(\d{2})(?=\d)/g, "$1 "),
-        email: "donateur" + id + "@exemple.fr", recu_fiscal: Math.random() < 0.6, statut: "a_traiter", affiche_camembert: false, date_promesse: nature === "promesse" ? "2026-12-20" : null, ...extra };
+        email: "donateur" + id + "@exemple.fr", recu_fiscal: Math.random() < 0.6, statut: "enregistre", date_promesse: nature === "promesse" ? "2026-12-20" : null, ...extra };
       return d;
     };
-    for (let i = 0; i < 22; i++) db.dons.push(fabrique(90 - i * 4, i < 8 ? { statut: "valide", valide_le: new Date(now - (60 - i * 5) * 60000).toISOString(), valide_par: "Resp. démo", affiche_camembert: i % 2 === 0 } : {}));
+    const t = (m) => new Date(now - m * 60000).toISOString();
+    for (let i = 0; i < 22; i++) db.dons.push(fabrique(90 - i * 4,
+      i < 8 ? { statut: i % 2 === 0 ? "affiche" : "valide_final", benevole_le: t(70 - i * 5), benevole_par: "Bénévole démo", valide_le: t(60 - i * 5), valide_par: "Resp. démo", affiche_le: i % 2 === 0 ? t(55 - i * 5) : null }
+      : i < 12 ? { statut: "valide_benevole", benevole_le: t(40 - i), benevole_par: "Bénévole démo" } : {}));
+    db.dons.forEach((d) => { if (d.nature === "promesse" && d.statut === "affiche") d.statut = "valide_final"; });
     const histo = (don_id, action, apres) => db.historique.push({ id: db.historique.length + 1, le: new Date().toISOString(), don_id, qui: "Démo (" + ROLES[Equipe.role] + ")", action, apres });
     const exiger = (roles) => { if (!roles.includes(Equipe.role)) throw new Error("Accès refusé pour le rôle " + ROLES[Equipe.role]); };
     const rpc = {
       modifier_don({ p_id, p }) { exiger(["benevole", "responsable", "regie"]); const d = db.dons.find((x) => x.id === p_id);
+        if (!["enregistre", "valide_benevole"].includes(d.statut)) throw new Error("Don déjà validé en final : modification impossible");
         const map = { montant: "montant_eur", table: "table_num", recu: "recu_fiscal" };
         for (const [k, v] of Object.entries(p)) d[map[k] || k] = k === "montant" ? +v : k === "table" ? (v === "" ? null : +v) : v;
         d.modifie_le = new Date().toISOString(); histo(p_id, "modification", p); },
-      valider_don({ p_id }) { exiger(["responsable", "regie"]); const d = db.dons.find((x) => x.id === p_id); if (d.statut !== "a_traiter") throw new Error("Don déjà traité");
-        Object.assign(d, { statut: "valide", valide_le: new Date().toISOString(), valide_par: "Démo" }); histo(p_id, "validation"); },
-      annuler_don({ p_id, p_motif }) { exiger(["responsable", "regie"]); const d = db.dons.find((x) => x.id === p_id); Object.assign(d, { statut: "annule", affiche_camembert: false }); histo(p_id, "annulation", { motif: p_motif }); },
-      afficher_camembert({ p_id, p_oui }) { exiger(["regie"]); const d = db.dons.find((x) => x.id === p_id); if (d.statut !== "valide" || d.nature !== "don") throw new Error("Seuls les dons validés peuvent être affichés"); d.affiche_camembert = p_oui; histo(p_id, "camembert", { affiche: p_oui }); },
+      valider_benevole({ p_id }) { exiger(["benevole", "responsable", "regie"]); const d = db.dons.find((x) => x.id === p_id); if (d.statut !== "enregistre") throw new Error("Don déjà traité");
+        Object.assign(d, { statut: "valide_benevole", benevole_le: new Date().toISOString(), benevole_par: "Démo (" + ROLES[Equipe.role] + ")" }); histo(p_id, "validation_benevole"); },
+      valider_final({ p_id }) { exiger(["responsable", "regie"]); const d = db.dons.find((x) => x.id === p_id); if (d.statut !== "valide_benevole") throw new Error("Le don doit d'abord être validé par un bénévole");
+        Object.assign(d, { statut: "valide_final", valide_le: new Date().toISOString(), valide_par: "Démo (" + ROLES[Equipe.role] + ")" }); histo(p_id, "validation_finale"); },
+      annuler_don({ p_id, p_motif }) { exiger(["responsable", "regie"]); const d = db.dons.find((x) => x.id === p_id); if (!["enregistre", "valide_benevole", "valide_final"].includes(d.statut)) throw new Error("Retirez d'abord le don du camembert"); d.statut = "annule"; histo(p_id, "annulation", { motif: p_motif }); },
+      afficher_camembert({ p_id, p_oui }) { exiger(["regie"]); const d = db.dons.find((x) => x.id === p_id);
+        if (p_oui) { if (d.statut !== "valide_final" || d.nature !== "don") throw new Error("Seuls les dons validés en final peuvent être affichés"); Object.assign(d, { statut: "affiche", affiche_le: new Date().toISOString() }); }
+        else { if (d.statut !== "affiche") return; Object.assign(d, { statut: "valide_final", affiche_le: null }); }
+        histo(p_id, "camembert", { affiche: p_oui }); },
       regler({ p }) { exiger(["regie"]); Object.assign(db.reglages, p); histo(null, "reglages", p); },
       saisie_manuelle({ p }) { exiger(["regie"]); if (!p.montant) throw new Error("Montant obligatoire"); const prom = p.nature === "promesse";
         const d = { id: ++id, reference: (prom ? "PRO-" : "MAN-") + Math.random().toString(36).slice(2, 8).toUpperCase(), cree_le: p.le || new Date().toISOString(), nature: prom ? "promesse" : "don", canal: "manuel",
           montant_eur: +p.montant, moyen: p.moyen || null, table_num: p.table ? +p.table : null, numero_formulaire: p.numero_formulaire || null, prenom: p.prenom || null, nom: p.nom || null, email: p.email || null, telephone: p.telephone || null,
-          adresse: p.adresse || null, commentaire: p.commentaire || null, statut: prom ? "a_traiter" : "valide", valide_le: prom ? null : new Date().toISOString(), valide_par: prom ? null : "Démo", affiche_camembert: false, date_promesse: p.date_promesse || null };
+          adresse: p.adresse || null, commentaire: p.commentaire || null, statut: prom ? "enregistre" : "valide_final", valide_le: prom ? null : new Date().toISOString(), valide_par: prom ? null : "Démo", date_promesse: p.date_promesse || null };
         db.dons.push(d); histo(d.id, "saisie_manuelle", p); return d.reference; },
-      camembert() { const r = db.reglages; const sel = db.dons.filter((d) => d.statut !== "annule" && ((d.nature === "don" && d.statut === "valide" && d.affiche_camembert) || (d.nature === "promesse" && r.mode_promesses)));
+      camembert() { const r = db.reglages; const sel = db.dons.filter((d) => d.statut !== "annule" && ((d.nature === "don" && d.statut === "affiche") || (d.nature === "promesse" && r.mode_promesses)));
         const s = (n) => sel.filter((d) => d.nature === n);
         return { objectif: r.objectif_eur, mode_promesses: r.mode_promesses, dons_total: s("don").reduce((a, d) => a + d.montant_eur, 0), dons_nb: s("don").length,
           promesses_total: s("promesse").reduce((a, d) => a + d.montant_eur, 0), promesses_nb: s("promesse").length, tranches: sel.map((d) => ({ montant: d.montant_eur, nature: d.nature })) }; },
@@ -105,7 +117,7 @@
 
   // ---------- Équipe ----------
   const Equipe = {
-    DEMO, esc, eur, heure, dateHeure, MOYENS, ROLES, toast, Drawer, Son,
+    DEMO, esc, eur, heure, dateHeure, MOYENS, ROLES, ETATS, toast, Drawer, Son,
     sb: null, role: null, nom: null, dons: [], reglages: {}, connu: new Set(), _demo: null,
     async rpc(nom, args = {}) {
       try {

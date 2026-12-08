@@ -26,7 +26,8 @@
 .row .t{font:600 13px Inter,sans-serif;color:var(--mute);width:42px}
 .row .n{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row .tags{grid-column:2/4;display:flex;flex-wrap:wrap;gap:5px}
-.row.valide{opacity:.6}.row.annule{opacity:.45;text-decoration:line-through}
+.row.valide_final,.row.affiche{opacity:.6}.row.annule{opacity:.45;text-decoration:line-through}
+.seg button b{font-weight:600;color:var(--mute)}
 .sum{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
 .kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:14px}
 .kv dt{color:var(--mute)}.kv dd{margin:0;font-weight:600;overflow-wrap:anywhere}
@@ -41,16 +42,19 @@
 <script src="assets/nav.js"></script>
 <script>
 (() => {
-  const E = Equipe, { esc, eur, heure, dateHeure, MOYENS } = E;
-  const f = { vue: "a_traiter", moyen: "", q: "" };
+  const E = Equipe, { esc, eur, heure, dateHeure, MOYENS, ETATS } = E;
+  const f = { vue: null, moyen: "", q: "" };   // vue par défaut selon le rôle (voir rendu)
   let ouvert = null, statutOuvert = null;
   const peutValider = () => ["responsable", "regie"].includes(E.role);
+  // Étape 1 « à traiter » : la carte en ligne est confirmée par SumUp, pas par un bénévole.
+  const aTraiter = (d) => d.statut === "enregistre" && !d.paiement_en_ligne;
+  const VUES = { a_traiter: ["À traiter", aTraiter], a_valider: ["À valider (final)", (d) => d.statut === "valide_benevole"],
+    valides: ["Validés", (d) => ["valide_final", "affiche"].includes(d.statut)], tous: ["Tous", () => true] };
 
   function filtrer() {
     const q = f.q.trim().toLowerCase();
     return E.dons.filter((d) => {
-      if (f.vue === "a_traiter" && (d.statut !== "a_traiter" || d.paiement_en_ligne)) return false;  // la carte en ligne est confirmée par SumUp
-      if (f.vue === "valide" && d.statut !== "valide") return false;
+      if (!VUES[f.vue][1](d)) return false;
       if (f.moyen && (f.moyen === "promesse" ? d.nature !== "promesse" : d.moyen !== f.moyen)) return false;
       if (q && ![d.prenom, d.nom, d.raison_sociale, d.reference, d.email, d.telephone, d.numero_formulaire].some((v) => String(v || "").toLowerCase().includes(q))) return false;
       return true;
@@ -62,16 +66,17 @@
     d.moyen ? `<span class="tag ${d.moyen}">${MOYENS[d.moyen]}${d.moyen === "carte" ? (d.paiement_en_ligne ? " en ligne" : " · terminal") : ""}</span>` : "",
     d.canal === "manuel" ? `<span class="tag manuel">Saisie manuelle</span>` : "",
     d.recu_fiscal ? `<span class="tag">Reçu fiscal</span>` : "",
-    d.statut === "valide" ? `<span class="tag especes">Validé ${heure(d.valide_le)}</span>` : d.statut === "annule" ? `<span class="tag manuel">Annulé</span>` : "",
+    `<span class="tag etat-${d.statut}">${ETATS[d.statut]}${d.paiement_en_ligne && d.statut === "enregistre" ? " · paiement en ligne en cours" : ""}</span>`,
     `<span class="muted" style="font-size:12px">${esc(d.reference)}</span>`,
   ].join("");
 
   function rendu({ nouveaux = [] } = {}) {
     const c = document.getElementById("contenu");
+    if (!f.vue) f.vue = peutValider() ? "a_valider" : "a_traiter";
     if (!c.dataset.ok) {
       c.dataset.ok = 1;
       c.innerHTML = `<div class="filters">
-        <div class="seg" id="vue"><button data-v="a_traiter" aria-pressed="true">À traiter</button><button data-v="valide" aria-pressed="false">Validés</button><button data-v="tous" aria-pressed="false">Tous</button></div>
+        <div class="seg" id="vue">${Object.entries(VUES).map(([k, [t]]) => `<button data-v="${k}" aria-pressed="${k === f.vue}">${t} <b data-n="${k}"></b></button>`).join("")}</div>
         <select id="moyen" aria-label="Moyen de paiement"><option value="">Tous les moyens</option><option value="especes">Espèces</option><option value="cheque">Chèque</option><option value="virement">Virement</option><option value="carte">Carte</option><option value="promesse">Promesses</option></select>
         <input id="q" type="search" placeholder="Nom, référence, téléphone…" aria-label="Rechercher">
         <div class="sum" id="sum"></div></div><div id="liste"></div>`;
@@ -84,10 +89,11 @@
     const parTable = new Map();
     liste.forEach((d) => { const k = d.table_num ?? "∅"; if (!parTable.has(k)) parTable.set(k, []); parTable.get(k).push(d); });
     const cles = [...parTable.keys()].sort((a, b) => (a === "∅") - (b === "∅") || a - b);
-    const aTraiter = E.dons.filter((d) => d.statut === "a_traiter" && !d.paiement_en_ligne);
-    document.getElementById("sum").innerHTML = `<span class="pill">${aTraiter.length} à traiter</span><span class="pill">${eur(aTraiter.reduce((a, d) => a + +d.montant_eur, 0))} en attente</span>`;
+    c.querySelectorAll("#vue [data-n]").forEach((b) => { const k = b.dataset.n; b.textContent = k === "tous" ? "" : "· " + E.dons.filter(VUES[k][1]).length; });
+    const enCours = E.dons.filter((d) => aTraiter(d) || d.statut === "valide_benevole");
+    document.getElementById("sum").innerHTML = `<span class="pill">${eur(enCours.reduce((a, d) => a + +d.montant_eur, 0))} en cours de traitement</span>`;
     const neufs = new Set(nouveaux.map((d) => d.id));
-    document.getElementById("liste").innerHTML = !liste.length ? `<div class="card empty">Aucune demande ${f.vue === "a_traiter" ? "à traiter pour l'instant" : "pour ces filtres"}.</div>` :
+    document.getElementById("liste").innerHTML = !liste.length ? `<div class="card empty">Aucune demande ${f.vue === "tous" ? "pour ces filtres" : "dans « " + VUES[f.vue][0] + " » pour l'instant"}.</div>` :
       `<div class="tables">${cles.map((k) => { const ds = parTable.get(k).sort((a, b) => a.cree_le.localeCompare(b.cree_le));
         return `<section class="card tbl"><h2>${k === "∅" ? "Sans table" : "Table " + k}<small>${ds.length} · ${eur(ds.reduce((a, d) => a + +d.montant_eur, 0))}</small></h2>` +
           ds.map((d) => `<button type="button" class="row ${d.statut}${neufs.has(d.id) ? " flash" : ""}" data-id="${d.id}"><span class="t">${heure(d.cree_le)}</span><span class="n">${esc(nomDe(d))}</span><span class="amt">${eur(d.montant_eur)}</span><span class="tags">${tags(d)}</span></button>`).join("") + `</section>`; }).join("")}</div>`;
@@ -99,7 +105,7 @@
   async function detail(id) {
     const d = E.dons.find((x) => x.id === id); if (!d) return; ouvert = id; statutOuvert = d.statut;
     const h = await E.historique(id);
-    const modifiable = d.statut === "a_traiter";
+    const modifiable = ["enregistre", "valide_benevole"].includes(d.statut);
     const corps = `<div class="big">${eur(d.montant_eur)}</div><div>${tags(d)}</div>
       <dl class="kv"><dt>Table</dt><dd>${esc(d.table_num ?? "—")}</dd><dt>Arrivé à</dt><dd>${dateHeure(d.cree_le)}</dd>
       ${d.raison_sociale ? `<dt>Structure</dt><dd>${esc(d.raison_sociale)}${d.siret ? " · " + esc(d.siret) : ""}</dd>` : ""}
@@ -109,7 +115,10 @@
       ${d.recu_fiscal ? `<dt>Adresse</dt><dd>${esc([d.adresse, d.code_postal, d.ville].filter(Boolean).join(", ") || "—")}</dd>` : ""}
       ${d.numero_formulaire ? `<dt>Formulaire n°</dt><dd>${esc(d.numero_formulaire)}</dd>` : ""}
       ${d.commentaire ? `<dt>Commentaire</dt><dd>${esc(d.commentaire)}</dd>` : ""}
-      ${d.statut === "valide" ? `<dt>Validé</dt><dd>${dateHeure(d.valide_le)} par ${esc(d.valide_par)}</dd>` : ""}</dl>
+      <dt>État</dt><dd>${ETATS[d.statut]}</dd>
+      ${d.benevole_le ? `<dt>Bénévole</dt><dd>${dateHeure(d.benevole_le)} · ${esc(d.benevole_par)}</dd>` : ""}
+      ${d.valide_le ? `<dt>Validation finale</dt><dd>${dateHeure(d.valide_le)} · ${esc(d.valide_par)}</dd>` : ""}
+      ${d.affiche_le ? `<dt>Affiché</dt><dd>${dateHeure(d.affiche_le)}</dd>` : ""}</dl>
       ${modifiable ? `<details><summary style="cursor:pointer;font-weight:600;color:var(--blue)">Modifier la demande</summary><form id="editF" style="display:grid;gap:10px;margin-top:10px">
         <div class="grid2">${champ("montant", "Montant (€)", d.montant_eur, "number")}
         <div><label class="f" for="e_moyen">Moyen</label><select id="e_moyen" data-k="moyen">${Object.entries(MOYENS).map(([k, v]) => `<option value="${k}"${d.moyen === k ? " selected" : ""}>${v}</option>`).join("")}</select></div>
@@ -118,11 +127,14 @@
         ${champ("adresse", "Adresse", d.adresse)}<div class="grid2">${champ("code_postal", "Code postal", d.code_postal)}${champ("ville", "Ville", d.ville)}</div>
         <div><label class="f" for="e_commentaire">Commentaire</label><textarea id="e_commentaire" data-k="commentaire">${esc(d.commentaire || "")}</textarea></div>
         <button class="btn primary" type="submit">Enregistrer les modifications</button></form></details>` : ""}
-      ${modifiable && peutValider() ? `<div id="annulBox" hidden><label class="f" for="motif">Motif de l'annulation</label><input id="motif" placeholder="ex. doublon, donateur parti"><div style="display:flex;gap:8px;margin-top:8px"><button class="btn danger" id="annulOk">Confirmer l'annulation</button><button class="btn" id="annulNo">Retour</button></div></div>` : ""}
+      ${peutValider() && ["enregistre", "valide_benevole", "valide_final"].includes(d.statut) ? `<div id="annulBox" hidden><label class="f" for="motif">Motif de l'annulation</label><input id="motif" placeholder="ex. doublon, donateur parti"><div style="display:flex;gap:8px;margin-top:8px"><button class="btn danger" id="annulOk">Confirmer l'annulation</button><button class="btn" id="annulNo">Retour</button></div></div>` : ""}
       <div class="histo"><b>Historique</b>${h.map((x) => `<div>${dateHeure(x.le)} · ${esc(x.qui)} · ${esc(x.action)}</div>`).join("") || "<div>—</div>"}</div>`;
-    const pied = modifiable ? (peutValider()
-        ? `<button class="btn ok" id="validBtn">Valider le don (${eur(d.montant_eur)})</button><button class="btn danger" id="annulBtn">Annuler</button>`
-        : `<p class="muted" style="margin:0;font-size:13px">La validation est faite par un responsable.</p>`) : "";
+    const annul = peutValider() && ["enregistre", "valide_benevole", "valide_final"].includes(d.statut) ? `<button class="btn danger" id="annulBtn">Annuler</button>` : "";
+    let pied = "";
+    if (d.statut === "enregistre" && !d.paiement_en_ligne) pied = `<button class="btn ok" id="validBtn" data-rpc="valider_benevole">Demande traitée : valider (bénévole)</button>`;
+    else if (d.statut === "valide_benevole") pied = peutValider() ? `<button class="btn ok" id="validBtn" data-rpc="valider_final">Validation finale (${eur(d.montant_eur)})</button>`
+      : `<p class="muted" style="margin:0;font-size:13px">Validé par un bénévole · en attente de la validation finale d'un responsable.</p>`;
+    pied += annul;
     E.Drawer.ouvrir(`${d.nature === "promesse" ? "Promesse" : "Don"} · ${d.reference}`, corps, pied);
     const form = document.getElementById("editF");
     if (form) form.onsubmit = async (e) => { e.preventDefault(); const p = {};
@@ -131,7 +143,8 @@
       if (!Object.keys(p).length) { E.toast("Aucune modification"); return; }
       if (!(await E.rpc("modifier_don", { p_id: id, p })).error) { E.toast("Modifications enregistrées"); detail(id); } };
     const vb = document.getElementById("validBtn");
-    if (vb) vb.onclick = async () => { vb.disabled = true; if (!(await E.rpc("valider_don", { p_id: id })).error) { E.toast("Don validé ✓"); E.Drawer.fermer(); } else vb.disabled = false; };
+    if (vb) vb.onclick = async () => { vb.disabled = true; const final = vb.dataset.rpc === "valider_final";
+      if (!(await E.rpc(vb.dataset.rpc, { p_id: id })).error) { E.toast(final ? "Validation finale ✓" : "Validé par le bénévole ✓"); E.Drawer.fermer(); } else vb.disabled = false; };
     const ab = document.getElementById("annulBtn");
     if (ab) ab.onclick = () => { document.getElementById("annulBox").hidden = false; document.getElementById("motif").focus(); };
     const ao = document.getElementById("annulOk");

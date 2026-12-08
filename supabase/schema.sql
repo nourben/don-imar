@@ -46,14 +46,19 @@ create table if not exists public.dons (
   recu_fiscal    boolean not null default false,
   adresse text, code_postal text, ville text,
   commentaire    text,
-  statut         text not null default 'a_traiter' check (statut in ('a_traiter','valide','annule')),
-  valide_le      timestamptz,
+  -- Cycle de vie : enregistre (donateur) -> valide_benevole (bénévole) -> valide_final (responsable)
+  --                -> affiche (régie : visible sur le camembert). annule possible jusqu'à valide_final.
+  statut         text not null default 'enregistre'
+                 check (statut in ('enregistre','valide_benevole','valide_final','affiche','annule')),
+  benevole_le    timestamptz,
+  benevole_par   text,
+  valide_le      timestamptz,                  -- validation finale
   valide_par     text,                         -- nom du responsable, ou « SumUp en ligne »
-  affiche_camembert boolean not null default false,  -- choisi par la régie
+  affiche_le     timestamptz,
   modifie_le     timestamptz
 );
-create index if not exists dons_suivi on public.dons (table_num, cree_le) where statut = 'a_traiter';
-create index if not exists dons_valides on public.dons (montant_eur desc) where statut = 'valide';
+create index if not exists dons_suivi on public.dons (table_num, cree_le) where statut in ('enregistre','valide_benevole');
+create index if not exists dons_valides on public.dons (montant_eur desc) where statut in ('valide_final','affiche');
 
 -- ---------- Tentatives de paiement SumUp ----------
 create table if not exists public.paiements (
@@ -197,8 +202,8 @@ declare v_don bigint;
 begin
   update paiements set statut = p_statut where checkout_id = p_checkout_id returning don_id into v_don;
   if v_don is null or p_statut <> 'PAID' then return; end if;
-  update dons set statut = 'valide', valide_le = now(), valide_par = 'SumUp en ligne'
-   where id = v_don and statut = 'a_traiter';
+  update dons set statut = 'valide_final', valide_le = now(), valide_par = 'SumUp en ligne'
+   where id = v_don and statut in ('enregistre','valide_benevole');
   if found then
     insert into historique (don_id, qui, action, apres) values (v_don, 'SumUp', 'validation', jsonb_build_object('checkout_id', p_checkout_id));
     insert into emails (don_id, modele) values (v_don, 'paiement_recu') on conflict do nothing;
@@ -211,13 +216,14 @@ revoke all on function public.enregistrer_don(jsonb), public.paiement_confirme(t
 -- =====================================================================
 -- 2. Pages internes (appelées par les bénévoles connectés)
 -- =====================================================================
--- Modifier les infos d'une demande (tous rôles). Le statut ne se change pas ici.
+-- Modifier les infos d'une demande (tous rôles), tant qu'elle n'est pas validée en final.
 create or replace function public.modifier_don(p_id bigint, p jsonb) returns void
 language plpgsql security definer set search_path = public as $$
 declare qui text := _exiger(array['benevole','responsable','regie']); avant jsonb;
 begin
   select to_jsonb(d) into avant from dons d where id = p_id for update;
   if avant is null then raise exception 'Don introuvable'; end if;
+  if avant->>'statut' not in ('enregistre','valide_benevole') then raise exception 'Don déjà validé en final : modification impossible'; end if;
   update dons set
     montant_eur   = coalesce(nullif(p->>'montant','')::numeric, montant_eur),
     moyen         = coalesce(nullif(p->>'moyen',''), moyen),
@@ -238,15 +244,26 @@ begin
   insert into historique (don_id, qui, action, avant, apres) values (p_id, qui, 'modification', avant, p);
 end $$;
 
--- Valider un don (espèces, chèque, terminal, virement, papier) : responsable ou régie.
-create or replace function public.valider_don(p_id bigint) returns void
+-- Étape 2 : le bénévole a traité la demande (un responsable peut aussi le faire).
+create or replace function public.valider_benevole(p_id bigint) returns void
+language plpgsql security definer set search_path = public as $$
+declare qui text := _exiger(array['benevole','responsable','regie']);
+begin
+  update dons set statut = 'valide_benevole', benevole_le = now(), benevole_par = qui
+   where id = p_id and statut = 'enregistre';
+  if not found then raise exception 'Don déjà traité ou introuvable'; end if;
+  insert into historique (don_id, qui, action) values (p_id, qui, 'validation_benevole');
+end $$;
+
+-- Étape 3 : validation finale par un responsable (après le bénévole).
+create or replace function public.valider_final(p_id bigint) returns void
 language plpgsql security definer set search_path = public as $$
 declare qui text := _exiger(array['responsable','regie']);
 begin
-  update dons set statut = 'valide', valide_le = now(), valide_par = qui
-   where id = p_id and statut = 'a_traiter';
-  if not found then raise exception 'Don déjà traité ou introuvable'; end if;
-  insert into historique (don_id, qui, action) values (p_id, qui, 'validation');
+  update dons set statut = 'valide_final', valide_le = now(), valide_par = qui
+   where id = p_id and statut = 'valide_benevole';
+  if not found then raise exception 'Le don doit d''abord être validé par un bénévole'; end if;
+  insert into historique (don_id, qui, action) values (p_id, qui, 'validation_finale');
 end $$;
 
 -- Annuler / rétablir : responsable ou régie.
@@ -254,18 +271,23 @@ create or replace function public.annuler_don(p_id bigint, p_motif text) returns
 language plpgsql security definer set search_path = public as $$
 declare qui text := _exiger(array['responsable','regie']);
 begin
-  update dons set statut = 'annule', affiche_camembert = false, modifie_le = now() where id = p_id and statut <> 'annule';
-  if not found then raise exception 'Don introuvable ou déjà annulé'; end if;
+  update dons set statut = 'annule', modifie_le = now()
+   where id = p_id and statut in ('enregistre','valide_benevole','valide_final');
+  if not found then raise exception 'Don introuvable, déjà annulé ou affiché (le retirer du camembert d''abord)'; end if;
   insert into historique (don_id, qui, action, apres) values (p_id, qui, 'annulation', jsonb_build_object('motif', p_motif));
 end $$;
 
--- Régie : afficher ou non un don sur le camembert.
+-- Étape 4 : la régie affiche un don validé sur le camembert (ou le retire : retour à valide_final).
 create or replace function public.afficher_camembert(p_id bigint, p_oui boolean) returns void
 language plpgsql security definer set search_path = public as $$
 declare qui text := _exiger(array['regie']);
 begin
-  update dons set affiche_camembert = p_oui where id = p_id and statut = 'valide' and nature = 'don';
-  if not found then raise exception 'Seuls les dons validés peuvent être affichés'; end if;
+  if p_oui then
+    update dons set statut = 'affiche', affiche_le = now() where id = p_id and statut = 'valide_final' and nature = 'don';
+  else
+    update dons set statut = 'valide_final', affiche_le = null where id = p_id and statut = 'affiche';
+  end if;
+  if not found then raise exception 'Seuls les dons validés en final peuvent être affichés'; end if;
   insert into historique (don_id, qui, action, apres) values (p_id, qui, 'camembert', jsonb_build_object('affiche', p_oui));
 end $$;
 
@@ -296,7 +318,7 @@ begin
           nullif(p->>'prenom',''), nullif(p->>'nom',''), nullif(p->>'email',''), nullif(p->>'telephone',''),
           nullif(p->>'adresse',''), nullif(p->>'commentaire',''),
           coalesce(nullif(p->>'le','')::timestamptz, now()),
-          case when p->>'nature' = 'promesse' then 'a_traiter' else 'valide' end,
+          case when p->>'nature' = 'promesse' then 'enregistre' else 'valide_final' end,
           case when p->>'nature' = 'promesse' then null else now() end,
           case when p->>'nature' = 'promesse' then null else qui end,
           nullif(p->>'date_promesse','')::date)
@@ -305,11 +327,11 @@ begin
   return ref;
 end $$;
 
-revoke all on function public.modifier_don(bigint,jsonb), public.valider_don(bigint), public.annuler_don(bigint,text),
+revoke all on function public.modifier_don(bigint,jsonb), public.valider_benevole(bigint), public.valider_final(bigint), public.annuler_don(bigint,text),
   public.afficher_camembert(bigint,boolean), public.regler(jsonb), public.saisie_manuelle(jsonb),
   public._exiger(text[]), public._nouvelle_ref(text)
   from public, anon;
-grant execute on function public.modifier_don(bigint,jsonb), public.valider_don(bigint), public.annuler_don(bigint,text),
+grant execute on function public.modifier_don(bigint,jsonb), public.valider_benevole(bigint), public.valider_final(bigint), public.annuler_don(bigint,text),
   public.afficher_camembert(bigint,boolean), public.regler(jsonb), public.saisie_manuelle(jsonb), public.mon_role()
   to authenticated;
 
@@ -326,12 +348,12 @@ language sql stable security definer set search_path = public as $$
     'promesses_total', case when r.mode_promesses then coalesce(sum(d.montant_eur) filter (where d.nature = 'promesse'), 0) else 0 end,
     'promesses_nb',    case when r.mode_promesses then count(*) filter (where d.nature = 'promesse') else 0 end,
     'tranches',        coalesce(jsonb_agg(jsonb_build_object('montant', d.montant_eur, 'nature', d.nature)
-                                  order by d.valide_le nulls last, d.id)
+                                  order by d.affiche_le nulls last, d.id)
                          filter (where d.id is not null), '[]'::jsonb)
   )
   from reglages r
   left join dons d on d.statut <> 'annule' and (
-       (d.nature = 'don' and d.statut = 'valide' and d.affiche_camembert)   -- dons validés choisis par la régie
+       (d.nature = 'don' and d.statut = 'affiche')                          -- dons passés en affichage par la régie
     or (d.nature = 'promesse' and r.mode_promesses))                       -- promesses : toutes, si le mode est actif
   group by r.objectif_eur, r.mode_promesses
 $$;
