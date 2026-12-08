@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Régie · IMAR-ONG</title>
+<link rel="stylesheet" href="assets/nav.css">
+<link rel="stylesheet" href="assets/equipe.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:14px}
+.kpi small{display:block;color:var(--mute);font-weight:600;font-size:13px}
+.kpi b{display:block;font:800 28px/1.15 Outfit,sans-serif;color:var(--blue);white-space:nowrap}
+.kpi span{font-size:13px;color:var(--mute)}
+.switch{display:flex;gap:12px;align-items:center;cursor:pointer}
+.switch input{appearance:none;flex:none;width:52px;height:30px;border-radius:99px;background:var(--line);position:relative;cursor:pointer;margin:0;transition:background .2s;min-height:0;padding:0;border:0}
+.switch input::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.switch input:checked{background:var(--blue)}.switch input:checked::after{transform:translateX(22px)}
+.switch b{display:block}.switch span{font-size:13px;color:var(--mute)}
+.manuel{margin-bottom:14px;padding:0}
+.manuel summary{list-style:none;cursor:pointer;padding:14px 16px;font:800 17px Outfit,sans-serif;display:flex;align-items:center;gap:10px}
+.manuel summary::-webkit-details-marker{display:none}
+.manuel summary::before{content:"▸";color:var(--blue);transition:transform .15s}
+.manuel[open] summary::before{transform:rotate(90deg)}
+.manuel summary span{font:500 13px Inter,sans-serif;color:var(--mute)}
+.manuel form{display:grid;gap:10px;padding:0 16px 16px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px}
+.req{color:var(--err)}
+.tabs{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0 10px}
+.tabs .seg{display:inline-flex;background:var(--soft);border-radius:12px;padding:3px;gap:2px}
+.tabs .seg button{border:0;background:transparent;border-radius:9px;min-height:36px;padding:0 12px;font:600 14px Inter,sans-serif;cursor:pointer;color:var(--ink)}
+.tabs .seg button[aria-pressed=true]{background:#fff;color:var(--blue);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.tabs .sp{flex:1}
+table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:middle;font-size:14px}
+th{background:#fafbfd;font:600 12px Inter,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}
+tr:last-child td{border-bottom:0}
+td.r,th.r{text-align:right}
+td .amt{font-size:17px}
+.chk{width:22px;height:22px;min-height:0;accent-color:var(--blue);cursor:pointer}
+.tablewrap{overflow-x:auto}
+@media(max-width:700px){.grid3{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body data-page="regie">
+<main class="wrap" id="app"></main>
+<script src="assets/config.js"></script>
+<script src="assets/vendor/supabase-2.120.0.js"></script>
+<script src="assets/equipe.js"></script>
+<script src="assets/nav.js"></script>
+<script>
+(() => {
+  const E = Equipe, { esc, eur, dateHeure, MOYENS } = E;
+  let onglet = "dons";
+  const nomDe = (d) => d.raison_sociale || [d.prenom, d.nom].filter(Boolean).join(" ") || "—";
+  const localNow = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); };
+
+  function squelette(c) {
+    c.dataset.ok = 1;
+    c.innerHTML = `
+      <div class="kpis" id="kpis"></div>
+      <div class="card" style="margin-bottom:14px;display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center">
+        <label class="switch"><input type="checkbox" id="modeProm"><div><b>Mode promesses de dons</b><span>Affiche les promesses sur le camembert</span></div></label>
+        <a class="btn" href="camembert.html" target="_blank" rel="noopener" style="margin-left:auto">Ouvrir le camembert ↗</a>
+      </div>
+      <details class="card manuel" id="manuel"><summary>Saisie manuelle <span>mode dégradé · un don papier, une enveloppe…</span></summary>
+        <form id="manF" novalidate>
+          <div class="grid3">
+            <div><label class="f" for="m_montant">Montant (€) <span class="req">*</span></label><input id="m_montant" name="montant" type="number" min="1" step="1" inputmode="numeric" required></div>
+            <div><label class="f" for="m_le">Date et heure</label><input id="m_le" name="le" type="datetime-local"></div>
+            <div><label class="f" for="m_nature">Type</label><select id="m_nature" name="nature"><option value="don">Don</option><option value="promesse">Promesse de don</option></select></div>
+            <div><label class="f" for="m_prenom">Prénom</label><input id="m_prenom" name="prenom"></div>
+            <div><label class="f" for="m_nom">Nom</label><input id="m_nom" name="nom"></div>
+            <div><label class="f" for="m_table">Table</label><input id="m_table" name="table" type="number" min="1" inputmode="numeric"></div>
+            <div><label class="f" for="m_email">E-mail</label><input id="m_email" name="email" type="email"></div>
+            <div><label class="f" for="m_telephone">Téléphone</label><input id="m_telephone" name="telephone" type="tel"></div>
+            <div><label class="f" for="m_formulaire">N° de formulaire</label><input id="m_formulaire" name="numero_formulaire"></div>
+            <div><label class="f" for="m_moyen">Moyen</label><select id="m_moyen" name="moyen"><option value="">—</option>${Object.entries(MOYENS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></div>
+            <div style="grid-column:span 2"><label class="f" for="m_adresse">Adresse postale</label><input id="m_adresse" name="adresse"></div>
+          </div>
+          <div><label class="f" for="m_commentaire">Commentaire</label><textarea id="m_commentaire" name="commentaire"></textarea></div>
+          <div style="display:flex;gap:10px;align-items:center"><button class="btn primary" type="submit">Enregistrer le don</button><span class="muted" style="font-size:13px">Un don saisi ici est directement validé. Une promesse reste à traiter.</span></div>
+        </form></details>
+      <div class="tabs"><div class="seg" id="ong"><button data-o="dons" aria-pressed="true">Dons validés</button><button data-o="promesses" aria-pressed="false">Promesses</button></div><span class="sp"></span>
+        <button class="btn" id="toutAff">Tout afficher sur le camembert</button><button class="btn" id="rienAff">Tout masquer</button></div>
+      <div class="tablewrap" id="liste"></div>`;
+    const man = c.querySelector("#manuel");
+    man.addEventListener("toggle", () => { if (man.open) { c.querySelector("#m_le").value = localNow(); c.querySelector("#m_montant").focus(); } });
+    c.querySelector("#manF").onsubmit = async (e) => {
+      e.preventDefault(); const fm = e.target, mt = fm.montant;
+      if (!(+mt.value > 0)) { mt.focus(); mt.style.borderColor = "var(--err)"; E.toast("Le montant est obligatoire", true); return; }
+      mt.style.borderColor = "";
+      const p = {}; new FormData(fm).forEach((v, k) => { if (String(v).trim() !== "") p[k] = String(v).trim(); });
+      if (p.le) p.le = new Date(p.le).toISOString();
+      const r = await E.rpc("saisie_manuelle", { p });
+      if (!r.error) { E.toast(`Enregistré : ${r.data}`); fm.reset(); fm.le.value = localNow(); mt.focus(); }
+    };
+    c.querySelector("#modeProm").onchange = async (e) => { const on = e.target.checked; if ((await E.rpc("regler", { p: { mode_promesses: on } })).error) e.target.checked = !on; else E.toast(on ? "Mode promesses activé" : "Mode promesses désactivé"); };
+    c.querySelector("#ong").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; onglet = b.dataset.o; c.querySelectorAll("#ong button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); rendu(); };
+    const tous = async (oui) => { for (const d of E.dons.filter((d) => d.statut === "valide" && d.nature === "don" && d.affiche_camembert !== oui)) await E.rpc("afficher_camembert", { p_id: d.id, p_oui: oui }); };
+    c.querySelector("#toutAff").onclick = () => tous(true);
+    c.querySelector("#rienAff").onclick = () => tous(false);
+    c.querySelector("#liste").onchange = async (e) => { const k = e.target.closest(".chk"); if (!k) return; if ((await E.rpc("afficher_camembert", { p_id: +k.dataset.id, p_oui: k.checked })).error) k.checked = !k.checked; };
+  }
+
+  function rendu({ nouveaux = [] } = {}) {
+    const c = document.getElementById("contenu"); if (!c.dataset.ok) squelette(c);
+    const valides = E.dons.filter((d) => d.statut === "valide" && d.nature === "don").sort((a, b) => b.montant_eur - a.montant_eur || a.valide_le?.localeCompare(b.valide_le));
+    const promesses = E.dons.filter((d) => d.nature === "promesse" && d.statut !== "annule").sort((a, b) => b.montant_eur - a.montant_eur);
+    const aff = valides.filter((d) => d.affiche_camembert);
+    const attente = E.dons.filter((d) => d.statut === "a_traiter" && d.nature === "don");
+    const somme = (l) => l.reduce((a, d) => a + +d.montant_eur, 0);
+    c.querySelector("#kpis").innerHTML = [
+      ["Dons validés", eur(somme(valides)), `${valides.length} dons`],
+      ["Affichés sur le camembert", eur(somme(aff)), `${aff.length} dons · objectif ${eur(E.reglages.objectif_eur)}`],
+      ["Promesses", eur(somme(promesses)), `${promesses.length} promesses`],
+      ["En attente de validation", eur(somme(attente)), `${attente.length} demandes`],
+    ].map(([t, v, s]) => `<div class="card kpi"><small>${t}</small><b>${v}</b><span>${s}</span></div>`).join("");
+    c.querySelector("#modeProm").checked = !!E.reglages.mode_promesses;
+    const neufs = new Set(nouveaux.map((d) => d.id));
+    const liste = onglet === "dons" ? valides : promesses;
+    c.querySelector("#toutAff").hidden = c.querySelector("#rienAff").hidden = onglet !== "dons";
+    c.querySelector("#liste").innerHTML = !liste.length ? `<div class="card empty">${onglet === "dons" ? "Aucun don validé pour l'instant." : "Aucune promesse pour l'instant."}</div>` :
+      `<table><thead><tr><th class="r">Montant</th><th>Donateur</th><th>Table</th><th>${onglet === "dons" ? "Validé le" : "Virement prévu"}</th><th>Moyen</th><th>Validé par</th>${onglet === "dons" ? '<th class="r">Camembert</th>' : "<th>Statut</th>"}</tr></thead><tbody>` +
+      liste.map((d) => `<tr class="${neufs.has(d.id) ? "flash" : ""}"><td class="r"><span class="amt">${eur(d.montant_eur)}</span></td><td>${esc(nomDe(d))}<div class="muted" style="font-size:12px">${esc(d.reference)}${d.numero_formulaire ? " · form. " + esc(d.numero_formulaire) : ""}${d.canal === "manuel" ? " · saisie manuelle" : ""}</div></td>
+        <td>${esc(d.table_num ?? "—")}</td><td>${onglet === "dons" ? dateHeure(d.valide_le) : d.date_promesse ? new Date(d.date_promesse + "T12:00").toLocaleDateString("fr-FR") : "—"}</td>
+        <td>${d.moyen ? `<span class="tag ${d.moyen}">${MOYENS[d.moyen]}</span>` : "—"}</td><td>${esc(d.valide_par || "—")}</td>
+        ${onglet === "dons" ? `<td class="r"><input type="checkbox" class="chk" data-id="${d.id}" aria-label="Afficher ${esc(eur(d.montant_eur))} sur le camembert"${d.affiche_camembert ? " checked" : ""}></td>` : `<td>${d.statut === "valide" ? '<span class="tag especes">Reçue</span>' : '<span class="tag promesse">En attente</span>'}</td>`}</tr>`).join("") + `</tbody></table>`;
+  }
+  E.demarrer({ titre: "Régie", roles: ["regie"], racine: document.getElementById("app"), rendu });
+})();
+</script>
+</body>
+</html>
