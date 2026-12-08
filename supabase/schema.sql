@@ -317,17 +317,17 @@ begin
     montant_eur   = coalesce(nullif(p->>'montant','')::numeric, montant_eur),
     moyen         = coalesce(nullif(p->>'moyen',''), moyen),
     table_num     = case when p ? 'table' then nullif(p->>'table','')::int else table_num end,
-    numero_formulaire = case when p ? 'numero_formulaire' then nullif(p->>'numero_formulaire','') else numero_formulaire end,
-    prenom    = case when p ? 'prenom'    then nullif(p->>'prenom','')    else prenom end,
-    nom       = case when p ? 'nom'       then nullif(p->>'nom','')       else nom end,
-    telephone = case when p ? 'telephone' then nullif(p->>'telephone','') else telephone end,
-    email     = case when p ? 'email'     then nullif(p->>'email','')     else email end,
-    raison_sociale = case when p ? 'raison_sociale' then nullif(p->>'raison_sociale','') else raison_sociale end,
-    adresse   = case when p ? 'adresse'   then nullif(p->>'adresse','')   else adresse end,
-    code_postal = case when p ? 'code_postal' then nullif(p->>'code_postal','') else code_postal end,
-    ville     = case when p ? 'ville'     then nullif(p->>'ville','')     else ville end,
+    numero_formulaire = case when p ? 'numero_formulaire' then _txt(p,'numero_formulaire', 40) else numero_formulaire end,
+    prenom    = case when p ? 'prenom'    then _txt(p,'prenom')    else prenom end,
+    nom       = case when p ? 'nom'       then _txt(p,'nom')       else nom end,
+    telephone = case when p ? 'telephone' then _txt(p,'telephone', 30) else telephone end,
+    email     = case when p ? 'email'     then _txt(p,'email', 200)     else email end,
+    raison_sociale = case when p ? 'raison_sociale' then _txt(p,'raison_sociale', 200) else raison_sociale end,
+    adresse   = case when p ? 'adresse'   then _txt(p,'adresse', 200)   else adresse end,
+    code_postal = case when p ? 'code_postal' then _txt(p,'code_postal', 10) else code_postal end,
+    ville     = case when p ? 'ville'     then _txt(p,'ville')     else ville end,
     recu_fiscal = coalesce((p->>'recu')::boolean, recu_fiscal),
-    commentaire = case when p ? 'commentaire' then nullif(p->>'commentaire','') else commentaire end,
+    commentaire = case when p ? 'commentaire' then _txt(p,'commentaire', 500) else commentaire end,
     modifie_le = now()
   where id = p_id;
   insert into historique (don_id, qui, action, avant, apres) values (p_id, qui, 'modification', avant, p);
@@ -363,7 +363,7 @@ begin
   update dons set statut = 'annule', modifie_le = now()
    where id = p_id and statut in ('enregistre','valide_benevole','valide_final','saisie_regie');
   if not found then raise exception 'Don introuvable, déjà annulé ou affiché (le retirer du camembert d''abord)'; end if;
-  insert into historique (don_id, qui, action, apres) values (p_id, qui, 'annulation', jsonb_build_object('motif', p_motif));
+  insert into historique (don_id, qui, action, apres) values (p_id, qui, 'annulation', jsonb_build_object('motif', left(p_motif, 300)));
 end $$;
 
 -- Étape 4 : la régie affiche un don validé sur le camembert (ou le retire : retour à valide_final).
@@ -406,9 +406,9 @@ begin
                     statut, valide_le, valide_par, date_promesse)
   values (_nouvelle_ref(case when p->>'nature' = 'promesse' then 'PRO' else 'MAN' end),
           coalesce(nullif(p->>'nature',''),'don'), 'manuel', (p->>'montant')::numeric, nullif(p->>'moyen',''),
-          nullif(p->>'table','')::int, nullif(p->>'numero_formulaire',''),
-          nullif(p->>'prenom',''), nullif(p->>'nom',''), nullif(p->>'email',''), nullif(p->>'telephone',''),
-          nullif(p->>'adresse',''), nullif(p->>'commentaire',''),
+          nullif(p->>'table','')::int, _txt(p,'numero_formulaire', 40),
+          _txt(p,'prenom'), _txt(p,'nom'), _txt(p,'email', 200), _txt(p,'telephone', 30),
+          _txt(p,'adresse', 200), _txt(p,'commentaire', 500),
           coalesce(nullif(p->>'le','')::timestamptz, now()),
           'saisie_regie', null, null,
           nullif(p->>'date_promesse','')::date)
@@ -531,7 +531,7 @@ begin
   if p_role is null then
     delete from profils where user_id = p_user_id;
   else
-    if nullif(btrim(p_nom), '') is null then raise exception 'Nom obligatoire' using errcode = '22023'; end if;
+    if nullif(btrim(p_nom), '') is null or length(btrim(p_nom)) > 80 then raise exception 'Nom obligatoire (80 caractères max.)' using errcode = '22023'; end if;
     insert into profils (user_id, nom, role) values (p_user_id, btrim(p_nom), p_role)
     on conflict (user_id) do update set nom = excluded.nom, role = excluded.role;
   end if;

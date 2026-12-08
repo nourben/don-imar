@@ -43,3 +43,12 @@ Secrets (Edge Functions › Secrets, à saisir directement dans Supabase, jamais
 | CLE_RAPPROCHEMENT | une phrase longue au hasard (protège la fonction rapprocher) |
 
 Puis dans `assets/config.js` : `PAIEMENT_EN_LIGNE: true`.
+
+## Vérification JWT (« Verify JWT ») par fonction
+
+| Fonction | Verify JWT | Pourquoi |
+|---|---|---|
+| admin-compte | **Activée** | appelée avec la session de la personne connectée ; le code vérifie en plus le rôle admin |
+| don | Désactivée | appelée par le formulaire public sans connexion ; le code et la base revérifient tout |
+| mollie-webhook / sumup-webhook | Désactivée | appelées par Mollie / SumUp ; le paiement est toujours relu chez le prestataire |
+| rapprocher | Désactivée | appelée par pg_cron ; protégée par l'en-tête secret x-cle-rapprochement (CLE_RAPPROCHEMENT) |

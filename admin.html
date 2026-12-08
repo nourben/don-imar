@@ -66,7 +66,9 @@
   // Sauvegarde CSV de tous les dons et promesses (point-virgule + BOM : s'ouvre directement dans Excel).
   function telechargerCsv() {
     const lignes = E.dons, cols = [...new Set(lignes.flatMap((d) => Object.keys(d)))];
-    const cell = (v) => { if (v == null) return ""; const t = typeof v === "object" ? JSON.stringify(v) : String(v); return /[;"\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+    // Anti-injection de formules (Excel/LibreOffice) : un texte qui commence par = + - @ ou tabulation est préfixé d'une apostrophe.
+    const cell = (v) => { if (v == null) return ""; let t = typeof v === "object" ? JSON.stringify(v) : String(v);
+      if (typeof v === "string" && /^[=+\-@\t\r]/.test(t) && !/^-?\d+([.,]\d+)?$/.test(t)) t = "'" + t; return /[;"\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
     const csv = "﻿" + [cols.join(";"), ...lignes.map((d) => cols.map((c) => cell(d[c])).join(";"))].join("\r\n");
     const t = new Date(), p2 = (n) => String(n).padStart(2, "0");
     const nom = `dons-sauvegarde-${t.getFullYear()}${p2(t.getMonth() + 1)}${p2(t.getDate())}-${p2(t.getHours())}${p2(t.getMinutes())}.csv`;

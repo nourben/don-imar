@@ -86,10 +86,10 @@
   const nomDe = (d) => d.raison_sociale || [d.prenom, d.nom].filter(Boolean).join(" ") || "Sans nom";
   const tags = (d) => [
     d.nature === "promesse" ? `<span class="tag promesse">Promesse${d.date_promesse ? " · " + new Date(d.date_promesse + "T12:00").toLocaleDateString("fr-FR") : ""}</span>` : "",
-    d.moyen ? `<span class="tag ${d.moyen}">${MOYENS[d.moyen]}${d.moyen === "carte" ? (d.paiement_en_ligne ? " en ligne" : " · terminal") : ""}</span>` : "",
+    d.moyen ? `<span class="tag ${esc(d.moyen)}">${MOYENS[d.moyen]}${d.moyen === "carte" ? (d.paiement_en_ligne ? " en ligne" : " · terminal") : ""}</span>` : "",
     d.canal === "manuel" ? `<span class="tag manuel">Saisie manuelle</span>` : "",
     d.recu_fiscal ? `<span class="tag">Reçu fiscal</span>` : "",
-    `<span class="tag etat-${d.statut}">${ETATS[d.statut]}${d.paiement_en_ligne && d.statut === "enregistre" ? " · paiement en ligne en cours" : ""}</span>`,
+    `<span class="tag etat-${esc(d.statut)}">${ETATS[d.statut]}${d.paiement_en_ligne && d.statut === "enregistre" ? " · paiement en ligne en cours" : ""}</span>`,
     `<span class="muted" style="font-size:12px">${esc(d.reference)}</span>`,
   ].join("");
 
@@ -125,7 +125,7 @@
       `<div class="tables">${cles.some(estReduite) && cles.some((k) => !estReduite(k)) ? '<div class="sep">Tables réduites</div>' : ""}${cles.map((k) => { const ds = parTable.get(k).sort((a, b) => a.cree_le.localeCompare(b.cree_le));
         const red = estReduite(k), nbNeufs = ds.filter((d) => neufs.has(d.id)).length;
         return `<section class="card tbl${red ? " reduite" : ""}" data-k="${k}"><h2><button type="button" class="th" aria-expanded="${!red}">${k === "∅" ? "Sans table" : "Table " + k}${nbNeufs ? `<span class="neuf">+${nbNeufs}</span>` : ""}<small>${ds.length} · ${eur(ds.reduce((a, d) => a + +d.montant_eur, 0))}</small></button></h2><div class="rows">` +
-          ds.map((d) => `<button type="button" class="row ${d.statut}${neufs.has(d.id) ? " flash" : ""}" data-id="${d.id}"><span class="t">${heure(d.cree_le)}</span><span class="n">${esc(nomDe(d))}</span><span class="amt">${eur(d.montant_eur)}</span><span class="tags">${tags(d)}</span></button>`).join("") + `</div></section>`; }).join("")}</div>`;
+          ds.map((d) => `<button type="button" class="row ${esc(d.statut)}${neufs.has(d.id) ? " flash" : ""}" data-id="${d.id}"><span class="t">${heure(d.cree_le)}</span><span class="n">${esc(nomDe(d))}</span><span class="amt">${eur(d.montant_eur)}</span><span class="tags">${tags(d)}</span></button>`).join("") + `</div></section>`; }).join("")}</div>`;
     // Panneau ouvert : on ne le redessine que si le don a changé de statut ailleurs (validé par quelqu'un d'autre…).
     if (ouvert && E.Drawer.ouvert()) { const d = E.dons.find((x) => x.id === ouvert); if (d && d.statut !== statutOuvert) detail(ouvert); }
   }

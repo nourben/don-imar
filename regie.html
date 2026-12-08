@@ -127,8 +127,8 @@ td .amt{font-size:17px}
       `<table><thead><tr><th class="r">Montant</th><th>Donateur</th><th>Table</th><th>${onglet === "dons" ? "Validé le" : "Virement prévu"}</th><th>Moyen</th><th>Validé par</th>${onglet === "dons" ? '<th class="r">Affiché</th>' : "<th>Statut</th>"}</tr></thead><tbody>` +
       liste.map((d) => `<tr class="${neufs.has(d.id) ? "flash" : ""}"><td class="r"><span class="amt">${eur(d.montant_eur)}</span></td><td>${esc(nomDe(d))}<div class="muted" style="font-size:12px">${esc(d.reference)}${d.numero_formulaire ? " · form. " + esc(d.numero_formulaire) : ""}${d.canal === "manuel" ? " · saisie régie" : ""}</div></td>
         <td>${esc(d.table_num ?? "—")}</td><td>${onglet === "dons" ? dateHeure(d.valide_le) : d.date_promesse ? new Date(d.date_promesse + "T12:00").toLocaleDateString("fr-FR") : "—"}</td>
-        <td>${d.moyen ? `<span class="tag ${d.moyen}">${MOYENS[d.moyen]}</span>` : "—"}</td><td>${esc(d.valide_par || "—")}</td>
-        ${onglet === "dons" ? `<td class="r"><input type="checkbox" class="chk" data-id="${d.id}" aria-label="Afficher ${esc(eur(d.montant_eur))} sur le grand écran"${d.statut === "affiche" ? " checked" : ""}></td>` : `<td><span class="tag etat-${d.statut}">${ETATS[d.statut]}</span></td>`}</tr>`).join("") + `</tbody></table>`;
+        <td>${d.moyen ? `<span class="tag ${esc(d.moyen)}">${MOYENS[d.moyen]}</span>` : "—"}</td><td>${esc(d.valide_par || "—")}</td>
+        ${onglet === "dons" ? `<td class="r"><input type="checkbox" class="chk" data-id="${d.id}" aria-label="Afficher ${esc(eur(d.montant_eur))} sur le grand écran"${d.statut === "affiche" ? " checked" : ""}></td>` : `<td><span class="tag etat-${esc(d.statut)}">${ETATS[d.statut]}</span></td>`}</tr>`).join("") + `</tbody></table>`;
   }
   E.demarrer({ titre: "Régie", roles: ["regie"], racine: document.getElementById("app"), rendu, son: "regie", rafraichir: true });
 })();
