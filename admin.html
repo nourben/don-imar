@@ -21,8 +21,6 @@
 .etape>i{flex:none;width:28px;height:28px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font:700 14px Outfit,sans-serif;font-style:normal}
 .etape.fait>i{background:#1d8a4e}
 .etape>div{flex:1;min-width:0}
-.btn.rouge{background:#b3261e;color:#fff;border-color:#b3261e}
-.btn.rouge[disabled]{opacity:.45}
 .phrase{font:700 15px ui-monospace,Menlo,monospace;background:#fdecea;color:#8a1c12;border-radius:6px;padding:1px 6px}
 .reserve{background:#fff6e5;border:1px solid #f1d29a;color:#6b4a00;border-radius:12px;padding:10px 14px}
 .switch{display:flex;gap:12px;align-items:center;cursor:pointer}
@@ -33,7 +31,6 @@
 .comptes{width:100%;border-collapse:collapse;font-size:14px}
 .comptes th{text-align:left;color:var(--mute);font-weight:600;font-size:12px;padding:6px 8px;border-bottom:1px solid var(--line)}
 .comptes td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
-.comptes input,.comptes select{min-height:38px;width:100%}
 .comptes .neuf{background:#fff6e5;color:#6b4a00;border-radius:99px;padding:1px 8px;font-size:12px;font-weight:600;margin-left:6px}
 @media(max-width:700px){.comptes thead{display:none}.comptes tr{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}.comptes td{border:0;padding:0}.comptes td:first-child,.comptes td:last-child{grid-column:1/-1}}
 .rub>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px}
@@ -53,9 +50,6 @@
 .comptes .kebab{width:40px;min-height:40px;padding:0;border-radius:50%;font:800 20px/1 Inter,sans-serif;letter-spacing:0}
 .comptes .rl{display:inline-block;border-radius:7px;padding:2px 8px;font:600 12px Inter,sans-serif;background:var(--soft);color:var(--blue)}
 .comptes .rl.aucun{background:#fff6e5;color:#6b4a00}
-.cf{flex:1;display:grid;gap:6px;padding:12px 14px;border-radius:14px;background:var(--warnbg);border:1.5px solid #f0d58a;color:#5c3d00;font-size:14px}
-.cf.danger{background:var(--errbg);border-color:#f2c2bc;color:#7a1d16}
-.cf b{font:800 16px Outfit,sans-serif}.cf .bt{display:flex;gap:8px;margin-top:4px;flex-wrap:wrap}
 .mdpbox{border:1.5px dashed var(--line);border-radius:14px;padding:12px 14px;display:grid;gap:8px}
 .mdpres{font:700 22px ui-monospace,Menlo,monospace;letter-spacing:.06em;background:var(--soft);padding:10px 14px;border-radius:10px;user-select:all}
 /* Affectation des tables */
@@ -68,7 +62,7 @@
 .tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
 .tcase{border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;display:grid;gap:6px}
 .tcase.prise{border-color:#b9d3ee;background:#f5f9fe}
-.tcase b{font:800 16px Outfit,sans-serif}.tcase select{min-height:38px}
+.tcase b{font:800 16px Outfit,sans-serif}
 .bliste{display:grid;gap:10px}
 .bcase{border:1.5px solid var(--line);border-radius:14px;padding:10px 12px}
 .bcase .bt{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}.bcase .bt b{font:700 15px Inter,sans-serif}.bcase .bt span{font-size:13px;color:var(--mute)}
@@ -228,7 +222,8 @@
   }
   let brancherPied = null;
 
-  // Fenêtre d'un membre : infos modifiables, mot de passe, suppression (chaque action est confirmée).
+  // Fenêtre d'un membre : infos et mot de passe enregistrés ensemble, suppression (chaque action est confirmée ;
+  // quitter avec des modifications non enregistrées demande confirmation).
   function ouvrirMembre(uid) {
     if (E.role !== "admin") { E.toast("Réservé à l'administrateur", true); return; }
     const x = listeComptes.find((k) => k.user_id === uid); if (!x) return;
@@ -240,29 +235,32 @@
         <div><label class="f" for="m_nom">Nom affiché</label><input id="m_nom" value="${esc(x.nom || "")}" maxlength="80" placeholder="Prénom"></div>
         <div><label class="f" for="m_role">Rôle</label><select id="m_role"${moi ? " disabled title=\"Vous ne pouvez pas changer votre propre rôle\"" : ""}>${opts}</select></div></div>
       <p class="muted" style="margin:0;font-size:13px">📍 ${t.length ? "Tables attribuées : " + listeTables(t) : "Aucune table attribuée"} (rubrique « Affectation des tables »).</p>
-      <div class="mdpbox" id="mdpBox"><b>Mot de passe</b><div style="display:flex;gap:6px"><input id="m_mdp" placeholder="Nouveau mot de passe (${MDP_MIN} caractères min.)" autocomplete="off"><button class="btn" type="button" id="m_gen">Générer</button></div>
-        <button class="btn" type="button" id="m_mdpOk">🔑 Changer le mot de passe</button></div>`,
+      <div class="mdpbox" id="mdpBox"><b>Nouveau mot de passe <span class="muted" style="font-weight:400">(facultatif)</span></b><div style="display:flex;gap:6px"><input id="m_mdp" placeholder="Laisser vide pour ne pas le changer" autocomplete="off" aria-label="Nouveau mot de passe"><button class="btn" type="button" id="m_gen">Générer</button></div>
+        <span class="muted" style="font-size:12px">${MDP_MIN} caractères minimum. Il est changé en cliquant sur « Enregistrer les modifications ».</span></div>`,
       `<button class="btn ok" id="m_save" type="button">Enregistrer les modifications</button><button class="btn danger" id="m_suppr" type="button"${moi ? " disabled title=\"Vous ne pouvez pas supprimer votre propre compte\"" : ""}>🗑 Supprimer</button>`);
     document.getElementById("m_gen").onclick = () => { document.getElementById("m_mdp").value = genMdp(); };
-    document.getElementById("m_mdpOk").onclick = () => {
-      const v = document.getElementById("m_mdp").value;
-      if (v.length < MDP_MIN) { E.toast(`Mot de passe : ${MDP_MIN} caractères minimum (cliquez sur Générer)`, true); return; }
-      confirmer({ titre: `Changer le mot de passe de « ${esc(nomCompte(x))} » ?`, texte: "L'ancien mot de passe ne fonctionnera plus.", oui: "Oui, changer" }, async () => {
-        await appelAdmin({ action: "mot_de_passe", user_id: uid, mot_de_passe: v });
-        document.getElementById("mdpBox").innerHTML = `<b>✓ Nouveau mot de passe enregistré</b><div class="mdpres">${esc(v)}</div><span class="muted" style="font-size:13px">Transmettez-le à la personne avec son ${estId ? "identifiant" : "e-mail"} : <b>${esc(id)}</b>. Il ne sera plus affiché.</span><button class="btn" type="button" id="m_copie">Copier</button>`;
-        document.getElementById("m_copie").onclick = () => navigator.clipboard?.writeText(v).then(() => E.toast("Copié"));
-        document.getElementById("dFoot").innerHTML = `<button class="btn" type="button" id="m_fermer">Fermer</button>`; document.getElementById("m_fermer").onclick = () => E.Drawer.fermer();
-      });
+    const lire = () => ({ nom: document.getElementById("m_nom").value.trim(), role: document.getElementById("m_role").value || null, mdp: document.getElementById("m_mdp").value });
+    // Modifications non enregistrées : fermer la fenêtre demande confirmation.
+    E.Drawer.garde = () => { const v = lire(); return v.nom !== (x.nom || "") || v.role !== (x.role || null) || v.mdp !== ""; };
+    const montrerMdp = (v) => {
+      document.getElementById("dBody").insertAdjacentHTML("beforeend", `<div class="mdpbox"><b>✓ Nouveau mot de passe enregistré</b><div class="mdpres">${esc(v)}</div><span class="muted" style="font-size:13px">Transmettez-le à la personne avec son ${estId ? "identifiant" : "e-mail"} : <b>${esc(id)}</b>. Il ne sera plus affiché.</span><button class="btn" type="button" id="m_copie">Copier</button></div>`);
+      document.getElementById("mdpBox").remove();
+      document.getElementById("m_copie").onclick = () => navigator.clipboard?.writeText(v).then(() => E.toast("Copié"));
+      document.getElementById("dFoot").innerHTML = `<button class="btn" type="button" id="m_fermer">Fermer</button>`; document.getElementById("m_fermer").onclick = () => E.Drawer.fermer();
     };
     brancherPied = () => {
       document.getElementById("m_save").onclick = () => {
-        const nom = document.getElementById("m_nom").value.trim(), role = document.getElementById("m_role").value || null;
+        const { nom, role, mdp } = lire();
         if (role && !nom) { E.toast("Nom obligatoire", true); return; }
-        if (nom === (x.nom || "") && role === (x.role || null)) { E.toast("Aucune modification"); return; }
-        const perteTables = t.length && role !== x.role;
-        confirmer({ titre: "Enregistrer les modifications ?", texte: `${esc(nomCompte(x))} : ${esc(nom || "—")} · ${role ? E.ROLES[role] : "aucun accès"}.${perteTables ? ` Attention : ce compte a ${t.length > 1 ? "les tables" : "la table"} ${t.join(", ")}.` : ""}`, oui: "Oui, enregistrer" }, async () => {
-          const r = await E.rpc("admin_definir_role", { p_user_id: uid, p_nom: nom, p_role: role });
-          if (r.error) throw new Error("Enregistrement impossible");
+        if (mdp && mdp.length < MDP_MIN) { E.toast(`Mot de passe : ${MDP_MIN} caractères minimum (cliquez sur Générer)`, true); document.getElementById("m_mdp").focus(); return; }
+        const infos = nom !== (x.nom || "") || role !== (x.role || null);
+        if (!infos && !mdp) { E.toast("Aucune modification"); return; }
+        const perteTables = infos && t.length && role !== x.role;
+        const lignes = [infos ? `${esc(nom || "—")} · ${role ? E.ROLES[role] : "aucun accès"}.` : "", mdp ? "Le mot de passe sera changé : l'ancien ne fonctionnera plus." : "",
+          perteTables ? `Attention : ce compte a ${t.length > 1 ? "les tables" : "la table"} ${t.join(", ")}.` : ""].filter(Boolean).join(" ");
+        confirmer({ titre: "Enregistrer les modifications ?", texte: `${esc(nomCompte(x))} : ${lignes}`, oui: "Oui, enregistrer" }, async () => {
+          if (infos) { const r = await E.rpc("admin_definir_role", { p_user_id: uid, p_nom: nom, p_role: role }); if (r.error) throw new Error("Enregistrement impossible"); }
+          if (mdp) { await appelAdmin({ action: "mot_de_passe", user_id: uid, mot_de_passe: mdp }); E.Drawer.garde = null; if (infos) comptes(); E.toast("Modifications enregistrées"); montrerMdp(mdp); return; }
           E.toast(role ? "Membre enregistré" : "Accès retiré"); E.Drawer.fermer(); comptes();
         });
       };

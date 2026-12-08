@@ -74,20 +74,88 @@
   document.addEventListener("pointerdown", () => { Son.debloquer(); setTimeout(majBoutonSon, 400); }, { once: true });
 
   // ---------- Panneau de détail ----------
+  // Drawer.garde : fonction posée par la page (après ouvrir) qui renvoie true s'il y a des modifications non enregistrées.
+  // Fermer par ×, Échap ou clic à côté demande alors confirmation. Drawer.fermer() ferme toujours (après un enregistrement).
   const Drawer = {
+    garde: null,
     ouvrir(titre, corpsHtml, piedHtml) {
       let d = $("#drawer");
       if (!d) {
         document.body.insertAdjacentHTML("beforeend", `<div class="dscrim" id="dscrim"></div><aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dTitle"><header><h2 id="dTitle"></h2><button class="x" type="button" aria-label="Fermer" id="dClose">×</button></header><div class="body" id="dBody"></div><footer id="dFoot"></footer></aside>`);
-        d = $("#drawer"); $("#dClose").onclick = () => Drawer.fermer(); $("#dscrim").onclick = () => Drawer.fermer();
-        document.addEventListener("keydown", (e) => { if (e.key === "Escape" && d.classList.contains("on")) Drawer.fermer(); });
+        d = $("#drawer"); $("#dClose").onclick = () => Drawer.quitter(); $("#dscrim").onclick = () => Drawer.quitter();
+        document.addEventListener("keydown", (e) => { if (e.key === "Escape" && d.classList.contains("on")) Drawer.quitter(); });
       }
+      this.garde = null;
       $("#dTitle").textContent = titre; $("#dBody").innerHTML = corpsHtml; $("#dFoot").innerHTML = piedHtml || "";
       d.classList.add("on"); $("#dscrim").classList.add("on"); setTimeout(() => $("#dClose").focus(), 50);
     },
-    fermer() { $("#drawer")?.classList.remove("on"); $("#dscrim")?.classList.remove("on"); Drawer.onFermer?.(); },
+    quitter() {
+      let modifie = false; try { modifie = !!this.garde?.(); } catch (e) { modifie = false; }
+      if (!modifie) { this.fermer(); return; }
+      const pied = $("#dFoot"); if (pied.querySelector(".cf.quitter")) return;
+      const avant = [...pied.childNodes];
+      pied.innerHTML = `<div class="cf quitter"><b>Quitter sans enregistrer ?</b><span>Vos modifications seront perdues.</span><div class="bt"><button class="btn rouge" id="qOui" type="button">Quitter sans enregistrer</button><button class="btn" id="qNon" type="button">Continuer la modification</button></div></div>`;
+      $("#qNon").onclick = () => { pied.replaceChildren(...avant); };
+      $("#qOui").onclick = () => this.fermer();
+      setTimeout(() => $("#qNon")?.focus(), 30);
+    },
+    fermer() { this.garde = null; window.DateHeure?.fermer(); fermerChoix(); $("#drawer")?.classList.remove("on"); $("#dscrim")?.classList.remove("on"); Drawer.onFermer?.(); },
     ouvert() { return $("#drawer")?.classList.contains("on"); },
   };
+
+  // ---------- Moyen de paiement : bouton « Sélectionner » + mini-fenêtre d'icônes ----------
+  const ICONES_MOYENS = {
+    carte: ["#014b94", '<rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10.5h18M7 15h3"/>'],
+    especes: ["#1d7a46", '<rect x="2.5" y="6.5" width="19" height="11" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/>'],
+    cheque: ["#6d45c2", '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 14.5c1.5-2 2.5 1 4-1s2 1 3.5 0M15.5 10h3M15.5 13h3"/>'],
+    virement: ["#c46a00", '<path d="M3 10 12 4.5 21 10M5 10v7.5M9.7 10v7.5M14.3 10v7.5M19 10v7.5M3 20h18"/>'],
+    paypal: ["#003087", '<path d="M8 20 10.2 5h5.3c2.7 0 4.2 1.6 3.7 4-.5 2.6-2.5 4-5.2 4h-2.6L10.6 20z" stroke-linejoin="round"/>'],
+  };
+  const iconeMoyen = (k, t = 34) => { const [c, p] = ICONES_MOYENS[k] || ["#5d6a62", '<circle cx="12" cy="12" r="7"/>'];
+    return `<span class="mico" style="--mc:${c};width:${t}px;height:${t}px"><svg viewBox="0 0 24 24" width="${Math.round(t * .62)}" height="${Math.round(t * .62)}" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" aria-hidden="true">${p}</svg></span>`; };
+  let choixOuvert = null;
+  function fermerChoix() { if (!choixOuvert) return; const c = choixOuvert; choixOuvert = null; c.pop.remove(); c.btn.setAttribute("aria-expanded", "false");
+    document.removeEventListener("pointerdown", c.dehors, true); document.removeEventListener("keydown", c.clavier, true); removeEventListener("scroll", c.placer, true); removeEventListener("resize", c.placer); }
+  // input : <input type="hidden"> qui garde la valeur (carte, cheque…). Écrire input.value met le bouton à jour.
+  function choixMoyen(input, { libelleVide = "Sélectionner" } = {}) {
+    if (!input || input._choix) return input;
+    const btn = document.createElement("button"); btn.type = "button"; btn.className = "mbtn"; btn.setAttribute("aria-haspopup", "dialog"); btn.setAttribute("aria-expanded", "false");
+    if (input.id) { btn.id = input.id + "_btn"; document.querySelectorAll(`label[for="${input.id}"]`).forEach((l) => l.setAttribute("for", btn.id)); }
+    input.after(btn);
+    const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+    const maj = () => { const v = desc.get.call(input); btn.classList.toggle("vide", !v);
+      btn.innerHTML = v && MOYENS[v] ? `${iconeMoyen(v, 30)}<b>${MOYENS[v]}</b><small>Changer</small>` : `<span class="mplus">＋</span><b>${libelleVide}</b>`; };
+    Object.defineProperty(input, "value", { configurable: true, get() { return desc.get.call(this); }, set(v) { desc.set.call(this, v); maj(); } });
+    input.form?.addEventListener("reset", () => setTimeout(maj));
+    btn.onclick = () => {
+      if (choixOuvert) { const meme = choixOuvert.btn === btn; fermerChoix(); if (meme) return; }
+      const pop = document.createElement("div"); pop.className = "mpop"; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "Moyen de paiement");
+      const v = input.value;
+      pop.innerHTML = `<div class="mgrid">${Object.keys(MOYENS).map((k) => `<button type="button" data-m="${k}" class="${k === v ? "sel" : ""}">${iconeMoyen(k, 40)}<span>${MOYENS[k]}</span></button>`).join("")}</div>${v ? '<button type="button" class="mclear" data-m="">Retirer le moyen de paiement</button>' : ""}`;
+      document.body.append(pop);
+      const placer = () => { const r = btn.getBoundingClientRect(), h = pop.offsetHeight, w = pop.offsetWidth;
+        const enHaut = r.bottom + h + 8 > innerHeight && r.top - h - 8 > 0;
+        pop.style.top = (scrollY + (enHaut ? r.top - h - 6 : r.bottom + 6)) + "px"; pop.style.left = (scrollX + Math.max(8, Math.min(r.left, innerWidth - w - 8))) + "px"; };
+      const dehors = (e) => { if (!pop.contains(e.target) && !btn.contains(e.target)) fermerChoix(); };
+      const clavier = (e) => { if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); fermerChoix(); btn.focus(); } };
+      pop.onclick = (e) => { const b = e.target.closest("button[data-m]"); if (!b) return; input.value = b.dataset.m;
+        input.dispatchEvent(new Event("change", { bubbles: true })); fermerChoix(); btn.focus(); };
+      choixOuvert = { pop, btn, dehors, clavier, placer }; placer(); btn.setAttribute("aria-expanded", "true");
+      document.addEventListener("pointerdown", dehors, true); document.addEventListener("keydown", clavier, true); addEventListener("scroll", placer, true); addEventListener("resize", placer);
+      setTimeout(() => (pop.querySelector(".sel") || pop.querySelector("button"))?.focus({ preventScroll: true }), 30);
+    };
+    input._choix = { maj, btn }; maj(); return input;
+  }
+  // Sélecteur à deux choix (Don / Promesse) : boutons [data-v] dans un .bascule ; input caché = valeur.
+  function bascule(conteneur, input) {
+    const maj = () => conteneur.querySelectorAll("[data-v]").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.v === input.value)));
+    conteneur.onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b || b.dataset.v === input.value) return; input.value = b.dataset.v; maj(); input.dispatchEvent(new Event("change", { bubbles: true })); };
+    input.form?.addEventListener("reset", () => setTimeout(maj));
+    maj(); return maj;
+  }
+  const htmlBascule = (id, v = "don") => `<input type="hidden" id="${id}" name="nature" data-k="nature" value="${v}"><div class="bascule" role="radiogroup" aria-label="Don ou promesse" data-pour="${id}">`
+    + `<button type="button" role="radio" data-v="don" class="b-don"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z"/></svg>Don</button>`
+    + `<button type="button" role="radio" data-v="promesse" class="b-prom"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M9 3v4M15 3v4M9 15l2 2 4-4"/></svg>Promesse</button></div>`;
 
   // ---------- Mode démo : base en mémoire qui imite les fonctions SQL ----------
   function baseDemo() {
@@ -142,8 +210,11 @@
         if (!d || d.canal !== "manuel") throw new Error("Seules les saisies manuelles de la régie sont modifiables ici");
         if (d.statut === "annule") throw new Error("Don supprimé : modification impossible");
         if ("montant" in p && !(+p.montant >= 1)) throw new Error("Montant invalide");
-        const map = { montant: "montant_eur", table: "table_num" };
-        for (const [k, v] of Object.entries(p)) d[map[k] || k] = k === "montant" ? +v : k === "table" ? (v === "" ? null : +v) : (v === "" ? null : v);
+        if ("nature" in p && !["don", "promesse"].includes(p.nature)) throw new Error("Type invalide");
+        const map = { montant: "montant_eur", table: "table_num", le: "cree_le" };
+        for (const [k, v] of Object.entries(p)) { if (k === "le" && !v) continue; d[map[k] || k] = k === "montant" ? +v : k === "table" ? (v === "" ? null : +v) : (v === "" ? null : v); }
+        if (p.nature === "promesse" && d.statut === "affiche") d.statut = "saisie_regie";
+        if (d.nature !== "promesse") d.date_promesse = null;
         d.modifie_le = new Date().toISOString(); histo(p_id, "modification_saisie_regie", p); },
       saisie_manuelle({ p }) { exiger(["regie", "responsable"]); if (!p.montant) throw new Error("Montant obligatoire"); const prom = p.nature === "promesse";
         const d = { id: ++id, reference: (prom ? "PRO-" : "MAN-") + Math.random().toString(36).slice(2, 8).toUpperCase(), cree_le: p.le || new Date().toISOString(), nature: prom ? "promesse" : "don", canal: "manuel",
@@ -178,7 +249,7 @@
 
   // ---------- Équipe ----------
   const Equipe = {
-    DEMO, esc, eur, heure, dateHeure, MOYENS, ROLES, ETATS, toast, Drawer, Son, versEmail, identifiant,
+    DEMO, esc, eur, heure, dateHeure, MOYENS, ROLES, ETATS, toast, Drawer, Son, versEmail, identifiant, choixMoyen, iconeMoyen, bascule, htmlBascule,
     sb: null, role: null, nom: null, dons: [], reglages: {}, affectations: [],
     // Tables attribuées au compte connecté (affectation des tables, page admin).
     mesTables() { return this.affectations.filter((a) => a.user_id === this._uid).map((a) => a.table_num).sort((x, y) => x - y); }, connu: new Set(), _demo: null,
@@ -229,7 +300,7 @@
     planifier() { clearTimeout(this._t); this._t = setTimeout(() => this.recharger(), 250); },
     barreHtml(titre) {
       return `<div class="bar"><h1>${esc(titre)}</h1><span class="pill" id="livePill"><i></i>Connexion…</span>` +
-        (DEMO ? (SANS_BASE ? "" : `<span class="pill demo" title="Activé depuis la page admin">Démo : données fictives</span>`) + `<label class="pill demo">Rôle démo <select id="demoRole" style="min-height:0;padding:2px 6px;width:auto;border:0;background:transparent;font:inherit;color:inherit">${Object.entries(ROLES).filter(([k]) => this._roles.includes(k) || k === "admin").map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label>`
+        (DEMO ? (SANS_BASE ? "" : `<span class="pill demo" title="Activé depuis la page admin">Démo : données fictives</span>`) + `<label class="pill demo">Rôle démo <select id="demoRole" style="min-height:0;height:auto;padding:2px 6px;width:auto;border:0;background:transparent;font:inherit;color:inherit;-webkit-appearance:menulist;appearance:auto">${Object.entries(ROLES).filter(([k]) => this._roles.includes(k) || k === "admin").map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label>`
               : `<span class="pill" title="Connecté">${esc(this.nom || "")} · ${esc(ROLES[this.role] || "")}</span>`) +
         (this._rafraichir ? `<button class="btn icone" type="button" id="refreshBtn" title="Rafraîchir" aria-label="Rafraîchir les données"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>` : "") +
         `<button class="btn" type="button" id="sonBtn" aria-pressed="true"></button>` +

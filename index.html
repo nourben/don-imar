@@ -48,7 +48,8 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 .field label small{font-weight:400;color:var(--mute)}
 .field input{width:100%;font:16px Inter,sans-serif;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;min-height:48px}
 .field input:focus{outline:3px solid color-mix(in srgb,var(--olive) 30%,transparent);border-color:var(--olive)}
-.field.bad input{border-color:var(--err)}
+.field.bad input,.field.bad .dh-btn{border-color:var(--err)}
+.field .dh-btn{--dh:var(--olive);border-radius:12px}
 .msg{color:var(--err);font-size:13px;margin-top:5px;display:none}
 .senderr{display:none;background:#fdecea;border:1px solid #f5c2bd;color:#8a1c12;border-radius:12px;padding:10px 14px;margin-top:12px;font-size:14px}
 .senderr.on{display:block}
@@ -282,8 +283,9 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 
 
 <script src="assets/config.js"></script>
+<script src="assets/dateheure.js"></script>
 <script>
-const APP_VERSION="20261208232428";
+const APP_VERSION="20261208234454";
 {
 const TYPES={
  perso:{rate:.66,label:"Particulier",sub:"Grâce à la réduction d'impôt de 66 %, votre don vous coûte trois fois moins.",
@@ -565,9 +567,9 @@ $("f").addEventListener("submit",submit);
 retourPaiement();
 if(PROM){document.title="Promesse de don · Solidarité Gaza";$("topSub").textContent="Promesse de don · versement par virement";
  $("h-amt").textContent="Votre promesse";$("payCard").hidden=true;$("promCard").hidden=false;$("go").textContent="Enregistrer ma promesse";
- $("datev").min=today();$("datev").addEventListener("change",()=>{if($("datev").value>=today())$("fDate").classList.remove("bad")});
+ $("datev").min=today();DateHeure.monter($("datev"),{placeholder:"Choisir la date du virement"});$("datev").addEventListener("change",()=>{if($("datev").value>=today())$("fDate").classList.remove("bad")});
  document.querySelector(".recapbox span").textContent="Montant de votre promesse"}
-function reset(){$("f").reset();st.amount=0;st.cid=null;st.repli=false;$("sendErr").classList.remove("on");st.pay=PROM?"virement":null;$("promBox").hidden=true;$("fDate").classList.remove("bad");st.type="perso";st.table=null;$("tblMsg").classList.remove("on");$("tblBtn").removeAttribute("aria-invalid");$("addr").hidden=true;$("netBox").classList.remove("on");$("modeBtn").setAttribute("aria-expanded","false");
+function reset(){$("f").reset();$("datev").value="";st.amount=0;st.cid=null;st.repli=false;$("sendErr").classList.remove("on");st.pay=PROM?"virement":null;$("promBox").hidden=true;$("fDate").classList.remove("bad");st.type="perso";st.table=null;$("tblMsg").classList.remove("on");$("tblBtn").removeAttribute("aria-invalid");$("addr").hidden=true;$("netBox").classList.remove("on");$("modeBtn").setAttribute("aria-expanded","false");
  $("payMsg").style.display="none";applyType();window.scrollTo({top:0,behavior:"smooth"})}
 try{localStorage.removeItem("don-gaza")}catch(e){}
 window.addEventListener("pageshow",e=>{if(e.persisted)reset()});

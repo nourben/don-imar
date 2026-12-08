@@ -470,6 +470,7 @@ language plpgsql security definer set search_path = public as $$
 declare qui text := _exiger(array['regie','responsable']); ref text; v_id bigint;
 begin
   if nullif(p->>'montant','') is null then raise exception 'Montant obligatoire'; end if;
+  if coalesce(nullif(p->>'nature',''),'don') not in ('don','promesse') then raise exception 'Type invalide' using errcode = '22023'; end if;
   insert into dons (reference, nature, canal, montant_eur, moyen, table_num, numero_formulaire,
                     prenom, nom, email, telephone, adresse, commentaire, cree_le,
                     statut, valide_le, valide_par, date_promesse)
@@ -480,7 +481,7 @@ begin
           _txt(p,'adresse', 200), _txt(p,'commentaire', 500),
           coalesce(nullif(p->>'le','')::timestamptz, now()),
           'saisie_regie', null, null,
-          nullif(p->>'date_promesse','')::date)
+          case when p->>'nature' = 'promesse' then nullif(p->>'date_promesse','')::date end)
   returning id, reference into v_id, ref;
   insert into historique (don_id, qui, action, apres) values (v_id, qui, 'saisie_manuelle', p);
   return ref;
@@ -489,14 +490,16 @@ end $$;
 -- Régie : corriger une saisie manuelle (erreur de frappe…), même déjà affichée sur le grand écran.
 create or replace function public.modifier_saisie_regie(p_id bigint, p jsonb) returns void
 language plpgsql security definer set search_path = public as $$
-declare qui text := _exiger(array['regie','responsable']); avant jsonb; v_montant numeric; v_table int;
+declare qui text := _exiger(array['regie','responsable']); avant jsonb; v_montant numeric; v_table int; v_le timestamptz; v_nature text;
 begin
   select to_jsonb(d) into avant from dons d where id = p_id for update;
   if avant is null or avant->>'canal' <> 'manuel' then raise exception 'Seules les saisies manuelles de la régie sont modifiables ici'; end if;
   if avant->>'statut' = 'annule' then raise exception 'Don supprimé : modification impossible'; end if;
   begin
-    v_montant := nullif(p->>'montant','')::numeric; v_table := nullif(p->>'table','')::int;
+    v_montant := nullif(p->>'montant','')::numeric; v_table := nullif(p->>'table','')::int; v_le := nullif(p->>'le','')::timestamptz;
   exception when others then raise exception 'Données invalides' using errcode = '22023'; end;
+  v_nature := coalesce(nullif(p->>'nature',''), avant->>'nature');
+  if v_nature not in ('don','promesse') then raise exception 'Type invalide' using errcode = '22023'; end if;
   if p ? 'montant' and (v_montant is null or v_montant < 1 or v_montant > 1000000) then raise exception 'Montant invalide' using errcode = '22023'; end if;
   if nullif(p->>'moyen','') is not null and p->>'moyen' not in ('carte','cheque','especes','virement','paypal') then raise exception 'Moyen de paiement invalide' using errcode = '22023'; end if;
   update dons set
@@ -510,7 +513,13 @@ begin
     email     = case when p ? 'email'     then _txt(p,'email', 200)     else email end,
     adresse   = case when p ? 'adresse'   then _txt(p,'adresse', 200)   else adresse end,
     commentaire = case when p ? 'commentaire' then _txt(p,'commentaire', 500) else commentaire end,
-    date_promesse = case when p ? 'date_promesse' and nature = 'promesse' then nullif(p->>'date_promesse','')::date else date_promesse end,
+    nature      = v_nature,
+    -- Une promesse n'est pas affichée comme un don sur le grand écran : si un don affiché devient promesse, il repasse en « Saisie régie ».
+    statut      = case when v_nature = 'promesse' and statut = 'affiche' then 'saisie_regie' else statut end,
+    affiche_le  = case when v_nature = 'promesse' and statut = 'affiche' then null else affiche_le end,
+    cree_le     = coalesce(v_le, cree_le),
+    date_promesse = case when v_nature <> 'promesse' then null
+                         when p ? 'date_promesse' then nullif(p->>'date_promesse','')::date else date_promesse end,
     modifie_le = now()
   where id = p_id;
   insert into historique (don_id, qui, action, avant, apres) values (p_id, qui, 'modification_saisie_regie', avant, p);

@@ -49,6 +49,7 @@ td .amt{font-size:17px}
 <main class="wrap" id="app"></main>
 <script src="assets/config.js"></script>
 <script src="assets/vendor/supabase-2.120.0.js"></script>
+<script src="assets/dateheure.js"></script>
 <script src="assets/equipe.js"></script>
 <script src="assets/nav.js"></script>
 <script>
@@ -73,15 +74,16 @@ td .amt{font-size:17px}
           <div class="grid3">
             <div><label class="f" for="m_montant">Montant (€) <span class="req">*</span></label><input id="m_montant" name="montant" type="number" min="1" step="1" inputmode="numeric" required></div>
             <div><label class="f" for="m_le">Date et heure</label><input id="m_le" name="le" type="datetime-local"></div>
-            <div><label class="f" for="m_nature">Type</label><select id="m_nature" name="nature"><option value="don">Don</option><option value="promesse">Promesse de don</option></select></div>
+            <div><label class="f">Don ou promesse</label>${E.htmlBascule("m_nature")}</div>
+            <div><label class="f" for="m_moyen">Moyen de paiement</label><input type="hidden" id="m_moyen" name="moyen"></div>
+            <div id="m_dpBox" hidden><label class="f" for="m_date_promesse">Virement prévu le</label><input id="m_date_promesse" name="date_promesse" type="date"></div>
+            <div><label class="f" for="m_table">Table</label><input id="m_table" name="table" type="number" min="1" inputmode="numeric"></div>
             <div><label class="f" for="m_prenom">Prénom</label><input id="m_prenom" name="prenom"></div>
             <div><label class="f" for="m_nom">Nom</label><input id="m_nom" name="nom"></div>
-            <div><label class="f" for="m_table">Table</label><input id="m_table" name="table" type="number" min="1" inputmode="numeric"></div>
+            <div><label class="f" for="m_formulaire">N° de formulaire</label><input id="m_formulaire" name="numero_formulaire"></div>
             <div><label class="f" for="m_email">E-mail</label><input id="m_email" name="email" type="email"></div>
             <div><label class="f" for="m_telephone">Téléphone</label><input id="m_telephone" name="telephone" type="tel"></div>
-            <div><label class="f" for="m_formulaire">N° de formulaire</label><input id="m_formulaire" name="numero_formulaire"></div>
-            <div><label class="f" for="m_moyen">Moyen</label><select id="m_moyen" name="moyen"><option value="">—</option>${Object.entries(MOYENS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></div>
-            <div style="grid-column:span 2"><label class="f" for="m_adresse">Adresse postale</label><input id="m_adresse" name="adresse"></div>
+            <div><label class="f" for="m_adresse">Adresse postale</label><input id="m_adresse" name="adresse"></div>
           </div>
           <div><label class="f" for="m_commentaire">Commentaire</label><textarea id="m_commentaire" name="commentaire"></textarea></div>
           <div style="display:flex;gap:10px;align-items:center"><button class="btn primary" type="submit">Enregistrer le don</button><span class="muted" style="font-size:13px">Pas de validation nécessaire : le don est enregistré directement avec le statut « Saisie régie ». L'équipe fera le rapprochement manuellement après le gala.</span></div>
@@ -90,15 +92,26 @@ td .amt{font-size:17px}
         <button class="btn" id="toutAff">Tout afficher sur le grand écran</button><button class="btn" id="rienAff">Tout masquer</button></div>
       <div class="tablewrap" id="liste"></div>`;
     const man = c.querySelector("#manuel");
+    // Composants : date + heure, don/promesse, moyen de paiement avec icônes.
+    DateHeure.monter(c.querySelector("#m_le"), { heure: true });
+    DateHeure.monter(c.querySelector("#m_date_promesse"));
+    E.choixMoyen(c.querySelector("#m_moyen"));
+    const natM = c.querySelector("#m_nature"), dpBox = c.querySelector("#m_dpBox"), btnMan = c.querySelector("#manF button[type=submit]");
+    const majNature = () => { const prom = natM.value === "promesse"; dpBox.hidden = !prom; btnMan.textContent = prom ? "Enregistrer la promesse" : "Enregistrer le don"; };
+    E.bascule(c.querySelector('.bascule[data-pour="m_nature"]'), natM);
+    natM.addEventListener("change", () => { majNature(); const mo = c.querySelector("#m_moyen"); if (natM.value === "promesse" && !mo.value) mo.value = "virement"; });
+    // Les champs cachés ne reviennent pas tout seuls à leur valeur de départ : on les remet à zéro ici.
+    c.querySelector("#manF").addEventListener("reset", () => { natM.value = "don"; c.querySelector("#m_moyen").value = ""; c.querySelector("#m_date_promesse").value = ""; setTimeout(majNature); });
     man.addEventListener("toggle", () => { if (man.open) { c.querySelector("#m_le").value = localNow(); c.querySelector("#m_montant").focus(); } });
     c.querySelector("#manF").onsubmit = async (e) => {
       e.preventDefault(); const fm = e.target, mt = fm.montant;
       if (!(+mt.value > 0)) { mt.focus(); mt.style.borderColor = "var(--err)"; E.toast("Le montant est obligatoire", true); return; }
       mt.style.borderColor = "";
       const p = {}; new FormData(fm).forEach((v, k) => { if (String(v).trim() !== "") p[k] = String(v).trim(); });
+      if (p.nature !== "promesse") delete p.date_promesse;
       if (p.le) p.le = new Date(p.le).toISOString();
       const r = await E.rpc("saisie_manuelle", { p });
-      if (!r.error) { E.toast(`Enregistré : ${r.data}`); fm.reset(); fm.le.value = localNow(); mt.focus(); }
+      if (!r.error) { E.toast(`Enregistré : ${r.data}`); fm.reset(); setTimeout(() => { fm.le.value = localNow(); }, 0); mt.focus(); }
     };
     c.querySelector("#sonEcran").onchange = async (e) => { const on = e.target.checked; if ((await E.rpc("regler", { p: { son_ecran: on } })).error) e.target.checked = !on; else E.toast(on ? "Son du grand écran activé" : "Son du grand écran coupé"); };
     c.querySelector("#modeProm").onchange = async (e) => { const on = e.target.checked; if ((await E.rpc("regler", { p: { mode_promesses: on } })).error) e.target.checked = !on; else E.toast(on ? "Mode promesses activé" : "Mode promesses désactivé"); };
@@ -113,29 +126,45 @@ td .amt{font-size:17px}
     c.querySelector("#liste").onchange = async (e) => { const k = e.target.closest(".chk"); if (!k) return; if ((await E.rpc("afficher_camembert", { p_id: +k.dataset.id, p_oui: k.checked })).error) k.checked = !k.checked; };
   }
 
+  const versLocal = (t) => { if (!t) return ""; const d = new Date(t); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); };
   function corriger(id) {
     const d = E.dons.find((x) => x.id === id); if (!d) return;
     const ch = (k, lib, val, type = "text", extra = "") => `<div><label class="f" for="c_${k}">${lib}</label><input id="c_${k}" data-k="${k}" type="${type}" value="${esc(val ?? "")}" ${extra}></div>`;
     const corps = `<p class="muted" style="margin:0;font-size:13px">Saisie manuelle de la régie (${esc(d.reference)}). Corrigez les champs puis enregistrez : le total du grand écran se met à jour tout seul si le don est affiché.</p>
       <form id="corrF" style="display:grid;gap:10px" novalidate><div class="grid2">
         ${ch("montant", "Montant (€) *", d.montant_eur, "number", 'min="1" step="1" inputmode="numeric"')}
+        <div><label class="f" for="c_le">Date et heure</label><input id="c_le" data-k="le" type="datetime-local" value="${versLocal(d.cree_le)}"></div>
+        <div><label class="f">Don ou promesse</label>${E.htmlBascule("c_nature", d.nature === "promesse" ? "promesse" : "don")}</div>
+        <div><label class="f" for="c_moyen">Moyen de paiement</label><input type="hidden" id="c_moyen" data-k="moyen" value="${esc(d.moyen || "")}"></div>
+        <div id="c_dpBox"${d.nature === "promesse" ? "" : " hidden"}><label class="f" for="c_date_promesse">Virement prévu le</label><input id="c_date_promesse" data-k="date_promesse" type="date" value="${esc(d.date_promesse || "")}"></div>
         ${ch("table", "Table", d.table_num, "number", 'min="1" inputmode="numeric"')}
-        <div><label class="f" for="c_moyen">Moyen</label><select id="c_moyen" data-k="moyen"><option value="">—</option>${Object.entries(MOYENS).map(([k, v]) => `<option value="${k}"${d.moyen === k ? " selected" : ""}>${v}</option>`).join("")}</select></div>
-        ${ch("numero_formulaire", "N° de formulaire", d.numero_formulaire)}
         ${ch("prenom", "Prénom", d.prenom)}${ch("nom", "Nom", d.nom)}
+        ${ch("numero_formulaire", "N° de formulaire", d.numero_formulaire)}
         ${ch("email", "E-mail", d.email, "email")}${ch("telephone", "Téléphone", d.telephone, "tel")}
-        ${d.nature === "promesse" ? ch("date_promesse", "Virement prévu le", d.date_promesse, "date") : ""}
       </div>${ch("adresse", "Adresse postale", d.adresse)}
       <div><label class="f" for="c_commentaire">Commentaire</label><textarea id="c_commentaire" data-k="commentaire">${esc(d.commentaire || "")}</textarea></div></form>`;
     E.Drawer.ouvrir(`Corriger la saisie · ${d.reference}`, corps, `<button class="btn ok" id="corrOk" type="button">Enregistrer les corrections</button><button class="btn" id="corrNon" type="button">Fermer</button>`);
-    document.getElementById("corrNon").onclick = () => E.Drawer.fermer();
     const f = document.getElementById("corrF");
+    DateHeure.monter(document.getElementById("c_le"), { heure: true });
+    DateHeure.monter(document.getElementById("c_date_promesse"));
+    E.choixMoyen(document.getElementById("c_moyen"));
+    const nat = document.getElementById("c_nature");
+    E.bascule(f.querySelector('.bascule[data-pour="c_nature"]'), nat);
+    nat.addEventListener("change", () => { document.getElementById("c_dpBox").hidden = nat.value !== "promesse"; });
     const ok = document.getElementById("corrOk");
+    const avant = { montant: d.montant_eur, table: d.table_num, le: versLocal(d.cree_le), nature: d.nature === "promesse" ? "promesse" : "don" };
+    const changements = () => { const p = {};
+      f.querySelectorAll("[data-k]").forEach((el) => { const k = el.dataset.k, v = el.value.trim();
+        if (k === "date_promesse" && nat.value !== "promesse") return;
+        if (String(v) !== String((k in avant ? avant[k] : d[k]) ?? "")) p[k] = v; });
+      return p; };
+    E.Drawer.garde = () => Object.keys(changements()).length > 0;
+    document.getElementById("corrNon").onclick = () => E.Drawer.quitter();
     const envoyer = async () => {
-      const p = {}, avant = { montant: d.montant_eur, table: d.table_num };
-      f.querySelectorAll("[data-k]").forEach((el) => { const k = el.dataset.k, v = el.value.trim(); if (String(v) !== String((k in avant ? avant[k] : d[k]) ?? "")) p[k] = v; });
+      const p = changements();
       if ("montant" in p && !(+p.montant >= 1)) { const m = document.getElementById("c_montant"); m.focus(); m.style.borderColor = "var(--err)"; E.toast("Le montant est obligatoire", true); return; }
       if (!Object.keys(p).length) { E.toast("Aucune modification"); return; }
+      if (p.le) p.le = new Date(p.le).toISOString();
       ok.disabled = true;
       if (!(await E.rpc("modifier_saisie_regie", { p_id: id, p })).error) { E.toast("Saisie corrigée ✓"); E.Drawer.fermer(); } else ok.disabled = false;
     };
