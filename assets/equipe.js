@@ -1,4 +1,4 @@
-// Socle commun des pages équipe (suivi, régie, camembert) :
+// Socle commun des pages équipe (suivi, régie, grand écran, admin) :
 // connexion, rôle, données en direct (Supabase Realtime + relecture de secours),
 // alerte sonore désactivable, petits utilitaires d'affichage.
 // Sans configuration Supabase (assets/config.js vide), tout tourne en MODE DÉMO.
@@ -11,7 +11,7 @@
   const heure = (t) => t ? new Date(t).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : "";
   const dateHeure = (t) => t ? new Date(t).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
   const MOYENS = { carte: "Carte", cheque: "Chèque", especes: "Espèces", virement: "Virement" };
-  const ROLES = { benevole: "Bénévole", responsable: "Responsable", regie: "Régie" };
+  const ROLES = { benevole: "Bénévole", responsable: "Responsable", regie: "Régie", admin: "Admin" };
   // Cycle de vie d'un don (voir supabase/schema.sql)
   const ETATS = { enregistre: "Enregistré", valide_benevole: "Validé bénévole", valide_final: "Validé (final)", saisie_regie: "Saisie régie", affiche: "Affiché", annule: "Annulé" };
 
@@ -23,19 +23,34 @@
   }
 
   // ---------- Son ----------
+  // Un son différent par page (#37). Le grand écran a le plus marqué : fanfare courte, plus forte.
+  // Chaque note : [fréquence Hz, départ s, durée s, forme d'onde, volume]
+  const SONS = {
+    suivi: [[880, 0, 0.45, "sine", 0.35], [1320, 0.16, 0.45, "sine", 0.35]],                                   // carillon doux
+    regie: [[784, 0, 0.3, "triangle", 0.5], [988, 0.12, 0.3, "triangle", 0.5], [1175, 0.24, 0.5, "triangle", 0.5]], // trois notes montantes
+    ecran: [[523, 0, 0.22, "square", 0.32], [659, 0.13, 0.22, "square", 0.32], [784, 0.26, 0.22, "square", 0.32],
+            [1047, 0.39, 1.1, "sawtooth", 0.38], [784, 0.39, 1.1, "triangle", 0.5], [523, 0.39, 1.1, "triangle", 0.5]],  // fanfare
+    admin: [[660, 0, 0.35, "sine", 0.3]],
+  };
   const Son = {
-    actif: localStorage.getItem("equipe-son") !== "off",
+    profil: "suivi",
+    actif: true,
     ctx: null,
+    regler(profil) { this.profil = SONS[profil] ? profil : "suivi"; this.actif = localStorage.getItem("equipe-son-" + this.profil) !== "off"; },
+    memoriser() { localStorage.setItem("equipe-son-" + this.profil, this.actif ? "on" : "off"); },
     debloquer() { try { this.ctx = this.ctx || new (window.AudioContext || window.webkitAudioContext)(); if (this.ctx.state === "suspended") this.ctx.resume(); } catch (e) { /* pas de son */ } },
     pret() { return this.ctx && this.ctx.state === "running"; },
     jouer() {
       if (!this.actif || !this.pret()) return;
-      const t0 = this.ctx.currentTime;
-      [[880, 0], [1320, 0.16]].forEach(([f, d]) => {
-        const o = this.ctx.createOscillator(), g = this.ctx.createGain();
-        o.type = "sine"; o.frequency.value = f;
-        g.gain.setValueAtTime(0.0001, t0 + d); g.gain.exponentialRampToValueAtTime(0.35, t0 + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.45);
-        o.connect(g).connect(this.ctx.destination); o.start(t0 + d); o.stop(t0 + d + 0.5);
+      const t0 = this.ctx.currentTime, c = this.ctx;
+      // Compresseur : le son reste fort sans saturer (utile sur les enceintes de la salle).
+      const sortie = c.createDynamicsCompressor(); sortie.threshold.value = -12; sortie.ratio.value = 4; sortie.connect(c.destination);
+      const filtre = c.createBiquadFilter(); filtre.type = "lowpass"; filtre.frequency.value = 4200; filtre.connect(sortie);
+      SONS[this.profil].forEach(([f, d, dur, type, vol]) => {
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = type; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t0 + d); g.gain.exponentialRampToValueAtTime(vol, t0 + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + dur);
+        o.connect(g).connect(filtre); o.start(t0 + d); o.stop(t0 + d + dur + 0.05);
       });
     },
   };
@@ -89,7 +104,8 @@
     [[1500, 5, "F-031"], [300, 9, ""]].forEach(([m, tb, fo]) => db.dons.push({ id: ++id, reference: "MAN-" + Math.random().toString(36).slice(2, 8).toUpperCase(), cree_le: t(20), nature: "don", canal: "manuel",
       montant_eur: m, moyen: "cheque", table_num: tb, numero_formulaire: fo || null, statut: "saisie_regie", commentaire: "Enveloppe remise à la régie" }));
     const histo = (don_id, action, apres) => db.historique.push({ id: db.historique.length + 1, le: new Date().toISOString(), don_id, qui: "Démo (" + ROLES[Equipe.role] + ")", action, apres });
-    const exiger = (roles) => { if (!roles.includes(Equipe.role)) throw new Error("Accès refusé pour le rôle " + ROLES[Equipe.role]); };
+    const exiger = (roles) => { if (Equipe.role !== "admin" && !roles.includes(Equipe.role)) throw new Error("Accès refusé pour le rôle " + ROLES[Equipe.role]); };
+    db.archives = [];
     const rpc = {
       modifier_don({ p_id, p }) { exiger(["benevole", "responsable", "regie"]); const d = db.dons.find((x) => x.id === p_id);
         if (!["enregistre", "valide_benevole"].includes(d.statut)) throw new Error("Don déjà validé en final : modification impossible");
@@ -100,7 +116,7 @@
         Object.assign(d, { statut: "valide_benevole", benevole_le: new Date().toISOString(), benevole_par: "Démo (" + ROLES[Equipe.role] + ")" }); histo(p_id, "validation_benevole"); },
       valider_final({ p_id }) { exiger(["responsable", "regie"]); const d = db.dons.find((x) => x.id === p_id); if (d.statut !== "valide_benevole") throw new Error("Le don doit d'abord être validé par un bénévole");
         Object.assign(d, { statut: "valide_final", valide_le: new Date().toISOString(), valide_par: "Démo (" + ROLES[Equipe.role] + ")" }); histo(p_id, "validation_finale"); },
-      annuler_don({ p_id, p_motif }) { exiger(["responsable", "regie"]); const d = db.dons.find((x) => x.id === p_id); if (!["enregistre", "valide_benevole", "valide_final", "saisie_regie"].includes(d.statut)) throw new Error("Retirez d'abord le don du camembert"); d.statut = "annule"; histo(p_id, "annulation", { motif: p_motif }); },
+      annuler_don({ p_id, p_motif }) { exiger(["responsable", "regie"]); const d = db.dons.find((x) => x.id === p_id); if (!["enregistre", "valide_benevole", "valide_final", "saisie_regie"].includes(d.statut)) throw new Error("Retirez d'abord le don du grand écran"); d.statut = "annule"; histo(p_id, "annulation", { motif: p_motif }); },
       afficher_camembert({ p_id, p_oui }) { exiger(["regie"]); const d = db.dons.find((x) => x.id === p_id);
         if (p_oui) { if (!["valide_final", "saisie_regie"].includes(d.statut) || d.nature !== "don") throw new Error("Seuls les dons validés en final ou saisis par la régie peuvent être affichés"); Object.assign(d, { statut: "affiche", affiche_le: new Date().toISOString() }); }
         else { if (d.statut !== "affiche") return; Object.assign(d, { statut: d.canal === "manuel" ? "saisie_regie" : "valide_final", affiche_le: null }); }
@@ -111,6 +127,11 @@
           montant_eur: +p.montant, moyen: p.moyen || null, table_num: p.table ? +p.table : null, numero_formulaire: p.numero_formulaire || null, prenom: p.prenom || null, nom: p.nom || null, email: p.email || null, telephone: p.telephone || null,
           adresse: p.adresse || null, commentaire: p.commentaire || null, statut: "saisie_regie", date_promesse: p.date_promesse || null };
         db.dons.push(d); histo(d.id, "saisie_manuelle", p); return d.reference; },
+      reinitialiser_dons({ p_confirmation }) { if (Equipe.role !== "admin") throw new Error("Accès refusé"); if (p_confirmation !== "REMETTRE A ZERO") throw new Error("Phrase de confirmation incorrecte");
+        const res = { lot: "demo-" + Date.now(), dons: db.dons.length, paiements: 0, emails: 0, historique: db.historique.length };
+        db.archives.push({ lot: res.lot, le: new Date().toISOString(), par: "Démo (Admin)", dons: db.dons.length });
+        db.dons.length = 0; db.historique.length = 0; db.reglages.mode_promesses = false; histo(null, "remise_a_zero", res); return res; },
+      archives_resume() { if (Equipe.role !== "admin") throw new Error("Accès refusé"); return db.archives.slice().reverse(); },
       camembert() { const r = db.reglages; const sel = db.dons.filter((d) => d.statut !== "annule" && ((d.nature === "don" && d.statut === "affiche") || (d.nature === "promesse" && r.mode_promesses)));
         const s = (n) => sel.filter((d) => d.nature === n);
         return { objectif: r.objectif_eur, mode_promesses: r.mode_promesses, dons_total: s("don").reduce((a, d) => a + d.montant_eur, 0), dons_nb: s("don").length,
@@ -158,7 +179,7 @@
       dons.forEach((d) => this.connu.add(d.id));
       this.dons = dons; this.reglages = reglages;
       this._rendu?.({ nouveaux });
-      if (nouveaux.length) {
+      if (nouveaux.length && this._alerte !== false) {
         Son.jouer();
         nouveaux.forEach((d) => toast(`${d.nature === "promesse" ? "Nouvelle promesse" : "Nouveau don"} : ${eur(d.montant_eur)}${d.table_num ? " · table " + d.table_num : ""}`));
       }
@@ -167,14 +188,14 @@
     planifier() { clearTimeout(this._t); this._t = setTimeout(() => this.recharger(), 250); },
     barreHtml(titre) {
       return `<div class="bar"><h1>${esc(titre)}</h1><span class="pill" id="livePill"><i></i>Connexion…</span>` +
-        (DEMO ? `<label class="pill demo">Rôle démo <select id="demoRole" style="min-height:0;padding:2px 6px;width:auto;border:0;background:transparent;font:inherit;color:inherit">${Object.entries(ROLES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label>`
+        (DEMO ? `<label class="pill demo">Rôle démo <select id="demoRole" style="min-height:0;padding:2px 6px;width:auto;border:0;background:transparent;font:inherit;color:inherit">${Object.entries(ROLES).filter(([k]) => this._roles.includes(k) || k === "admin").map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label>`
               : `<span class="pill" title="Connecté">${esc(this.nom || "")} · ${esc(ROLES[this.role] || "")}</span>`) +
         `<button class="btn" type="button" id="sonBtn" aria-pressed="true"></button>` +
         (DEMO ? "" : `<button class="btn" type="button" id="logoutBtn">Déconnexion</button>`) + `</div>`;
     },
     brancherBarre() {
       majBoutonSon();
-      $("#sonBtn").onclick = () => { if (Son.actif && !Son.pret()) { Son.debloquer(); Son.jouer(); } else { Son.actif = !Son.actif; localStorage.setItem("equipe-son", Son.actif ? "on" : "off"); Son.debloquer(); } majBoutonSon(); };
+      $("#sonBtn").onclick = () => { if (Son.actif && !Son.pret()) { Son.debloquer(); setTimeout(() => Son.jouer(), 60); } else { Son.actif = !Son.actif; Son.memoriser(); Son.debloquer(); if (Son.actif) setTimeout(() => Son.jouer(), 60); } majBoutonSon(); };
       if (DEMO) { const s = $("#demoRole"); s.value = this.role; s.onchange = () => { this.role = s.value; localStorage.setItem("demo-role", s.value); this._rendu?.({ nouveaux: [], role: true }); }; }
       else $("#logoutBtn").onclick = async () => { await this.sb.auth.signOut(); location.reload(); };
     },
@@ -193,11 +214,14 @@
       });
     },
     // Point d'entrée d'une page équipe.
-    async demarrer({ titre, roles, racine, rendu }) {
-      this._rendu = rendu;
+    // son : profil sonore de la page (suivi, regie, ecran, admin). L'admin a accès à toutes les pages.
+    async demarrer({ titre, roles, racine, rendu, son = "suivi", alerte = true }) {
+      this._rendu = rendu; this._roles = roles; this._alerte = alerte; Son.regler(son);
+      const permis = (r) => r === "admin" || roles.includes(r);
       if (DEMO) {
         this._demo = baseDemo();
-        this.role = roles.includes(localStorage.getItem("demo-role")) ? localStorage.getItem("demo-role") : roles[roles.length - 1];
+        const memo = localStorage.getItem("demo-role");
+        this.role = permis(memo) ? memo : roles.filter((r) => r !== "admin").pop() || "admin";
         this.nom = "Démo";
       } else {
         this.sb = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY);
@@ -205,7 +229,7 @@
         if (!session) { await this.connexion(racine); }
         const [{ data: role }, { data: prof }] = await Promise.all([this.sb.rpc("mon_role"), this.sb.from("profils").select("nom").maybeSingle()]);
         this.role = role; this.nom = prof?.nom || "";
-        if (!role || !roles.includes(role)) {
+        if (!role || !permis(role)) {
           racine.innerHTML = `<div class="card login"><h1>Accès refusé</h1><p class="muted">Votre compte n'a pas accès à cette page (${esc(ROLES[role] || "aucun rôle")}). Demandez à la régie.</p><button class="btn" id="lo2">Changer de compte</button></div>`;
           $("#lo2").onclick = async () => { await this.sb.auth.signOut(); location.reload(); };
           return false;

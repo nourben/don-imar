@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Admin · IMAR-ONG</title>
+<link rel="stylesheet" href="assets/nav.css">
+<link rel="stylesheet" href="assets/equipe.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+.admin{display:grid;gap:14px;max-width:760px}
+.admin h2{font:700 20px Outfit,sans-serif;margin:0 0 6px}
+.admin p{margin:6px 0}
+.chiffres{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.chiffres div{background:var(--bg,#f4f6f3);border-radius:12px;padding:10px 12px}
+.chiffres small{display:block;color:var(--mute);font-size:13px;font-weight:600}
+.chiffres b{font:800 24px Outfit,sans-serif;color:var(--blue)}
+.etape{display:flex;gap:12px;align-items:flex-start;border-top:1px dashed var(--line);padding-top:14px;margin-top:14px}
+.etape>i{flex:none;width:28px;height:28px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font:700 14px Outfit,sans-serif;font-style:normal}
+.etape.fait>i{background:#1d8a4e}
+.etape>div{flex:1;min-width:0}
+.btn.rouge{background:#b3261e;color:#fff;border-color:#b3261e}
+.btn.rouge[disabled]{opacity:.45}
+.phrase{font:700 15px ui-monospace,Menlo,monospace;background:#fdecea;color:#8a1c12;border-radius:6px;padding:1px 6px}
+.reserve{background:#fff6e5;border:1px solid #f1d29a;color:#6b4a00;border-radius:12px;padding:10px 14px}
+#confirm{max-width:320px;font:600 15px ui-monospace,Menlo,monospace;letter-spacing:.04em}
+</style>
+</head>
+<body data-page="admin">
+<main class="wrap" id="app"></main>
+<script src="assets/config.js"></script>
+<script src="assets/vendor/supabase-2.120.0.js"></script>
+<script src="assets/equipe.js"></script>
+<script src="assets/nav.js"></script>
+<script>
+(() => {
+  const E = Equipe, { esc, eur, dateHeure } = E;
+  const PHRASE = "REMETTRE A ZERO";   // identique à reinitialiser_dons() dans supabase/schema.sql
+  let csvFait = false;
+
+  // Sauvegarde CSV de tous les dons et promesses (point-virgule + BOM : s'ouvre directement dans Excel).
+  function telechargerCsv() {
+    const lignes = E.dons, cols = [...new Set(lignes.flatMap((d) => Object.keys(d)))];
+    const cell = (v) => { if (v == null) return ""; const t = typeof v === "object" ? JSON.stringify(v) : String(v); return /[;"\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+    const csv = "﻿" + [cols.join(";"), ...lignes.map((d) => cols.map((c) => cell(d[c])).join(";"))].join("\r\n");
+    const t = new Date(), p2 = (n) => String(n).padStart(2, "0");
+    const nom = `dons-sauvegarde-${t.getFullYear()}${p2(t.getMonth() + 1)}${p2(t.getDate())}-${p2(t.getHours())}${p2(t.getMinutes())}.csv`;
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })); a.download = nom;
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    return nom;
+  }
+
+  function squelette(c) {
+    c.dataset.ok = 1;
+    c.innerHTML = `<div class="admin">
+      <section class="card">
+        <h2>Remise à zéro avant le gala</h2>
+        <p class="muted">À faire le matin du gala, après les tests : efface tous les dons et toutes les promesses pour repartir de 0 €. Les comptes des bénévoles et les réglages restent en place.</p>
+        <div class="chiffres" id="chiffres"></div>
+        <div class="reserve" id="reserve" hidden>Cette action est réservée à l'administrateur. Vous pouvez consulter la page, mais le bouton ne fonctionnera pas avec votre compte.</div>
+        <div class="etape" id="e1"><i>1</i><div><b>Télécharger la sauvegarde</b><p class="muted">Un fichier CSV avec tous les dons et promesses actuels. Une copie est aussi gardée automatiquement dans la base (table « archives »).</p>
+          <button class="btn" id="csvBtn" type="button">Télécharger le CSV</button> <span class="muted" id="csvNom"></span></div></div>
+        <div class="etape" id="e2"><i>2</i><div><b>Confirmer</b><p class="muted">Tapez exactement <span class="phrase">${PHRASE}</span> ci-dessous.</p>
+          <input id="confirm" autocomplete="off" spellcheck="false" autocapitalize="characters" aria-label="Phrase de confirmation"></div></div>
+        <div class="etape" id="e3"><i>3</i><div><button class="btn rouge" id="goBtn" type="button" disabled>Tout remettre à zéro</button>
+          <p class="muted" id="goAide" style="font-size:13px">Disponible une fois la sauvegarde téléchargée et la phrase tapée.</p></div></div>
+      </section>
+      <section class="card"><h2>Remises à zéro déjà faites</h2><div id="lots" class="muted">—</div></section>
+    </div>`;
+    const maj = () => {
+      const ok = csvFait && c.querySelector("#confirm").value.trim() === PHRASE && E.role === "admin";
+      c.querySelector("#goBtn").disabled = !ok;
+      c.querySelector("#e1").classList.toggle("fait", csvFait);
+      c.querySelector("#e2").classList.toggle("fait", c.querySelector("#confirm").value.trim() === PHRASE);
+    };
+    c.querySelector("#csvBtn").onclick = () => { c.querySelector("#csvNom").textContent = "✓ " + telechargerCsv(); csvFait = true; maj(); };
+    c.querySelector("#confirm").oninput = maj;
+    c.querySelector("#goBtn").onclick = async () => {
+      const b = c.querySelector("#goBtn"); b.disabled = true;
+      const r = await E.rpc("reinitialiser_dons", { p_confirmation: c.querySelector("#confirm").value.trim() });
+      if (r.error) { maj(); return; }
+      E.toast(`Remise à zéro faite : ${r.data.dons} lignes archivées puis effacées`);
+      c.querySelector("#confirm").value = ""; csvFait = false; c.querySelector("#csvNom").textContent = ""; maj(); lots();
+    };
+    c._maj = maj;
+    lots();
+  }
+
+  async function lots() {
+    const el = document.getElementById("lots"); if (!el) return;
+    if (E.role !== "admin") { el.textContent = "Visible par l'administrateur uniquement."; return; }
+    let l;
+    try { l = E.DEMO ? E._demo.rpc.archives_resume() : (await E.sb.rpc("archives_resume")).data; } catch (e) { l = null; }
+    el.innerHTML = !l ? "Impossible de lire les archives." : !l.length ? "Aucune pour l'instant." :
+      `<ul style="margin:0;padding-left:18px">${l.map((x) => `<li>${dateHeure(x.le)} · ${esc(x.par)} · ${x.dons} dons et promesses archivés</li>`).join("")}</ul>`;
+  }
+
+  function rendu({ role } = {}) {
+    const c = document.getElementById("contenu"); if (!c.dataset.ok) squelette(c);
+    const dons = E.dons.filter((d) => d.nature === "don" && d.statut !== "annule"), prom = E.dons.filter((d) => d.nature === "promesse" && d.statut !== "annule");
+    const somme = (l) => l.reduce((a, d) => a + +d.montant_eur, 0);
+    c.querySelector("#chiffres").innerHTML = [["Dons", dons.length, eur(somme(dons))], ["Promesses", prom.length, eur(somme(prom))], ["Lignes au total", E.dons.length, "annulés compris"]]
+      .map(([t, n, s]) => `<div><small>${t}</small><b>${n}</b><span class="muted" style="font-size:13px"> · ${s}</span></div>`).join("");
+    c.querySelector("#reserve").hidden = E.role === "admin";
+    c._maj(); if (role) lots();
+  }
+
+  // Page visible par toute l'équipe ; seule la base décide qui peut remettre à zéro (rôle admin).
+  E.demarrer({ titre: "Administration", roles: ["benevole", "responsable", "regie", "admin"], racine: document.getElementById("app"), rendu, son: "admin" });
+})();
+</script>
+</body>
+</html>
