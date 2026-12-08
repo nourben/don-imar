@@ -288,7 +288,7 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 
 <script src="assets/config.js"></script>
 <script>
-const APP_VERSION="20261208134838";
+const APP_VERSION="20261208143013";
 {
 const TYPES={
  perso:{rate:.66,label:"Particulier",sub:"Grâce à la réduction d'impôt de 66 %, votre don vous coûte trois fois moins.",
@@ -385,7 +385,7 @@ async function appel(fn,args){
  const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),12000);
  try{
   const r=await fetch(CFG.SUPABASE_URL.replace(/\/$/,"")+"/rest/v1/rpc/"+fn,{method:"POST",signal:ctl.signal,
-   headers:{"Content-Type":"application/json",apikey:CFG.SUPABASE_ANON_KEY,Authorization:"Bearer "+CFG.SUPABASE_ANON_KEY},body:JSON.stringify(args)});
+   headers:{"Content-Type":"application/json",apikey:CFG.SUPABASE_ANON_KEY} /* clé publishable : en-tête apikey seulement (ce n'est pas un JWT) */,body:JSON.stringify(args)});
   const j=await r.json().catch(()=>null);
   if(r.ok)return j;
   if(r.status>=400&&r.status<500&&r.status!==408&&r.status!==429)throw new Refus((j&&j.message)||"Don refusé");

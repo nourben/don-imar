@@ -106,6 +106,8 @@
     const histo = (don_id, action, apres) => db.historique.push({ id: db.historique.length + 1, le: new Date().toISOString(), don_id, qui: "Démo (" + ROLES[Equipe.role] + ")", action, apres });
     const exiger = (roles) => { if (Equipe.role !== "admin" && !roles.includes(Equipe.role)) throw new Error("Accès refusé pour le rôle " + ROLES[Equipe.role]); };
     db.archives = [];
+    db.comptes = [["ben@exemple.fr", "Ben", "admin"], ["samia@exemple.fr", "Samia", "benevole"], ["karim@exemple.fr", "Karim", "responsable"], ["regie@exemple.fr", "Régie", "regie"], ["nouveau@exemple.fr", null, null]]
+      .map(([email, nom, role], i) => ({ user_id: "demo-" + i, email, nom, role, cree_le: new Date(now - (5 - i) * 864e5).toISOString(), derniere_connexion: role ? new Date(now - i * 36e5).toISOString() : null }));
     const rpc = {
       modifier_don({ p_id, p }) { exiger(["benevole", "responsable", "regie"]); const d = db.dons.find((x) => x.id === p_id);
         if (!["enregistre", "valide_benevole"].includes(d.statut)) throw new Error("Don déjà validé en final : modification impossible");
@@ -131,6 +133,9 @@
         const res = { lot: "demo-" + Date.now(), dons: db.dons.length, paiements: 0, emails: 0, historique: db.historique.length };
         db.archives.push({ lot: res.lot, le: new Date().toISOString(), par: "Démo (Admin)", dons: db.dons.length });
         db.dons.length = 0; db.historique.length = 0; db.reglages.mode_promesses = false; histo(null, "remise_a_zero", res); return res; },
+      admin_comptes() { if (Equipe.role !== "admin") throw new Error("Accès refusé"); return db.comptes.map((c) => ({ ...c })); },
+      admin_definir_role({ p_user_id, p_nom, p_role }) { if (Equipe.role !== "admin") throw new Error("Accès refusé"); const c = db.comptes.find((x) => x.user_id === p_user_id);
+        if (p_role && !String(p_nom || "").trim()) throw new Error("Nom obligatoire"); Object.assign(c, { nom: p_role ? p_nom.trim() : null, role: p_role || null }); histo(null, "compte", { p_user_id, p_nom, p_role }); },
       archives_resume() { if (Equipe.role !== "admin") throw new Error("Accès refusé"); return db.archives.slice().reverse(); },
       camembert() { const r = db.reglages; const sel = db.dons.filter((d) => d.statut !== "annule" && ((d.nature === "don" && d.statut === "affiche") || (d.nature === "promesse" && r.mode_promesses)));
         const s = (n) => sel.filter((d) => d.nature === n);

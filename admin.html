@@ -25,6 +25,12 @@
 .btn.rouge[disabled]{opacity:.45}
 .phrase{font:700 15px ui-monospace,Menlo,monospace;background:#fdecea;color:#8a1c12;border-radius:6px;padding:1px 6px}
 .reserve{background:#fff6e5;border:1px solid #f1d29a;color:#6b4a00;border-radius:12px;padding:10px 14px}
+.comptes{width:100%;border-collapse:collapse;font-size:14px}
+.comptes th{text-align:left;color:var(--mute);font-weight:600;font-size:12px;padding:6px 8px;border-bottom:1px solid var(--line)}
+.comptes td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.comptes input,.comptes select{min-height:38px;width:100%}
+.comptes .neuf{background:#fff6e5;color:#6b4a00;border-radius:99px;padding:1px 8px;font-size:12px;font-weight:600;margin-left:6px}
+@media(max-width:700px){.comptes thead{display:none}.comptes tr{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}.comptes td{border:0;padding:0}.comptes td:first-child,.comptes td:last-child{grid-column:1/-1}}
 #confirm{max-width:320px;font:600 15px ui-monospace,Menlo,monospace;letter-spacing:.04em}
 </style>
 </head>
@@ -67,6 +73,10 @@
         <div class="etape" id="e3"><i>3</i><div><button class="btn rouge" id="goBtn" type="button" disabled>Tout remettre à zéro</button>
           <p class="muted" id="goAide" style="font-size:13px">Disponible une fois la sauvegarde téléchargée et la phrase tapée.</p></div></div>
       </section>
+      <section class="card"><h2>Comptes de l'équipe</h2>
+        <p class="muted">Pour ajouter quelqu'un : dans Supabase, <b>Authentication › Users › Add user › Create new user</b> (e-mail + mot de passe, cocher « Auto Confirm User »). Le compte apparaît ici : donnez-lui un nom et un rôle, puis Enregistrer.</p>
+        <p class="muted" style="font-size:13px"><b>Bénévole</b> : suivi de ses tables, valide les demandes traitées · <b>Responsable</b> : validation finale · <b>Régie</b> : régie, saisie manuelle, grand écran · <b>Admin</b> : tout, plus cette page.</p>
+        <div id="comptes" class="muted">—</div></section>
       <section class="card"><h2>Remises à zéro déjà faites</h2><div id="lots" class="muted">—</div></section>
     </div>`;
     const maj = () => {
@@ -85,7 +95,13 @@
       c.querySelector("#confirm").value = ""; csvFait = false; c.querySelector("#csvNom").textContent = ""; maj(); lots();
     };
     c._maj = maj;
-    lots();
+    c.querySelector("#comptes").onclick = async (e) => {
+      const b = e.target.closest("[data-save]"); if (!b) return;
+      const tr = b.closest("tr"), role = tr.querySelector("select").value || null;
+      const r = await E.rpc("admin_definir_role", { p_user_id: b.dataset.save, p_nom: tr.querySelector("input").value.trim(), p_role: role });
+      if (!r.error) { E.toast(role ? "Rôle enregistré" : "Accès retiré"); comptes(); }
+    };
+    lots(); comptes();
   }
 
   async function lots() {
@@ -97,6 +113,22 @@
       `<ul style="margin:0;padding-left:18px">${l.map((x) => `<li>${dateHeure(x.le)} · ${esc(x.par)} · ${x.dons} dons et promesses archivés</li>`).join("")}</ul>`;
   }
 
+  async function comptes() {
+    const el = document.getElementById("comptes"); if (!el) return;
+    if (E.role !== "admin") { el.textContent = "Visible par l'administrateur uniquement."; return; }
+    let l;
+    try { l = E.DEMO ? E._demo.rpc.admin_comptes() : (await E.sb.rpc("admin_comptes")).data; } catch (e) { l = null; }
+    if (!l) { el.textContent = "Impossible de lire les comptes."; return; }
+    const opts = (r) => [["", "— aucun accès —"], ...Object.entries(E.ROLES)].map(([k, v]) => `<option value="${k}"${(r || "") === k ? " selected" : ""}>${v}</option>`).join("");
+    el.className = "";
+    el.innerHTML = !l.length ? '<p class="muted">Aucun compte : créez-les dans Supabase › Authentication › Users.</p>' :
+      `<table class="comptes"><thead><tr><th>E-mail</th><th>Nom affiché</th><th>Rôle</th><th></th></tr></thead><tbody>${l.map((x) => `<tr>
+        <td>${esc(x.email || "—")}${x.role ? "" : '<span class="neuf">sans rôle</span>'}<div class="muted" style="font-size:12px">${x.derniere_connexion ? "dernière connexion " + dateHeure(x.derniere_connexion) : "jamais connecté"}</div></td>
+        <td><input value="${esc(x.nom || "")}" placeholder="Prénom" aria-label="Nom affiché pour ${esc(x.email)}"></td>
+        <td><select aria-label="Rôle de ${esc(x.email)}">${opts(x.role)}</select></td>
+        <td><button class="btn primary" type="button" data-save="${esc(x.user_id)}">Enregistrer</button></td></tr>`).join("")}</tbody></table>`;
+  }
+
   function rendu({ role } = {}) {
     const c = document.getElementById("contenu"); if (!c.dataset.ok) squelette(c);
     const dons = E.dons.filter((d) => d.nature === "don" && d.statut !== "annule"), prom = E.dons.filter((d) => d.nature === "promesse" && d.statut !== "annule");
@@ -104,7 +136,7 @@
     c.querySelector("#chiffres").innerHTML = [["Dons", dons.length, eur(somme(dons))], ["Promesses", prom.length, eur(somme(prom))], ["Lignes au total", E.dons.length, "annulés compris"]]
       .map(([t, n, s]) => `<div><small>${t}</small><b>${n}</b><span class="muted" style="font-size:13px"> · ${s}</span></div>`).join("");
     c.querySelector("#reserve").hidden = E.role === "admin";
-    c._maj(); if (role) lots();
+    c._maj(); if (role) { lots(); comptes(); }
   }
 
   // Page visible par toute l'équipe ; seule la base décide qui peut remettre à zéro (rôle admin).

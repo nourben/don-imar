@@ -1,6 +1,7 @@
 -- =====================================================================
 -- Base des dons — Gala IMAR-ONG
--- À exécuter une fois dans Supabase > SQL Editor (projet vide).
+-- À exécuter dans Supabase > SQL Editor. Peut être relancé sans risque sur une base
+-- existante (les données sont conservées) : c'est aussi comme ça qu'on applique une mise à jour.
 -- Principe : le site public et les pages internes n'écrivent JAMAIS
 -- directement dans les tables. Tout passe par des fonctions qui vérifient
 -- les droits et gardent un historique.
@@ -74,6 +75,19 @@ create table if not exists public.paiements (
   url          text,
   statut       text not null default 'PENDING'   -- statut commun : PENDING, PAID, FAILED, EXPIRED (relu chez le prestataire)
 );
+
+-- ---------- Mises à jour d'une base créée avec une version précédente de ce fichier ----------
+alter table public.profils drop constraint if exists profils_role_check;
+alter table public.profils add constraint profils_role_check check (role in ('benevole','responsable','regie','admin'));
+alter table public.paiements add column if not exists fournisseur text not null default 'sumup';
+alter table public.paiements drop constraint if exists paiements_fournisseur_check;
+alter table public.paiements add constraint paiements_fournisseur_check check (fournisseur in ('sumup','mollie'));
+drop function if exists public.rapprocher_saisie(bigint,bigint,text);
+drop function if exists public.annuler_rapprochement(bigint);
+drop index if exists public.dons_a_rapprocher;
+alter table public.dons drop column if exists rapproche_don, drop column if exists rapproche_le,
+  drop column if exists rapproche_par, drop column if exists rapproche_note;
+
 create index if not exists paiements_en_attente on public.paiements (cree_le) where statut = 'PENDING';
 
 -- ---------- Historique de chaque action ----------
@@ -121,16 +135,26 @@ $$ select nom from profils where user_id = auth.uid() $$;
 -- Lecture pour les bénévoles connectés (tous rôles).
 grant select on public.dons, public.paiements, public.reglages, public.historique to authenticated;
 grant select on public.profils to authenticated;
+drop policy if exists lire_dons on public.dons;
 create policy lire_dons      on public.dons       for select to authenticated using (mon_role() is not null);
+drop policy if exists lire_paiements on public.paiements;
 create policy lire_paiements on public.paiements  for select to authenticated using (mon_role() is not null);
+drop policy if exists lire_reglages on public.reglages;
 create policy lire_reglages  on public.reglages   for select to authenticated using (mon_role() is not null);
+drop policy if exists lire_histo on public.historique;
 create policy lire_histo     on public.historique for select to authenticated using (mon_role() is not null);
+drop policy if exists lire_profil on public.profils;
 create policy lire_profil    on public.profils    for select to authenticated using (user_id = auth.uid() or mon_role() in ('regie','admin'));
 
 -- Mises à jour en direct sur les pages internes.
 do $$ begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
-    alter publication supabase_realtime add table public.dons, public.reglages;
+    if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'dons') then
+      alter publication supabase_realtime add table public.dons;
+    end if;
+    if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'reglages') then
+      alter publication supabase_realtime add table public.reglages;
+    end if;
   end if;
 end $$;
 
@@ -480,3 +504,37 @@ end $$;
 
 revoke all on function public.reinitialiser_dons(text), public.archives_resume() from public, anon;
 grant execute on function public.reinitialiser_dons(text), public.archives_resume() to authenticated;
+
+-- ---------- Comptes de l'équipe (page admin) ----------
+-- Les comptes se créent dans Supabase > Authentication > Users (e-mail + mot de passe).
+-- La page admin liste ensuite tous les comptes et permet de leur donner un nom et un rôle.
+create or replace function public.admin_comptes() returns jsonb
+language plpgsql stable security definer set search_path = public, auth as $$
+begin
+  perform _exiger(array['admin']);
+  return coalesce((select jsonb_agg(jsonb_build_object(
+      'user_id', u.id, 'email', u.email, 'cree_le', u.created_at, 'derniere_connexion', u.last_sign_in_at,
+      'nom', p.nom, 'role', p.role) order by p.role nulls first, u.email)
+    from auth.users u left join public.profils p on p.user_id = u.id), '[]'::jsonb);
+end $$;
+
+-- p_role : benevole, responsable, regie, admin — ou null pour retirer l'accès.
+create or replace function public.admin_definir_role(p_user_id uuid, p_nom text, p_role text) returns void
+language plpgsql security definer set search_path = public as $$
+declare v_qui text := _exiger(array['admin']);
+begin
+  if p_user_id = auth.uid() and p_role is distinct from 'admin' then
+    raise exception 'Vous ne pouvez pas retirer votre propre rôle admin' using errcode = '22023';
+  end if;
+  if p_role is null then
+    delete from profils where user_id = p_user_id;
+  else
+    if nullif(btrim(p_nom), '') is null then raise exception 'Nom obligatoire' using errcode = '22023'; end if;
+    insert into profils (user_id, nom, role) values (p_user_id, btrim(p_nom), p_role)
+    on conflict (user_id) do update set nom = excluded.nom, role = excluded.role;
+  end if;
+  insert into historique (qui, action, apres) values (v_qui, 'compte', jsonb_build_object('user_id', p_user_id, 'nom', p_nom, 'role', p_role));
+end $$;
+
+revoke all on function public.admin_comptes(), public.admin_definir_role(uuid,text,text) from public, anon;
+grant execute on function public.admin_comptes(), public.admin_definir_role(uuid,text,text) to authenticated;
