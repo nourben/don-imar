@@ -24,25 +24,28 @@ paiement_confirme (paiement en ligne, plus tard).
 
 ## Plus tard : paiement carte en ligne (Mollie OU SumUp)
 
-En ligne de commande (`supabase login`, `supabase link --project-ref xmurdzwuiwexxuztfukg`) :
-```
-supabase functions deploy don
-supabase functions deploy rapprocher
-supabase functions deploy mollie-webhook --no-verify-jwt   # si Mollie
-supabase functions deploy sumup-webhook --no-verify-jwt    # si SumUp
-```
-Secrets (Edge Functions › Secrets, à saisir directement dans Supabase, jamais dans un chat) :
+Chaque fonction est un fichier **autonome** : Edge Functions › Deploy a new function › Via Editor,
+nom exact, coller le fichier, Deploy. Rien d'autre à copier.
 
-| Nom | Valeur |
+| Fonction | Fichier |
 |---|---|
-| PAIEMENT_FOURNISSEUR | `mollie` ou `sumup` |
-| MOLLIE_API_KEY | clé Mollie (`test_…` pour les essais, `live_…` le jour J) |
-| SUMUP_API_KEY, SUMUP_MERCHANT_CODE | si SumUp |
-| SITE_URL | adresse de la page de don |
-| SITE_ORIGIN | domaine du site, ex. `https://nourben.github.io` |
-| CLE_RAPPROCHEMENT | une phrase longue au hasard (protège la fonction rapprocher) |
+| don | supabase/functions/don/index.ts |
+| rapprocher | supabase/functions/rapprocher/index.ts |
+| mollie-webhook (si Mollie) | supabase/functions/mollie-webhook/index.ts |
+| sumup-webhook (si SumUp) | supabase/functions/sumup-webhook/index.ts |
 
-Puis dans `assets/config.js` : `PAIEMENT_EN_LIGNE: true`.
+Secrets (Edge Functions › Secrets, à saisir dans Supabase, jamais dans un chat) :
+
+| Nom | Valeur | À quoi ça sert |
+|---|---|---|
+| PAIEMENT_FOURNISSEUR | `mollie` ou `sumup` | quel prestataire utiliser |
+| MOLLIE_API_KEY | `test_…` pour les essais, `live_…` le jour J | créer et relire les paiements Mollie |
+| SUMUP_API_KEY, SUMUP_MERCHANT_CODE | si SumUp | idem chez SumUp |
+| SITES_AUTORISES | `https://nourben.github.io,https://<projet>.pages.dev` | les sites qui ont le droit d'appeler « don » ; le donateur revient sur celui d'où il vient |
+
+Retour après paiement : sur la page de don du site d'origine, avec `?paiement=REF` ; la page
+affiche le merci (payé / en attente / échec) après avoir fait vérifier le paiement par « rapprocher ».
+Puis dans `assets/config.js` : `PAIEMENT_EN_LIGNE: true` (fait par Claude le moment venu).
 
 ## Vérification JWT (« Verify JWT ») par fonction
 
@@ -51,4 +54,4 @@ Puis dans `assets/config.js` : `PAIEMENT_EN_LIGNE: true`.
 | admin-compte | **Activée** | appelée avec la session de la personne connectée ; le code vérifie en plus le rôle admin |
 | don | Désactivée | appelée par le formulaire public sans connexion ; le code et la base revérifient tout |
 | mollie-webhook / sumup-webhook | Désactivée | appelées par Mollie / SumUp ; le paiement est toujours relu chez le prestataire |
-| rapprocher | Désactivée | appelée par pg_cron ; protégée par l'en-tête secret x-cle-rapprochement (CLE_RAPPROCHEMENT) |
+| rapprocher | Désactivée | appelée par le donateur au retour (avec la preuve client_id) et par les pages suivi/régie connectées ; le contrôle est fait dans le code |

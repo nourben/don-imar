@@ -11,7 +11,7 @@ const CLE_SECRETE = (() => {
 })();
 const ROLES = ["benevole", "responsable", "regie", "admin"];
 const cors = {
-  "Access-Control-Allow-Origin": Deno.env.get("SITE_ORIGIN") ?? "*",
+  "Access-Control-Allow-Origin": "*",   // protégé par le jeton de session + rôle admin
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
