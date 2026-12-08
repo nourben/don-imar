@@ -19,10 +19,11 @@ insert into public.reglages default values on conflict do nothing;
 
 -- ---------- Profils des bénévoles ----------
 -- Un compte Supabase Auth par personne ; son rôle est donné ici par un administrateur.
+-- admin : réservé à Ben, a tous les droits + la remise à zéro (page admin).
 create table if not exists public.profils (
   user_id uuid primary key references auth.users(id) on delete cascade,
   nom     text not null,
-  role    text not null check (role in ('benevole','responsable','regie'))
+  role    text not null check (role in ('benevole','responsable','regie','admin'))
 );
 
 -- ---------- Dons et promesses ----------
@@ -48,7 +49,8 @@ create table if not exists public.dons (
   commentaire    text,
   -- Cycle de vie : enregistre (donateur) -> valide_benevole (bénévole) -> valide_final (responsable)
   --                -> affiche (régie : visible sur le camembert). annule possible jusqu'à valide_final.
-  -- Saisie manuelle de la régie : statut à part « saisie_regie », sans validation, à rapprocher après coup.
+  -- Saisie manuelle de la régie : statut à part « saisie_regie », sans validation
+  -- (le rapprochement avec les justificatifs est fait à la main par l'équipe après le gala).
   statut         text not null default 'enregistre'
                  check (statut in ('enregistre','valide_benevole','valide_final','saisie_regie','affiche','annule')),
   benevole_le    timestamptz,
@@ -56,15 +58,10 @@ create table if not exists public.dons (
   valide_le      timestamptz,                  -- validation finale
   valide_par     text,                         -- nom du responsable, ou « SumUp en ligne »
   affiche_le     timestamptz,
-  rapproche_le   timestamptz,                  -- saisie régie rapprochée d'une autre donnée
-  rapproche_par  text,
-  rapproche_note text,
-  rapproche_don  bigint references public.dons(id),   -- autre don correspondant (ex. le même don saisi sur le site)
   modifie_le     timestamptz
 );
 create index if not exists dons_suivi on public.dons (table_num, cree_le) where statut in ('enregistre','valide_benevole');
 create index if not exists dons_valides on public.dons (montant_eur desc) where statut in ('valide_final','saisie_regie','affiche');
-create index if not exists dons_a_rapprocher on public.dons (cree_le) where canal = 'manuel' and rapproche_le is null and statut <> 'annule';
 
 -- ---------- Tentatives de paiement SumUp ----------
 create table if not exists public.paiements (
@@ -127,7 +124,7 @@ create policy lire_dons      on public.dons       for select to authenticated us
 create policy lire_paiements on public.paiements  for select to authenticated using (mon_role() is not null);
 create policy lire_reglages  on public.reglages   for select to authenticated using (mon_role() is not null);
 create policy lire_histo     on public.historique for select to authenticated using (mon_role() is not null);
-create policy lire_profil    on public.profils    for select to authenticated using (user_id = auth.uid() or mon_role() = 'regie');
+create policy lire_profil    on public.profils    for select to authenticated using (user_id = auth.uid() or mon_role() in ('regie','admin'));
 
 -- Mises à jour en direct sur les pages internes.
 do $$ begin
@@ -141,7 +138,7 @@ create or replace function public._exiger(roles text[]) returns text
 language plpgsql stable security definer set search_path = public as $$
 declare r text := mon_role();
 begin
-  if r is null or not (r = any(roles)) then
+  if r is null or not (r = 'admin' or r = any(roles)) then   -- l'admin passe partout
     raise exception 'Accès refusé' using errcode = '42501';
   end if;
   return coalesce(mon_nom(), r);
@@ -152,53 +149,111 @@ language sql volatile as
 $$ select prefixe || '-' || upper(substr(encode(gen_random_bytes(4),'hex'),1,6)) $$;
 
 -- =====================================================================
--- 1. Site public (appelé par la fonction serveur « don » avec la clé service)
+-- 1. Site public
+-- Mode manuel (pour l'instant) : le formulaire appelle enregistrer_don directement
+-- avec la clé publique (anon). Tout est donc revérifié ici. La carte se paie sur
+-- le terminal d'un bénévole : depuis le site public, en_ligne est toujours faux.
+-- Plus tard, la fonction serveur « don » (clé service) pourra créer un paiement SumUp.
 -- =====================================================================
+create or replace function public._txt(d jsonb, k text, maxi int default 120) returns text
+language plpgsql immutable as $$
+declare v text := nullif(btrim(d->>k), '');
+begin
+  if length(v) > maxi then raise exception 'Champ % trop long', k using errcode = '22023'; end if;
+  return v;
+end $$;
+
 create or replace function public.enregistrer_don(d jsonb) returns text
 language plpgsql security definer set search_path = public as $$
 declare
   ref text; v_id bigint;
   v_nature text := coalesce(d->>'nature','don');
   v_moyen  text := d->>'moyen';
+  v_type   text := coalesce(d->>'type','perso');
+  v_montant numeric; v_table int; v_date date; v_cid uuid;
+  v_service boolean := coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb->>'role', '') = 'service_role';
+  v_en_ligne boolean;
 begin
-  if v_nature = 'promesse' then v_moyen := 'virement'; end if;   -- promesses : virement uniquement
-  if v_nature = 'promesse' and (d->>'date_promesse') is null then
-    raise exception 'date_promesse manquante';
+  -- ---- Contrôles (le navigateur n'est jamais cru sur parole) ----
+  begin
+    v_cid := (d->>'client_id')::uuid;
+    v_montant := (d->>'montant')::numeric;
+    v_table := nullif(d->>'table','')::int;
+    v_date := nullif(d->>'date_promesse','')::date;
+  exception when others then raise exception 'Données invalides' using errcode = '22023'; end;
+  if v_cid is null then raise exception 'client_id manquant' using errcode = '22023'; end if;
+  if v_nature not in ('don','promesse') then raise exception 'Nature invalide' using errcode = '22023'; end if;
+  if v_type not in ('perso','pro','asso') then raise exception 'Type de donateur invalide' using errcode = '22023'; end if;
+  if v_montant is null or v_montant < 1 or v_montant > 1000000 then raise exception 'Montant invalide' using errcode = '22023'; end if;
+  if v_table is null or v_table < 1 or v_table > (select nb_tables from reglages) then raise exception 'Numéro de table invalide' using errcode = '22023'; end if;
+  if v_nature = 'promesse' then
+    v_moyen := 'virement';   -- promesses : virement uniquement
+    if v_date is null or v_date < current_date - 1 or v_date > current_date + 400 then
+      raise exception 'Date de virement invalide' using errcode = '22023';
+    end if;
+  else
+    v_date := null;
+    if v_moyen is null or v_moyen not in ('carte','cheque','especes','virement') then raise exception 'Moyen de paiement invalide' using errcode = '22023'; end if;
   end if;
+  if _txt(d,'prenom') is null or _txt(d,'nom') is null or _txt(d,'telephone',30) is null then
+    raise exception 'Coordonnées incomplètes' using errcode = '22023';
+  end if;
+  if _txt(d,'email',200) is null or _txt(d,'email',200) !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]{2,}$' then
+    raise exception 'Adresse e-mail invalide' using errcode = '22023';
+  end if;
+  if v_type <> 'perso' and _txt(d,'raison_sociale',200) is null then raise exception 'Raison sociale manquante' using errcode = '22023'; end if;
+  perform _txt(d,'siret',20), _txt(d,'adresse',200), _txt(d,'code_postal',10), _txt(d,'ville');
+  v_en_ligne := v_service and v_moyen = 'carte' and coalesce((d->>'en_ligne')::boolean,false);
 
   insert into dons (client_id, reference, nature, canal, type_donateur, montant_eur, moyen,
                     paiement_en_ligne, table_num, date_promesse, rappel_mail,
                     raison_sociale, siret, prenom, nom, telephone, email,
                     recu_fiscal, adresse, code_postal, ville)
-  values ((d->>'client_id')::uuid,
+  values (v_cid,
           _nouvelle_ref(case when v_nature = 'promesse' then 'PRO' else 'DON' end),
-          v_nature, 'site', d->>'type', (d->>'montant')::numeric, v_moyen,
-          v_moyen = 'carte' and coalesce((d->>'en_ligne')::boolean,false),
-          nullif(d->>'table','')::int, nullif(d->>'date_promesse','')::date,
-          coalesce((d->>'rappel_mail')::boolean,false),
-          nullif(d->>'raison_sociale',''), nullif(d->>'siret',''),
-          d->>'prenom', d->>'nom', d->>'telephone', d->>'email',
+          v_nature, 'site', v_type, v_montant, v_moyen, v_en_ligne,
+          v_table, v_date,
+          v_nature = 'promesse' and coalesce((d->>'rappel_mail')::boolean,false),
+          case when v_type <> 'perso' then _txt(d,'raison_sociale',200) end, case when v_type <> 'perso' then _txt(d,'siret',20) end,
+          _txt(d,'prenom'), _txt(d,'nom'), _txt(d,'telephone',30), lower(_txt(d,'email',200)),
           coalesce((d->>'recu')::boolean,false),
-          nullif(d->>'adresse',''), nullif(d->>'code_postal',''), nullif(d->>'ville',''))
+          _txt(d,'adresse',200), _txt(d,'code_postal',10), _txt(d,'ville'))
   on conflict (client_id) do nothing
   returning id, reference into v_id, ref;
 
-  if v_id is null then  -- renvoi du même don : on rend la même référence
-    select reference into ref from dons where client_id = (d->>'client_id')::uuid;
+  if v_id is null then  -- renvoi du même don (réseau coupé, double clic) : on rend la même référence
+    select reference into ref from dons where client_id = v_cid;
     return ref;
   end if;
 
   insert into historique (don_id, qui, action, apres) values (v_id, 'site', 'creation', d - 'client_id');
 
   -- Confirmation immédiate sauf carte en ligne (envoyée après confirmation SumUp).
-  if not (v_moyen = 'carte' and coalesce((d->>'en_ligne')::boolean,false)) then
+  if not v_en_ligne then
     insert into emails (don_id, modele) values (v_id, case when v_nature = 'promesse' then 'promesse_enregistree' else 'don_enregistre' end);
   end if;
   if v_nature = 'promesse' and coalesce((d->>'rappel_mail')::boolean,false) then
     insert into emails (don_id, modele, envoyer_apres)
-    values (v_id, 'promesse_rappel', ((d->>'date_promesse')::date - 1)::timestamptz + interval '9 hours');
+    values (v_id, 'promesse_rappel', (v_date - 1)::timestamptz + interval '9 hours');
   end if;
   return ref;
+end $$;
+
+-- Promesse : le donateur active / coupe le rappel par e-mail la veille (bouton après l'envoi).
+-- Identifiée par le client_id, connu seulement du téléphone qui a fait la promesse.
+create or replace function public.rappel_promesse(p_client_id uuid, p_oui boolean) returns void
+language plpgsql security definer set search_path = public as $$
+declare v_id bigint; v_date date;
+begin
+  update dons set rappel_mail = p_oui where client_id = p_client_id and nature = 'promesse' and statut <> 'annule'
+  returning id, date_promesse into v_id, v_date;
+  if v_id is null then raise exception 'Promesse introuvable' using errcode = '22023'; end if;
+  if p_oui then
+    insert into emails (don_id, modele, envoyer_apres)
+    values (v_id, 'promesse_rappel', (v_date - 1)::timestamptz + interval '9 hours') on conflict do nothing;
+  else
+    delete from emails where don_id = v_id and modele = 'promesse_rappel' and envoye_le is null;
+  end if;
 end $$;
 
 -- Paiement en ligne confirmé par SumUp (appelée par les fonctions serveur).
@@ -216,8 +271,9 @@ begin
   end if;
 end $$;
 
-revoke all on function public.enregistrer_don(jsonb), public.paiement_confirme(text,text)
+revoke all on function public.enregistrer_don(jsonb), public.rappel_promesse(uuid,boolean), public.paiement_confirme(text,text), public._txt(jsonb,text,int)
   from public, anon, authenticated;
+grant execute on function public.enregistrer_don(jsonb), public.rappel_promesse(uuid,boolean) to anon, authenticated;
 
 -- =====================================================================
 -- 2. Pages internes (appelées par les bénévoles connectés)
@@ -312,7 +368,7 @@ begin
 end $$;
 
 -- Régie : saisie manuelle en mode dégradé (seul le montant est obligatoire).
--- Pas de validation : statut « saisie_regie », à rapprocher après coup (rapprocher_saisie).
+-- Pas de validation : statut « saisie_regie » ; rapprochement manuel par l'équipe après le gala.
 create or replace function public.saisie_manuelle(p jsonb) returns text
 language plpgsql security definer set search_path = public as $$
 declare qui text := _exiger(array['regie']); ref text; v_id bigint;
@@ -334,37 +390,12 @@ begin
   return ref;
 end $$;
 
--- Rapprocher une saisie régie d'une autre donnée (formulaire papier, don du site, relevé…).
-create or replace function public.rapprocher_saisie(p_id bigint, p_don_lie bigint, p_note text) returns void
-language plpgsql security definer set search_path = public as $$
-declare qui text := _exiger(array['responsable','regie']);
-begin
-  if p_don_lie = p_id then raise exception 'Un don ne peut pas être rapproché de lui-même'; end if;
-  update dons set rapproche_le = now(), rapproche_par = qui, rapproche_note = nullif(p_note,''), rapproche_don = p_don_lie
-   where id = p_id and canal = 'manuel' and rapproche_le is null;
-  if not found then raise exception 'Saisie introuvable ou déjà rapprochée'; end if;
-  insert into historique (don_id, qui, action, apres) values (p_id, qui, 'rapprochement', jsonb_build_object('don_lie', p_don_lie, 'note', p_note));
-end $$;
-
--- Annuler un rapprochement fait par erreur.
-create or replace function public.annuler_rapprochement(p_id bigint) returns void
-language plpgsql security definer set search_path = public as $$
-declare qui text := _exiger(array['responsable','regie']);
-begin
-  update dons set rapproche_le = null, rapproche_par = null, rapproche_note = null, rapproche_don = null
-   where id = p_id and rapproche_le is not null;
-  if not found then raise exception 'Ce don n''est pas rapproché'; end if;
-  insert into historique (don_id, qui, action) values (p_id, qui, 'annulation_rapprochement');
-end $$;
-
 revoke all on function public.modifier_don(bigint,jsonb), public.valider_benevole(bigint), public.valider_final(bigint), public.annuler_don(bigint,text),
   public.afficher_camembert(bigint,boolean), public.regler(jsonb), public.saisie_manuelle(jsonb),
-  public._exiger(text[]), public._nouvelle_ref(text),
-  public.rapprocher_saisie(bigint,bigint,text), public.annuler_rapprochement(bigint)
+  public._exiger(text[]), public._nouvelle_ref(text)
   from public, anon;
 grant execute on function public.modifier_don(bigint,jsonb), public.valider_benevole(bigint), public.valider_final(bigint), public.annuler_don(bigint,text),
-  public.afficher_camembert(bigint,boolean), public.regler(jsonb), public.saisie_manuelle(jsonb), public.mon_role(),
-  public.rapprocher_saisie(bigint,bigint,text), public.annuler_rapprochement(bigint)
+  public.afficher_camembert(bigint,boolean), public.regler(jsonb), public.saisie_manuelle(jsonb), public.mon_role()
   to authenticated;
 
 -- =====================================================================
@@ -391,3 +422,60 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.camembert() from public;
 grant execute on function public.camembert() to anon, authenticated;
+
+-- =====================================================================
+-- 4. Administration (rôle admin, réservé à Ben) : remise à zéro du matin du gala
+-- Avant d'effacer, tout est copié dans « archives » (une ligne JSON par ligne effacée).
+-- La page admin télécharge aussi un CSV avant d'appeler la fonction.
+-- =====================================================================
+create table if not exists public.archives (
+  id          bigint generated always as identity primary key,
+  lot         uuid not null,                -- une remise à zéro = un lot
+  archive_le  timestamptz not null default now(),
+  par         text not null,
+  source      text not null,                -- 'dons', 'paiements', 'emails', 'historique'
+  donnees     jsonb not null
+);
+alter table public.archives enable row level security;
+revoke all on public.archives from anon, authenticated;
+
+create or replace function public.reinitialiser_dons(p_confirmation text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v_qui text := _exiger(array['admin']);
+  v_lot uuid := gen_random_uuid();
+  n_dons int; n_pay int; n_mail int; n_hist int;
+begin
+  if mon_role() <> 'admin' then raise exception 'Accès refusé' using errcode = '42501'; end if;
+  if p_confirmation is distinct from 'REMETTRE A ZERO' then
+    raise exception 'Phrase de confirmation incorrecte' using errcode = '22023';
+  end if;
+  lock table dons, paiements, emails, historique in exclusive mode;
+  insert into archives (lot, par, source, donnees) select v_lot, v_qui, 'dons', to_jsonb(d) from dons d;
+  get diagnostics n_dons = row_count;
+  insert into archives (lot, par, source, donnees) select v_lot, v_qui, 'paiements', to_jsonb(p) from paiements p;
+  get diagnostics n_pay = row_count;
+  insert into archives (lot, par, source, donnees) select v_lot, v_qui, 'emails', to_jsonb(e) from emails e;
+  get diagnostics n_mail = row_count;
+  insert into archives (lot, par, source, donnees) select v_lot, v_qui, 'historique', to_jsonb(h) from historique h;
+  get diagnostics n_hist = row_count;
+  delete from emails; delete from paiements; delete from historique; delete from dons;
+  update reglages set mode_promesses = false;
+  insert into historique (qui, action, apres)
+  values (v_qui, 'remise_a_zero', jsonb_build_object('lot', v_lot, 'dons', n_dons, 'paiements', n_pay, 'emails', n_mail, 'historique', n_hist));
+  return jsonb_build_object('lot', v_lot, 'dons', n_dons, 'paiements', n_pay, 'emails', n_mail, 'historique', n_hist);
+end $$;
+
+-- Liste des remises à zéro déjà faites (pour la page admin).
+create or replace function public.archives_resume() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform _exiger(array['admin']);
+  return coalesce((select jsonb_agg(x order by x->>'le' desc) from (
+    select jsonb_build_object('lot', lot, 'le', min(archive_le), 'par', min(par),
+                              'dons', count(*) filter (where source = 'dons')) x
+      from archives group by lot) t), '[]'::jsonb);
+end $$;
+
+revoke all on function public.reinitialiser_dons(text), public.archives_resume() from public, anon;
+grant execute on function public.reinitialiser_dons(text), public.archives_resume() to authenticated;

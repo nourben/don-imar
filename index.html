@@ -50,6 +50,10 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 .field input:focus{outline:3px solid color-mix(in srgb,var(--olive) 30%,transparent);border-color:var(--olive)}
 .field.bad input{border-color:var(--err)}
 .msg{color:var(--err);font-size:13px;margin-top:5px;display:none}
+.senderr{display:none;background:#fdecea;border:1px solid #f5c2bd;color:#8a1c12;border-radius:12px;padding:10px 14px;margin-top:12px;font-size:14px}
+.senderr.on{display:block}
+.go[disabled]{opacity:.65;cursor:progress}
+.attente{background:#fff6e5;border:1px solid #f1d29a;color:#6b4a00;border-radius:12px;padding:10px 14px;font-size:14px;text-align:left;margin:10px 0}
 .field.bad .msg{display:block}
 .row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
 .pays{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -218,6 +222,7 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 </section>
 <p class="legal" id="legal"></p>
 <div class="recapbox" aria-live="polite"><div><span>Montant de votre don</span><b id="barAmt">—</b></div><small id="barReal">Indiquez un montant</small><div class="tblrow"><span>Votre table</span><b id="barTbl">—</b></div></div>
+<div class="senderr" id="sendErr" role="alert"></div>
 <button class="go submit" id="go" type="submit">Valider mon don</button>
 </form>
 </main>
@@ -270,6 +275,7 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 <h3 id="okTitle">Merci <span class="nm"></span> !</h3>
 <p class="okLead">Un bénévole arrive pour valider votre don de <b class="am"></b>.</p>
 <p class="pm"></p>
+<p class="attente" id="attente" hidden>Pas de réseau pour l'instant : votre don est gardé sur ce téléphone et sera transmis automatiquement dès le retour de la connexion. Laissez cette page ouverte et montrez cet écran à un bénévole.</p>
 <div class="prombox" id="promBox" hidden>
 <button type="button" class="prombtn" id="icsBtn"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Ajouter à mon calendrier</button>
 <button type="button" class="prombtn" id="rappelBtn" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 6h16v12H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M4 7l8 6 8-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Me rappeler par e-mail la veille</span></button>
@@ -280,8 +286,9 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 
 
 
+<script src="assets/config.js"></script>
 <script>
-const APP_VERSION="20261208132855";
+const APP_VERSION="20261208134423";
 {
 const TYPES={
  perso:{rate:.66,label:"Particulier",sub:"Grâce à la réduction d'impôt de 66 %, votre don vous coûte trois fois moins.",
@@ -297,7 +304,7 @@ const TYPES={
   recu:"Reçu établi au nom de l'association.",me:"Le reçu est établi au nom de l'association."}
 };
 const PAYS=[
- {k:"carte",t:"Carte bancaire",s:"En ligne ou sur terminal",i:'<rect x="2" y="5" width="20" height="14" rx="2.5" stroke="currentColor" stroke-width="2" fill="none"/><path d="M2 10h20" stroke="currentColor" stroke-width="2"/>',h:"Après validation : payez en ligne (Apple Pay, Google Pay, PayPal) ou par carte sur le terminal d'un bénévole."},
+ {k:"carte",t:"Carte bancaire",s:"Sur le terminal d'un bénévole",i:'<rect x="2" y="5" width="20" height="14" rx="2.5" stroke="currentColor" stroke-width="2" fill="none"/><path d="M2 10h20" stroke="currentColor" stroke-width="2"/>',h:"Après validation, un bénévole vient à votre table avec un terminal de paiement."},
  {k:"cheque",t:"Chèque",s:"À l'ordre d'IMAR-ONG",i:'<path d="M3 7h18v10H3z" stroke="currentColor" stroke-width="2" fill="none"/><path d="M6 13c2-2 3 1 5-1s3 0 5-1" stroke="currentColor" stroke-width="1.8" fill="none"/>',h:"Libellez le chèque à l'ordre d'IMAR-ONG et remettez-le à un bénévole."},
  {k:"especes",t:"Espèces",s:"Remises à un bénévole",i:'<rect x="2" y="6" width="20" height="12" rx="2" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2" fill="none"/>',h:"Remettez la somme à un bénévole ; le reçu fiscal reste valable."},
 
@@ -305,7 +312,10 @@ const PAYS=[
 ];
 const $=id=>document.getElementById(id);
 const eur=n=>new Intl.NumberFormat("fr-FR",{maximumFractionDigits:0}).format(Math.round(n))+" €";
-const NB_TABLES=15; // à ajuster
+const NB_TABLES=15; // à ajuster (identique à reglages.nb_tables dans la base)
+const CFG=window.CONFIG||{};
+const BASE=!!(CFG.SUPABASE_URL&&CFG.SUPABASE_ANON_KEY); // sans base : simulation, rien n'est enregistré
+const EN_LIGNE=!!CFG.PAIEMENT_EN_LIGNE;                  // false = mode manuel : carte sur le terminal d'un bénévole
 const PROM=/[?&]promesse\b/.test(location.search); // index.html?promesse : page des promesses de don
 const today=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 const frDate=v=>new Date(v+"T12:00:00").toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
@@ -314,6 +324,7 @@ const T=()=>TYPES[st.type];
 const hasTax=()=>T().rate>0&&$("recu").checked;
 const showReal=()=>T().rate>0&&$("recu").checked;
 
+if(EN_LIGNE)Object.assign(PAYS[0],{s:"En ligne ou sur terminal",h:"Après validation : payez en ligne (Apple Pay, Google Pay) ou par carte sur le terminal d'un bénévole."});
 $("pays").innerHTML=PAYS.map(p=>`<button type="button" class="pay" data-k="${p.k}" aria-pressed="false"><svg viewBox="0 0 24 24">${p.i}</svg><div><b>${p.t}</b><span>${p.s}</span></div></button>`).join("");
 
 function netHint(){const r=T().rate;const n=+$("net").value||100;$("netHint").textContent=`Pour ${eur(n)} net, vous pouvez donner ${eur(n/(1-r))}.`}
@@ -363,8 +374,49 @@ const rules={
 const check=id=>{const ok=rules[id]($(id).value);$(id).closest(".field").classList.toggle("bad",!ok);return ok};
 Object.keys(rules).forEach(id=>{$(id).addEventListener("blur",()=>{if($(id).value)check(id)});$(id).addEventListener("input",()=>{if($(id).closest(".field").classList.contains("bad"))check(id)})});
 
-function submit(e){
+// ---------- Envoi à la base (mode manuel : fonction SQL enregistrer_don, clé publique) ----------
+// Zéro don perdu : identifiant unique par don (client_id) pour que les renvois ne créent pas de doublon,
+// plusieurs essais, puis file d'attente sur le téléphone si le réseau ne répond pas.
+const FILE="dons-a-envoyer";
+const lireFile=()=>{try{return JSON.parse(localStorage.getItem(FILE)||"[]")}catch(e){return[]}};
+const ecrireFile=l=>{try{localStorage.setItem(FILE,JSON.stringify(l))}catch(e){}};
+class Refus extends Error{} // la base a refusé le don (donnée invalide) : inutile de réessayer
+async function appel(fn,args){
+ const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),12000);
+ try{
+  const r=await fetch(CFG.SUPABASE_URL.replace(/\/$/,"")+"/rest/v1/rpc/"+fn,{method:"POST",signal:ctl.signal,
+   headers:{"Content-Type":"application/json",apikey:CFG.SUPABASE_ANON_KEY,Authorization:"Bearer "+CFG.SUPABASE_ANON_KEY},body:JSON.stringify(args)});
+  const j=await r.json().catch(()=>null);
+  if(r.ok)return j;
+  if(r.status>=400&&r.status<500&&r.status!==408&&r.status!==429)throw new Refus((j&&j.message)||"Don refusé");
+  throw new Error("HTTP "+r.status);
+ }finally{clearTimeout(t)}
+}
+async function envoyer(d){
+ const pauses=[0,1500,4000];
+ for(let i=0;i<pauses.length;i++){
+  if(pauses[i])await new Promise(r=>setTimeout(r,pauses[i]));
+  try{return await appel("enregistrer_don",{d})}catch(e){if(e instanceof Refus)throw e}
+ }
+ return null; // réseau absent : le don part en file d'attente
+}
+let vidage=false;
+async function viderFile(){
+ if(!BASE||vidage)return;const l=lireFile();if(!l.length)return;vidage=true;
+ try{for(const d of l){try{await appel("enregistrer_don",{d});ecrireFile(lireFile().filter(x=>x.client_id!==d.client_id))}catch(e){if(e instanceof Refus)ecrireFile(lireFile().filter(x=>x.client_id!==d.client_id));else break}}}
+ finally{vidage=false;if(!lireFile().length)$("attente").hidden=true}
+}
+addEventListener("online",viderFile);setInterval(viderFile,20000);viderFile();
+const uuid=()=>crypto.randomUUID?crypto.randomUUID():"10000000-1000-4000-8000-100000000000".replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16));
+function charge(){const o=isOrg(),v=id=>$(id).value.trim(),recu=$("recu").checked;
+ return {client_id:st.cid,nature:PROM?"promesse":"don",type:st.type,montant:st.amount,moyen:PROM?"virement":st.pay,en_ligne:false,
+  table:st.table,date_promesse:PROM?$("datev").value:null,raison_sociale:o?v("org"):null,siret:o?v("siret"):null,
+  prenom:v("prenom"),nom:v("nom"),telephone:v("tel"),email:v("mail"),recu,adresse:recu?v("rue"):null,code_postal:recu?v("cp"):null,ville:recu?v("ville"):null}}
+
+async function submit(e){
  if(e)e.preventDefault();
+ if(st.envoi)return;
+ $("sendErr").classList.remove("on");
  let first=null;
  if(!st.amount){const c=$("other").closest(".custom");$("other").focus();c.scrollIntoView({behavior:"smooth",block:"center"});c.style.borderColor="var(--err)";setTimeout(()=>c.style.borderColor="",1500);return}
  if(!st.table){$("tblMsg").classList.add("on");$("tblBtn").setAttribute("aria-invalid","true");first=$("tblBtn")}
@@ -374,33 +426,46 @@ function submit(e){
  if(first){first.scrollIntoView({behavior:"smooth",block:"center"});if(first.focus)first.focus({preventScroll:true});return}
  const p=PAYS.find(x=>x.k===st.pay),contact=$("prenom").value.trim()+" "+$("nom").value.trim();
  const name=isOrg()?$("org").value.trim():$("prenom").value.trim();
- const ref=(PROM?"PRO-":"DON-")+Date.now().toString(36).slice(-5).toUpperCase();
+ st.cid=st.cid||uuid(); // gardé tant que le formulaire n'est pas remis à zéro : un renvoi = le même don
+ let ref=null,enAttente=false;
+ if(BASE){
+  const d=charge(),btn=$("go"),txt=btn.textContent;st.envoi=true;btn.disabled=true;btn.textContent="Envoi en cours…";
+  try{ref=await envoyer(d)}
+  catch(err){$("sendErr").textContent="Votre don n'a pas pu être enregistré : "+err.message+". Vérifiez le formulaire ou appelez un bénévole.";$("sendErr").classList.add("on");$("sendErr").scrollIntoView({behavior:"smooth",block:"center"});return}
+  finally{st.envoi=false;btn.disabled=false;btn.textContent=txt}
+  if(!ref){enAttente=true;const l=lireFile().filter(x=>x.client_id!==d.client_id);l.push(d);ecrireFile(l)}
+ }else ref=(PROM?"PRO-":"DON-")+Date.now().toString(36).slice(-5).toUpperCase(); // simulation (pas de base configurée)
+ $("attente").hidden=!enAttente;
+ promCtx=null;
+ if(!ref)ref="transmise dès le retour du réseau";
  const rows=[["Référence",ref],["Table",String(st.table)],["Donateur",isOrg()?`${name} (${T().label})`:contact]];
  if(isOrg())rows.push(["Contact",contact]);
  rows.push(["E-mail",$("mail").value.trim()]);
- if($("recu").checked)rows.push(["Reçu fiscal",hasTax()?`envoyé par e-mail · coût réel ${eur(st.amount*(1-T().rate))}`:"envoyé par e-mail"]);
+ if($("recu").checked)rows.push(["Reçu fiscal",hasTax()?`envoyé par e-mail après le gala · coût réel ${eur(st.amount*(1-T().rate))}`:"envoyé par e-mail après le gala"]);
  if(PROM){
   const ov=$("okOv"),dv=$("datev").value;
   ov.querySelectorAll(".nm").forEach(x=>x.textContent=name);
   ov.querySelector(".okLead").textContent=`Votre promesse de don de ${eur(st.amount)} est bien enregistrée.`;
   ov.querySelector(".pm").textContent=`Virement prévu le ${frDate(dv)}. Le RIB d'IMAR-ONG vous est envoyé par e-mail : indiquez la référence ${ref} dans le libellé.`;
   $("promBox").hidden=false;$("rappelBtn").setAttribute("aria-pressed","false");$("rappelBtn").querySelector("span").textContent="Me rappeler par e-mail la veille";
-  promCtx={ref,date:dv,montant:st.amount};
+  promCtx={ref,date:dv,montant:st.amount,cid:st.cid};
   const dl=ov.querySelector(".recap");dl.textContent="";
   rows.concat([["Virement prévu",frDate(dv)]]).forEach(([k,v])=>{const dt=document.createElement("dt");dt.textContent=k;const dd=document.createElement("dd");dd.textContent=v;dl.append(dt,dd)});
   openOv(ov);return;
  }
- const ov=$(st.pay==="carte"?"payOv":"okOv");
+ const ov=$(st.pay==="carte"&&EN_LIGNE?"payOv":"okOv");
  ov.querySelectorAll(".nm").forEach(x=>x.textContent=name);
  ov.querySelectorAll(".am").forEach(x=>x.textContent=eur(st.amount));
  const fill=(extra)=>{const dl=ov.querySelector(".recap");dl.textContent="";rows.concat(extra).forEach(([k,v])=>{const dt=document.createElement("dt");dt.textContent=k;const dd=document.createElement("dd");dd.textContent=v;dl.append(dt,dd)})};
- if(st.pay==="carte"){
+ ov.querySelector(".okLead").textContent=`Un bénévole arrive pour valider votre don de ${eur(st.amount)}.`;
+ if(st.pay==="carte"&&EN_LIGNE){
   $("pAmt").textContent=$("pAmt2").textContent=eur(st.amount);
   $("pWho").textContent="Don de "+name+" à IMAR-ONG";
   ov.dataset.fill="1";ov._fill=fill;go(1);
  }else{
-  ov.querySelector(".pm").textContent=p.k==="cheque"?"Préparez votre chèque à l'ordre d'IMAR-ONG.":p.k==="especes"?"Préparez votre don en espèces.":p.k==="virement"?`Il vous communiquera le RIB d'IMAR-ONG. Pensez à indiquer la référence ${ref} dans le libellé du virement.`:"";
-  fill([["Paiement",p.t]]);
+  if(p.k==="carte")ov.querySelector(".okLead").textContent=`Un bénévole arrive avec un terminal de paiement pour votre don de ${eur(st.amount)}.`;
+  ov.querySelector(".pm").textContent=p.k==="carte"?"Gardez votre carte bancaire à portée de main.":p.k==="cheque"?"Préparez votre chèque à l'ordre d'IMAR-ONG.":p.k==="especes"?"Préparez votre don en espèces.":p.k==="virement"?`Il vous communiquera le RIB d'IMAR-ONG. Pensez à indiquer la référence ${ref} dans le libellé du virement.`:"";
+  fill([["Paiement",p.k==="carte"?"Carte bancaire (terminal)":p.t]]);
  }
  openOv(ov);
 }
@@ -417,7 +482,8 @@ $("icsBtn").addEventListener("click",()=>{if(!promCtx)return;
  setTimeout(()=>URL.revokeObjectURL(a.href),5000)});
 $("rappelBtn").addEventListener("click",()=>{const b=$("rappelBtn"),on=b.getAttribute("aria-pressed")!=="true";b.setAttribute("aria-pressed",String(on));
  b.querySelector("span").textContent=on?"Rappel par e-mail programmé la veille ✓":"Me rappeler par e-mail la veille";
- if(promCtx)promCtx.rappel=on; /* TODO #13 : envoyer le choix au serveur */});
+ if(promCtx){promCtx.rappel=on;if(BASE&&promCtx.cid)appel("rappel_promesse",{p_client_id:promCtx.cid,p_oui:on}).catch(()=>{
+  b.setAttribute("aria-pressed",String(!on));b.querySelector("span").textContent="Rappel indisponible pour l'instant, réessayez";})}});
 let lastFocus=null;
 function openOv(ov){lastFocus=document.activeElement;ov.classList.add("on");document.body.style.overflow="hidden";setTimeout(()=>{const b=ov.querySelector(".step.on button,.close");b&&b.focus()},50)}
 function closeOv(ov,done){ov.classList.remove("on");document.body.style.overflow="";if(done)reset();else if(lastFocus)lastFocus.focus()}
@@ -455,7 +521,7 @@ if(PROM){document.title="Promesse de don · Solidarité Gaza";$("topSub").textCo
  $("h-amt").textContent="Votre promesse";$("payCard").hidden=true;$("promCard").hidden=false;$("go").textContent="Enregistrer ma promesse";
  $("datev").min=today();$("datev").addEventListener("change",()=>{if($("datev").value>=today())$("fDate").classList.remove("bad")});
  document.querySelector(".recapbox span").textContent="Montant de votre promesse"}
-function reset(){$("f").reset();st.amount=0;st.pay=PROM?"virement":null;$("promBox").hidden=true;$("fDate").classList.remove("bad");st.type="perso";st.table=null;$("tblMsg").classList.remove("on");$("tblBtn").removeAttribute("aria-invalid");$("addr").hidden=true;$("netBox").classList.remove("on");$("modeBtn").setAttribute("aria-expanded","false");
+function reset(){$("f").reset();st.amount=0;st.cid=null;$("sendErr").classList.remove("on");st.pay=PROM?"virement":null;$("promBox").hidden=true;$("fDate").classList.remove("bad");st.type="perso";st.table=null;$("tblMsg").classList.remove("on");$("tblBtn").removeAttribute("aria-invalid");$("addr").hidden=true;$("netBox").classList.remove("on");$("modeBtn").setAttribute("aria-expanded","false");
  $("payMsg").style.display="none";applyType();window.scrollTo({top:0,behavior:"smooth"})}
 try{localStorage.removeItem("don-gaza")}catch(e){}
 window.addEventListener("pageshow",e=>{if(e.persisted)reset()});
