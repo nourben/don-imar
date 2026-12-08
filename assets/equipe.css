@@ -25,7 +25,7 @@ label.f{display:block;font-weight:600;font-size:13px;margin-bottom:4px}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
 .tag{display:inline-block;border-radius:7px;padding:2px 8px;font:600 12px Inter,sans-serif;background:var(--soft);color:var(--blue);white-space:nowrap}
 .tag.especes{background:#e9f6ec;color:#1d7a46}.tag.cheque{background:#f1ecfb;color:#5b3aa6}.tag.virement{background:#fff1e0;color:#9a4d00}.tag.carte{background:#e8f1fb;color:#014b94}.tag.promesse{background:#fde8f0;color:#a2245a}.tag.manuel{background:#eee;color:#444}
-.tag.etat-enregistre{background:#eef1f5;color:#3d4a55}.tag.etat-valide_benevole{background:#fff4d6;color:#8a5a00}.tag.etat-valide_final{background:#e5f4ea;color:#1d7a46}.tag.etat-affiche{background:#1d7a46;color:#fff}.tag.etat-annule{background:#eee;color:#666}
+.tag.etat-enregistre{background:#eef1f5;color:#3d4a55}.tag.etat-valide_benevole{background:#fff4d6;color:#8a5a00}.tag.etat-valide_final{background:#e5f4ea;color:#1d7a46}.tag.etat-affiche{background:#1d7a46;color:#fff}.tag.etat-saisie_regie{background:#ede7f6;color:#5b3aa6}.tag.etat-annule{background:#eee;color:#666}
 .amt{font:800 18px Outfit,sans-serif;white-space:nowrap}
 /* Connexion */
 .login{max-width:380px;margin:12vh auto;padding:26px}

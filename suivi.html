@@ -49,7 +49,7 @@
   // Étape 1 « à traiter » : la carte en ligne est confirmée par SumUp, pas par un bénévole.
   const aTraiter = (d) => d.statut === "enregistre" && !d.paiement_en_ligne;
   const VUES = { a_traiter: ["À traiter", aTraiter], a_valider: ["À valider (final)", (d) => d.statut === "valide_benevole"],
-    valides: ["Validés", (d) => ["valide_final", "affiche"].includes(d.statut)], tous: ["Tous", () => true] };
+    valides: ["Validés", (d) => ["valide_final", "saisie_regie", "affiche"].includes(d.statut)], tous: ["Tous", () => true] };
 
   function filtrer() {
     const q = f.q.trim().toLowerCase();
@@ -67,6 +67,7 @@
     d.canal === "manuel" ? `<span class="tag manuel">Saisie manuelle</span>` : "",
     d.recu_fiscal ? `<span class="tag">Reçu fiscal</span>` : "",
     `<span class="tag etat-${d.statut}">${ETATS[d.statut]}${d.paiement_en_ligne && d.statut === "enregistre" ? " · paiement en ligne en cours" : ""}</span>`,
+    d.canal === "manuel" && d.statut !== "annule" ? `<span class="tag etat-saisie_regie">${d.rapproche_le ? "Rapproché" : "À rapprocher"}</span>` : "",
     `<span class="muted" style="font-size:12px">${esc(d.reference)}</span>`,
   ].join("");
 
@@ -118,7 +119,8 @@
       <dt>État</dt><dd>${ETATS[d.statut]}</dd>
       ${d.benevole_le ? `<dt>Bénévole</dt><dd>${dateHeure(d.benevole_le)} · ${esc(d.benevole_par)}</dd>` : ""}
       ${d.valide_le ? `<dt>Validation finale</dt><dd>${dateHeure(d.valide_le)} · ${esc(d.valide_par)}</dd>` : ""}
-      ${d.affiche_le ? `<dt>Affiché</dt><dd>${dateHeure(d.affiche_le)}</dd>` : ""}</dl>
+      ${d.affiche_le ? `<dt>Affiché</dt><dd>${dateHeure(d.affiche_le)}</dd>` : ""}
+      ${d.canal === "manuel" ? `<dt>Rapprochement</dt><dd>${d.rapproche_le ? `${dateHeure(d.rapproche_le)} · ${esc(d.rapproche_par)}${d.rapproche_don ? " · lié à " + esc(E.dons.find((x) => x.id === d.rapproche_don)?.reference || "#" + d.rapproche_don) : ""}${d.rapproche_note ? " · " + esc(d.rapproche_note) : ""}` : "À faire (page régie)"}</dd>` : ""}</dl>
       ${modifiable ? `<details><summary style="cursor:pointer;font-weight:600;color:var(--blue)">Modifier la demande</summary><form id="editF" style="display:grid;gap:10px;margin-top:10px">
         <div class="grid2">${champ("montant", "Montant (€)", d.montant_eur, "number")}
         <div><label class="f" for="e_moyen">Moyen</label><select id="e_moyen" data-k="moyen">${Object.entries(MOYENS).map(([k, v]) => `<option value="${k}"${d.moyen === k ? " selected" : ""}>${v}</option>`).join("")}</select></div>
@@ -127,9 +129,9 @@
         ${champ("adresse", "Adresse", d.adresse)}<div class="grid2">${champ("code_postal", "Code postal", d.code_postal)}${champ("ville", "Ville", d.ville)}</div>
         <div><label class="f" for="e_commentaire">Commentaire</label><textarea id="e_commentaire" data-k="commentaire">${esc(d.commentaire || "")}</textarea></div>
         <button class="btn primary" type="submit">Enregistrer les modifications</button></form></details>` : ""}
-      ${peutValider() && ["enregistre", "valide_benevole", "valide_final"].includes(d.statut) ? `<div id="annulBox" hidden><label class="f" for="motif">Motif de l'annulation</label><input id="motif" placeholder="ex. doublon, donateur parti"><div style="display:flex;gap:8px;margin-top:8px"><button class="btn danger" id="annulOk">Confirmer l'annulation</button><button class="btn" id="annulNo">Retour</button></div></div>` : ""}
+      ${peutValider() && ["enregistre", "valide_benevole", "valide_final", "saisie_regie"].includes(d.statut) ? `<div id="annulBox" hidden><label class="f" for="motif">Motif de l'annulation</label><input id="motif" placeholder="ex. doublon, donateur parti"><div style="display:flex;gap:8px;margin-top:8px"><button class="btn danger" id="annulOk">Confirmer l'annulation</button><button class="btn" id="annulNo">Retour</button></div></div>` : ""}
       <div class="histo"><b>Historique</b>${h.map((x) => `<div>${dateHeure(x.le)} · ${esc(x.qui)} · ${esc(x.action)}</div>`).join("") || "<div>—</div>"}</div>`;
-    const annul = peutValider() && ["enregistre", "valide_benevole", "valide_final"].includes(d.statut) ? `<button class="btn danger" id="annulBtn">Annuler</button>` : "";
+    const annul = peutValider() && ["enregistre", "valide_benevole", "valide_final", "saisie_regie"].includes(d.statut) ? `<button class="btn danger" id="annulBtn">Annuler</button>` : "";
     let pied = "";
     if (d.statut === "enregistre" && !d.paiement_en_ligne) pied = `<button class="btn ok" id="validBtn" data-rpc="valider_benevole">Demande traitée : valider (bénévole)</button>`;
     else if (d.statut === "valide_benevole") pied = peutValider() ? `<button class="btn ok" id="validBtn" data-rpc="valider_final">Validation finale (${eur(d.montant_eur)})</button>`

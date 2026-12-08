@@ -13,7 +13,7 @@
   const MOYENS = { carte: "Carte", cheque: "Chèque", especes: "Espèces", virement: "Virement" };
   const ROLES = { benevole: "Bénévole", responsable: "Responsable", regie: "Régie" };
   // Cycle de vie d'un don (voir supabase/schema.sql)
-  const ETATS = { enregistre: "Enregistré", valide_benevole: "Validé bénévole", valide_final: "Validé (final)", affiche: "Affiché", annule: "Annulé" };
+  const ETATS = { enregistre: "Enregistré", valide_benevole: "Validé bénévole", valide_final: "Validé (final)", saisie_regie: "Saisie régie", affiche: "Affiché", annule: "Annulé" };
 
   // ---------- Toasts ----------
   function toast(msg, err = false) {
@@ -84,6 +84,8 @@
       i < 8 ? { statut: i % 2 === 0 ? "affiche" : "valide_final", benevole_le: t(70 - i * 5), benevole_par: "Bénévole démo", valide_le: t(60 - i * 5), valide_par: "Resp. démo", affiche_le: i % 2 === 0 ? t(55 - i * 5) : null }
       : i < 12 ? { statut: "valide_benevole", benevole_le: t(40 - i), benevole_par: "Bénévole démo" } : {}));
     db.dons.forEach((d) => { if (d.nature === "promesse" && d.statut === "affiche") d.statut = "valide_final"; });
+    [[1500, 5, "F-031"], [300, 9, ""]].forEach(([m, tb, fo]) => db.dons.push({ id: ++id, reference: "MAN-" + Math.random().toString(36).slice(2, 8).toUpperCase(), cree_le: t(20), nature: "don", canal: "manuel",
+      montant_eur: m, moyen: "cheque", table_num: tb, numero_formulaire: fo || null, statut: "saisie_regie", commentaire: "Enveloppe remise à la régie" }));
     const histo = (don_id, action, apres) => db.historique.push({ id: db.historique.length + 1, le: new Date().toISOString(), don_id, qui: "Démo (" + ROLES[Equipe.role] + ")", action, apres });
     const exiger = (roles) => { if (!roles.includes(Equipe.role)) throw new Error("Accès refusé pour le rôle " + ROLES[Equipe.role]); };
     const rpc = {
@@ -96,17 +98,22 @@
         Object.assign(d, { statut: "valide_benevole", benevole_le: new Date().toISOString(), benevole_par: "Démo (" + ROLES[Equipe.role] + ")" }); histo(p_id, "validation_benevole"); },
       valider_final({ p_id }) { exiger(["responsable", "regie"]); const d = db.dons.find((x) => x.id === p_id); if (d.statut !== "valide_benevole") throw new Error("Le don doit d'abord être validé par un bénévole");
         Object.assign(d, { statut: "valide_final", valide_le: new Date().toISOString(), valide_par: "Démo (" + ROLES[Equipe.role] + ")" }); histo(p_id, "validation_finale"); },
-      annuler_don({ p_id, p_motif }) { exiger(["responsable", "regie"]); const d = db.dons.find((x) => x.id === p_id); if (!["enregistre", "valide_benevole", "valide_final"].includes(d.statut)) throw new Error("Retirez d'abord le don du camembert"); d.statut = "annule"; histo(p_id, "annulation", { motif: p_motif }); },
+      annuler_don({ p_id, p_motif }) { exiger(["responsable", "regie"]); const d = db.dons.find((x) => x.id === p_id); if (!["enregistre", "valide_benevole", "valide_final", "saisie_regie"].includes(d.statut)) throw new Error("Retirez d'abord le don du camembert"); d.statut = "annule"; histo(p_id, "annulation", { motif: p_motif }); },
       afficher_camembert({ p_id, p_oui }) { exiger(["regie"]); const d = db.dons.find((x) => x.id === p_id);
-        if (p_oui) { if (d.statut !== "valide_final" || d.nature !== "don") throw new Error("Seuls les dons validés en final peuvent être affichés"); Object.assign(d, { statut: "affiche", affiche_le: new Date().toISOString() }); }
-        else { if (d.statut !== "affiche") return; Object.assign(d, { statut: "valide_final", affiche_le: null }); }
+        if (p_oui) { if (!["valide_final", "saisie_regie"].includes(d.statut) || d.nature !== "don") throw new Error("Seuls les dons validés en final ou saisis par la régie peuvent être affichés"); Object.assign(d, { statut: "affiche", affiche_le: new Date().toISOString() }); }
+        else { if (d.statut !== "affiche") return; Object.assign(d, { statut: d.canal === "manuel" ? "saisie_regie" : "valide_final", affiche_le: null }); }
         histo(p_id, "camembert", { affiche: p_oui }); },
       regler({ p }) { exiger(["regie"]); Object.assign(db.reglages, p); histo(null, "reglages", p); },
       saisie_manuelle({ p }) { exiger(["regie"]); if (!p.montant) throw new Error("Montant obligatoire"); const prom = p.nature === "promesse";
         const d = { id: ++id, reference: (prom ? "PRO-" : "MAN-") + Math.random().toString(36).slice(2, 8).toUpperCase(), cree_le: p.le || new Date().toISOString(), nature: prom ? "promesse" : "don", canal: "manuel",
           montant_eur: +p.montant, moyen: p.moyen || null, table_num: p.table ? +p.table : null, numero_formulaire: p.numero_formulaire || null, prenom: p.prenom || null, nom: p.nom || null, email: p.email || null, telephone: p.telephone || null,
-          adresse: p.adresse || null, commentaire: p.commentaire || null, statut: prom ? "enregistre" : "valide_final", valide_le: prom ? null : new Date().toISOString(), valide_par: prom ? null : "Démo", date_promesse: p.date_promesse || null };
+          adresse: p.adresse || null, commentaire: p.commentaire || null, statut: "saisie_regie", date_promesse: p.date_promesse || null };
         db.dons.push(d); histo(d.id, "saisie_manuelle", p); return d.reference; },
+      rapprocher_saisie({ p_id, p_don_lie, p_note }) { exiger(["responsable", "regie"]); const d = db.dons.find((x) => x.id === p_id);
+        if (d.canal !== "manuel" || d.rapproche_le) throw new Error("Saisie introuvable ou déjà rapprochée"); if (p_don_lie === p_id) throw new Error("Un don ne peut pas être rapproché de lui-même");
+        Object.assign(d, { rapproche_le: new Date().toISOString(), rapproche_par: "Démo (" + ROLES[Equipe.role] + ")", rapproche_note: p_note || null, rapproche_don: p_don_lie }); histo(p_id, "rapprochement", { don_lie: p_don_lie, note: p_note }); },
+      annuler_rapprochement({ p_id }) { exiger(["responsable", "regie"]); const d = db.dons.find((x) => x.id === p_id); if (!d.rapproche_le) throw new Error("Ce don n'est pas rapproché");
+        Object.assign(d, { rapproche_le: null, rapproche_par: null, rapproche_note: null, rapproche_don: null }); histo(p_id, "annulation_rapprochement"); },
       camembert() { const r = db.reglages; const sel = db.dons.filter((d) => d.statut !== "annule" && ((d.nature === "don" && d.statut === "affiche") || (d.nature === "promesse" && r.mode_promesses)));
         const s = (n) => sel.filter((d) => d.nature === n);
         return { objectif: r.objectif_eur, mode_promesses: r.mode_promesses, dons_total: s("don").reduce((a, d) => a + d.montant_eur, 0), dons_nb: s("don").length,

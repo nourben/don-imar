@@ -48,17 +48,23 @@ create table if not exists public.dons (
   commentaire    text,
   -- Cycle de vie : enregistre (donateur) -> valide_benevole (bénévole) -> valide_final (responsable)
   --                -> affiche (régie : visible sur le camembert). annule possible jusqu'à valide_final.
+  -- Saisie manuelle de la régie : statut à part « saisie_regie », sans validation, à rapprocher après coup.
   statut         text not null default 'enregistre'
-                 check (statut in ('enregistre','valide_benevole','valide_final','affiche','annule')),
+                 check (statut in ('enregistre','valide_benevole','valide_final','saisie_regie','affiche','annule')),
   benevole_le    timestamptz,
   benevole_par   text,
   valide_le      timestamptz,                  -- validation finale
   valide_par     text,                         -- nom du responsable, ou « SumUp en ligne »
   affiche_le     timestamptz,
+  rapproche_le   timestamptz,                  -- saisie régie rapprochée d'une autre donnée
+  rapproche_par  text,
+  rapproche_note text,
+  rapproche_don  bigint references public.dons(id),   -- autre don correspondant (ex. le même don saisi sur le site)
   modifie_le     timestamptz
 );
 create index if not exists dons_suivi on public.dons (table_num, cree_le) where statut in ('enregistre','valide_benevole');
-create index if not exists dons_valides on public.dons (montant_eur desc) where statut in ('valide_final','affiche');
+create index if not exists dons_valides on public.dons (montant_eur desc) where statut in ('valide_final','saisie_regie','affiche');
+create index if not exists dons_a_rapprocher on public.dons (cree_le) where canal = 'manuel' and rapproche_le is null and statut <> 'annule';
 
 -- ---------- Tentatives de paiement SumUp ----------
 create table if not exists public.paiements (
@@ -272,7 +278,7 @@ language plpgsql security definer set search_path = public as $$
 declare qui text := _exiger(array['responsable','regie']);
 begin
   update dons set statut = 'annule', modifie_le = now()
-   where id = p_id and statut in ('enregistre','valide_benevole','valide_final');
+   where id = p_id and statut in ('enregistre','valide_benevole','valide_final','saisie_regie');
   if not found then raise exception 'Don introuvable, déjà annulé ou affiché (le retirer du camembert d''abord)'; end if;
   insert into historique (don_id, qui, action, apres) values (p_id, qui, 'annulation', jsonb_build_object('motif', p_motif));
 end $$;
@@ -283,11 +289,13 @@ language plpgsql security definer set search_path = public as $$
 declare qui text := _exiger(array['regie']);
 begin
   if p_oui then
-    update dons set statut = 'affiche', affiche_le = now() where id = p_id and statut = 'valide_final' and nature = 'don';
-  else
-    update dons set statut = 'valide_final', affiche_le = null where id = p_id and statut = 'affiche';
+    update dons set statut = 'affiche', affiche_le = now()
+     where id = p_id and statut in ('valide_final','saisie_regie') and nature = 'don';
+  else   -- retour à l'état précédent : saisie régie pour une saisie manuelle, sinon validé final
+    update dons set statut = case when canal = 'manuel' then 'saisie_regie' else 'valide_final' end, affiche_le = null
+     where id = p_id and statut = 'affiche';
   end if;
-  if not found then raise exception 'Seuls les dons validés en final peuvent être affichés'; end if;
+  if not found then raise exception 'Seuls les dons validés en final ou saisis par la régie peuvent être affichés'; end if;
   insert into historique (don_id, qui, action, apres) values (p_id, qui, 'camembert', jsonb_build_object('affiche', p_oui));
 end $$;
 
@@ -304,6 +312,7 @@ begin
 end $$;
 
 -- Régie : saisie manuelle en mode dégradé (seul le montant est obligatoire).
+-- Pas de validation : statut « saisie_regie », à rapprocher après coup (rapprocher_saisie).
 create or replace function public.saisie_manuelle(p jsonb) returns text
 language plpgsql security definer set search_path = public as $$
 declare qui text := _exiger(array['regie']); ref text; v_id bigint;
@@ -318,21 +327,44 @@ begin
           nullif(p->>'prenom',''), nullif(p->>'nom',''), nullif(p->>'email',''), nullif(p->>'telephone',''),
           nullif(p->>'adresse',''), nullif(p->>'commentaire',''),
           coalesce(nullif(p->>'le','')::timestamptz, now()),
-          case when p->>'nature' = 'promesse' then 'enregistre' else 'valide_final' end,
-          case when p->>'nature' = 'promesse' then null else now() end,
-          case when p->>'nature' = 'promesse' then null else qui end,
+          'saisie_regie', null, null,
           nullif(p->>'date_promesse','')::date)
   returning id, reference into v_id, ref;
   insert into historique (don_id, qui, action, apres) values (v_id, qui, 'saisie_manuelle', p);
   return ref;
 end $$;
 
+-- Rapprocher une saisie régie d'une autre donnée (formulaire papier, don du site, relevé…).
+create or replace function public.rapprocher_saisie(p_id bigint, p_don_lie bigint, p_note text) returns void
+language plpgsql security definer set search_path = public as $$
+declare qui text := _exiger(array['responsable','regie']);
+begin
+  if p_don_lie = p_id then raise exception 'Un don ne peut pas être rapproché de lui-même'; end if;
+  update dons set rapproche_le = now(), rapproche_par = qui, rapproche_note = nullif(p_note,''), rapproche_don = p_don_lie
+   where id = p_id and canal = 'manuel' and rapproche_le is null;
+  if not found then raise exception 'Saisie introuvable ou déjà rapprochée'; end if;
+  insert into historique (don_id, qui, action, apres) values (p_id, qui, 'rapprochement', jsonb_build_object('don_lie', p_don_lie, 'note', p_note));
+end $$;
+
+-- Annuler un rapprochement fait par erreur.
+create or replace function public.annuler_rapprochement(p_id bigint) returns void
+language plpgsql security definer set search_path = public as $$
+declare qui text := _exiger(array['responsable','regie']);
+begin
+  update dons set rapproche_le = null, rapproche_par = null, rapproche_note = null, rapproche_don = null
+   where id = p_id and rapproche_le is not null;
+  if not found then raise exception 'Ce don n''est pas rapproché'; end if;
+  insert into historique (don_id, qui, action) values (p_id, qui, 'annulation_rapprochement');
+end $$;
+
 revoke all on function public.modifier_don(bigint,jsonb), public.valider_benevole(bigint), public.valider_final(bigint), public.annuler_don(bigint,text),
   public.afficher_camembert(bigint,boolean), public.regler(jsonb), public.saisie_manuelle(jsonb),
-  public._exiger(text[]), public._nouvelle_ref(text)
+  public._exiger(text[]), public._nouvelle_ref(text),
+  public.rapprocher_saisie(bigint,bigint,text), public.annuler_rapprochement(bigint)
   from public, anon;
 grant execute on function public.modifier_don(bigint,jsonb), public.valider_benevole(bigint), public.valider_final(bigint), public.annuler_don(bigint,text),
-  public.afficher_camembert(bigint,boolean), public.regler(jsonb), public.saisie_manuelle(jsonb), public.mon_role()
+  public.afficher_camembert(bigint,boolean), public.regler(jsonb), public.saisie_manuelle(jsonb), public.mon_role(),
+  public.rapprocher_saisie(bigint,bigint,text), public.annuler_rapprochement(bigint)
   to authenticated;
 
 -- =====================================================================

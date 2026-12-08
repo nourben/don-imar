@@ -53,7 +53,8 @@ td .amt{font-size:17px}
 <script>
 (() => {
   const E = Equipe, { esc, eur, dateHeure, MOYENS, ETATS } = E;
-  const VALIDES = ["valide_final", "affiche"];
+  const VALIDES = ["valide_final", "saisie_regie", "affiche"];
+  const aRapprocher = (d) => d.canal === "manuel" && d.statut !== "annule";
   let onglet = "dons";
   const nomDe = (d) => d.raison_sociale || [d.prenom, d.nom].filter(Boolean).join(" ") || "—";
   const localNow = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); };
@@ -82,9 +83,9 @@ td .amt{font-size:17px}
             <div style="grid-column:span 2"><label class="f" for="m_adresse">Adresse postale</label><input id="m_adresse" name="adresse"></div>
           </div>
           <div><label class="f" for="m_commentaire">Commentaire</label><textarea id="m_commentaire" name="commentaire"></textarea></div>
-          <div style="display:flex;gap:10px;align-items:center"><button class="btn primary" type="submit">Enregistrer le don</button><span class="muted" style="font-size:13px">Un don saisi ici est directement « Validé (final) ». Une promesse reste « Enregistrée ».</span></div>
+          <div style="display:flex;gap:10px;align-items:center"><button class="btn primary" type="submit">Enregistrer le don</button><span class="muted" style="font-size:13px">Pas de validation : le don prend le statut « Saisie régie », à rapprocher ensuite (onglet « À rapprocher »).</span></div>
         </form></details>
-      <div class="tabs"><div class="seg" id="ong"><button data-o="dons" aria-pressed="true">Dons validés</button><button data-o="promesses" aria-pressed="false">Promesses</button></div><span class="sp"></span>
+      <div class="tabs"><div class="seg" id="ong"><button data-o="dons" aria-pressed="true">Dons validés</button><button data-o="rapprocher" aria-pressed="false">À rapprocher <b id="nbRap"></b></button><button data-o="promesses" aria-pressed="false">Promesses</button></div><span class="sp"></span>
         <button class="btn" id="toutAff">Tout afficher sur le camembert</button><button class="btn" id="rienAff">Tout masquer</button></div>
       <div class="tablewrap" id="liste"></div>`;
     const man = c.querySelector("#manuel");
@@ -103,6 +104,7 @@ td .amt{font-size:17px}
     const tous = async (oui) => { for (const d of E.dons.filter((d) => d.nature === "don" && d.statut === (oui ? "valide_final" : "affiche"))) await E.rpc("afficher_camembert", { p_id: d.id, p_oui: oui }); };
     c.querySelector("#toutAff").onclick = () => tous(true);
     c.querySelector("#rienAff").onclick = () => tous(false);
+    c.querySelector("#liste").onclick = (e) => { const b = e.target.closest("[data-rap]"); if (b) rapprocher(+b.dataset.rap); const u = e.target.closest("[data-unrap]"); if (u) E.rpc("annuler_rapprochement", { p_id: +u.dataset.unrap }); };
     c.querySelector("#liste").onchange = async (e) => { const k = e.target.closest(".chk"); if (!k) return; if ((await E.rpc("afficher_camembert", { p_id: +k.dataset.id, p_oui: k.checked })).error) k.checked = !k.checked; };
   }
 
@@ -114,21 +116,53 @@ td .amt{font-size:17px}
     const attente = E.dons.filter((d) => ["enregistre", "valide_benevole"].includes(d.statut) && d.nature === "don");
     const somme = (l) => l.reduce((a, d) => a + +d.montant_eur, 0);
     c.querySelector("#kpis").innerHTML = [
-      ["Dons validés (final)", eur(somme(valides)), `${valides.length} dons · ${valides.length - aff.length} à afficher`],
+      ["Dons validés et saisis", eur(somme(valides)), `${valides.length} dons · ${valides.length - aff.length} à afficher`],
       ["Affichés sur le camembert", eur(somme(aff)), `${aff.length} dons · objectif ${eur(E.reglages.objectif_eur)}`],
       ["Promesses", eur(somme(promesses)), `${promesses.length} promesses`],
       ["En cours de traitement", eur(somme(attente)), `${attente.filter((d) => d.statut === "enregistre").length} enregistrés · ${attente.filter((d) => d.statut === "valide_benevole").length} validés bénévole`],
     ].map(([t, v, s]) => `<div class="card kpi"><small>${t}</small><b>${v}</b><span>${s}</span></div>`).join("");
     c.querySelector("#modeProm").checked = !!E.reglages.mode_promesses;
     const neufs = new Set(nouveaux.map((d) => d.id));
+    const rap = E.dons.filter(aRapprocher).sort((a, b) => !!a.rapproche_le - !!b.rapproche_le || a.cree_le.localeCompare(b.cree_le));
+    const nr = rap.filter((d) => !d.rapproche_le).length; c.querySelector("#nbRap").textContent = nr ? "· " + nr : "";
+    if (onglet === "rapprocher") {
+      c.querySelector("#toutAff").hidden = c.querySelector("#rienAff").hidden = true;
+      c.querySelector("#liste").innerHTML = !rap.length ? `<div class="card empty">Aucune saisie régie pour l'instant.</div>` :
+        `<table><thead><tr><th class="r">Montant</th><th>Saisie</th><th>Table</th><th>N° formulaire</th><th>Saisi le</th><th>Rapprochement</th><th></th></tr></thead><tbody>` +
+        rap.map((d) => `<tr class="${neufs.has(d.id) ? "flash" : ""}" style="${d.rapproche_le ? "opacity:.6" : ""}"><td class="r"><span class="amt">${eur(d.montant_eur)}</span></td>
+          <td>${esc(nomDe(d))}<div class="muted" style="font-size:12px">${esc(d.reference)}${d.commentaire ? " · " + esc(d.commentaire) : ""}</div></td><td>${esc(d.table_num ?? "—")}</td><td>${esc(d.numero_formulaire || "—")}</td><td>${dateHeure(d.cree_le)}</td>
+          <td>${d.rapproche_le ? `${dateHeure(d.rapproche_le)} · ${esc(d.rapproche_par)}${d.rapproche_don ? "<br>lié à " + esc(E.dons.find((x) => x.id === d.rapproche_don)?.reference || "#" + d.rapproche_don) : ""}${d.rapproche_note ? "<br><span class='muted'>" + esc(d.rapproche_note) + "</span>" : ""}` : '<span class="tag etat-saisie_regie">À rapprocher</span>'}</td>
+          <td class="r">${d.rapproche_le ? `<button class="btn" data-unrap="${d.id}">Annuler</button>` : `<button class="btn primary" data-rap="${d.id}">Rapprocher</button>`}</td></tr>`).join("") + `</tbody></table>`;
+      return;
+    }
     const liste = onglet === "dons" ? valides : promesses;
     c.querySelector("#toutAff").hidden = c.querySelector("#rienAff").hidden = onglet !== "dons";
     c.querySelector("#liste").innerHTML = !liste.length ? `<div class="card empty">${onglet === "dons" ? "Aucun don validé pour l'instant." : "Aucune promesse pour l'instant."}</div>` :
       `<table><thead><tr><th class="r">Montant</th><th>Donateur</th><th>Table</th><th>${onglet === "dons" ? "Validé le" : "Virement prévu"}</th><th>Moyen</th><th>Validé par</th>${onglet === "dons" ? '<th class="r">Affiché</th>' : "<th>Statut</th>"}</tr></thead><tbody>` +
-      liste.map((d) => `<tr class="${neufs.has(d.id) ? "flash" : ""}"><td class="r"><span class="amt">${eur(d.montant_eur)}</span></td><td>${esc(nomDe(d))}<div class="muted" style="font-size:12px">${esc(d.reference)}${d.numero_formulaire ? " · form. " + esc(d.numero_formulaire) : ""}${d.canal === "manuel" ? " · saisie manuelle" : ""}</div></td>
+      liste.map((d) => `<tr class="${neufs.has(d.id) ? "flash" : ""}"><td class="r"><span class="amt">${eur(d.montant_eur)}</span></td><td>${esc(nomDe(d))}<div class="muted" style="font-size:12px">${esc(d.reference)}${d.numero_formulaire ? " · form. " + esc(d.numero_formulaire) : ""}${d.canal === "manuel" ? ` · saisie régie${d.rapproche_le ? " rapprochée" : " à rapprocher"}` : ""}</div></td>
         <td>${esc(d.table_num ?? "—")}</td><td>${onglet === "dons" ? dateHeure(d.valide_le) : d.date_promesse ? new Date(d.date_promesse + "T12:00").toLocaleDateString("fr-FR") : "—"}</td>
         <td>${d.moyen ? `<span class="tag ${d.moyen}">${MOYENS[d.moyen]}</span>` : "—"}</td><td>${esc(d.valide_par || "—")}</td>
         ${onglet === "dons" ? `<td class="r"><input type="checkbox" class="chk" data-id="${d.id}" aria-label="Afficher ${esc(eur(d.montant_eur))} sur le camembert"${d.statut === "affiche" ? " checked" : ""}></td>` : `<td><span class="tag etat-${d.statut}">${ETATS[d.statut]}</span></td>`}</tr>`).join("") + `</tbody></table>`;
+  }
+  // Rapprocher une saisie régie : on propose les dons du site qui lui ressemblent le plus.
+  function rapprocher(id) {
+    const d = E.dons.find((x) => x.id === id); if (!d) return;
+    const cands = E.dons.filter((x) => x.id !== id && x.canal !== "manuel" && x.statut !== "annule").map((x) => ({ x,
+      s: (+x.montant_eur === +d.montant_eur ? 2 : 0) + (d.table_num && x.table_num === d.table_num ? 1 : 0) + (d.numero_formulaire && x.numero_formulaire === d.numero_formulaire ? 3 : 0) }))
+      .filter((c) => c.s > 0).sort((a, b) => b.s - a.s || b.x.cree_le.localeCompare(a.x.cree_le)).slice(0, 8);
+    const ligne = (x, s) => `<label style="display:flex;gap:10px;align-items:flex-start;border:1.5px solid var(--line);border-radius:12px;padding:10px;cursor:pointer"><input type="radio" name="lie" value="${x.id}" style="width:auto;min-height:0;margin-top:4px">
+      <span><b>${eur(x.montant_eur)}</b> · ${esc(nomDe(x))} · table ${esc(x.table_num ?? "—")}<br><span class="muted" style="font-size:12px">${esc(x.reference)} · ${E.ETATS[x.statut]} · ${dateHeure(x.cree_le)}${s >= 3 ? " · même n° de formulaire" : ""}</span></span></label>`;
+    E.Drawer.ouvrir(`Rapprocher ${d.reference}`,
+      `<div class="kpi"><b>${eur(d.montant_eur)}</b><span>Saisie régie du ${dateHeure(d.cree_le)} · table ${esc(d.table_num ?? "—")}${d.numero_formulaire ? " · formulaire " + esc(d.numero_formulaire) : ""}</span></div>
+      <div><b>Correspond à…</b><p class="muted" style="margin:2px 0 8px;font-size:13px">Dons du site qui ressemblent à cette saisie (montant, table, n° de formulaire).</p>
+      <div style="display:grid;gap:8px">${cands.map((c) => ligne(c.x, c.s)).join("") || '<p class="muted">Aucun don ressemblant trouvé.</p>'}
+      <label style="display:flex;gap:10px;align-items:center;border:1.5px solid var(--line);border-radius:12px;padding:10px;cursor:pointer"><input type="radio" name="lie" value="" checked style="width:auto;min-height:0"> Aucun autre don : formulaire papier, enveloppe, relevé…</label></div></div>
+      <div><label class="f" for="rapNote">Note</label><input id="rapNote" placeholder="ex. formulaire papier n° 31 classé, chèque remis en banque"></div>`,
+      `<button class="btn primary" id="rapOk">Rapprocher</button>`);
+    document.getElementById("rapOk").onclick = async () => {
+      const v = document.querySelector("input[name=lie]:checked")?.value;
+      if (!(await E.rpc("rapprocher_saisie", { p_id: id, p_don_lie: v ? +v : null, p_note: document.getElementById("rapNote").value.trim() })).error) { E.toast("Rapprochement enregistré"); E.Drawer.fermer(); }
+    };
   }
   E.demarrer({ titre: "Régie", roles: ["regie"], racine: document.getElementById("app"), rendu });
 })();
