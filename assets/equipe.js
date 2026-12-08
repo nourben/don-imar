@@ -26,7 +26,7 @@
   const Son = {
     actif: localStorage.getItem("equipe-son") !== "off",
     ctx: null,
-    debloquer() { try { this.ctx = this.ctx || new (window.AudioContext || window.webkitAudioContext)(); if (this.ctx.state === "suspended") this.ctx.resume(); } catch (e) { /* pas de son */ } majBoutonSon(); },
+    debloquer() { try { this.ctx = this.ctx || new (window.AudioContext || window.webkitAudioContext)(); if (this.ctx.state === "suspended") this.ctx.resume(); } catch (e) { /* pas de son */ } },
     pret() { return this.ctx && this.ctx.state === "running"; },
     jouer() {
       if (!this.actif || !this.pret()) return;
@@ -45,7 +45,9 @@
     else { b.textContent = Son.actif ? "🔔 Son activé" : "🔕 Son coupé"; b.classList.remove("primary"); }
     b.setAttribute("aria-pressed", String(Son.actif));
   }
-  document.addEventListener("pointerdown", () => Son.debloquer(), { once: true });
+  // Premier toucher n'importe où : on débloque le son. Le bouton n'est mis à jour qu'après le clic,
+  // pour ne pas décaler la page sous le doigt (le clic serait perdu).
+  document.addEventListener("pointerdown", () => { Son.debloquer(); setTimeout(majBoutonSon, 400); }, { once: true });
 
   // ---------- Panneau de détail ----------
   const Drawer = {
