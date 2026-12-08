@@ -113,7 +113,9 @@
       d.addEventListener("toggle", () => { memo[d.dataset.rub] = d.open; localStorage.setItem("admin-rubriques", JSON.stringify(memo)); }); });
     c.querySelector("#toutOuv").onclick = () => c.querySelectorAll(".rub").forEach((d) => { d.open = true; });
     c.querySelector("#toutRed").onclick = () => c.querySelectorAll(".rub").forEach((d) => { d.open = false; });
-    c.querySelector("#comptes").addEventListener("click", (e) => { const b = e.target.closest("[data-page]"); if (b) { pageComptes = +b.dataset.page; afficherComptes(); } });
+    // (attribut data-pg : « data-page » existe déjà sur <body>, un clic n'importe où vidait la liste)
+    c.querySelector("#comptes").addEventListener("click", (e) => { const b = e.target.closest("[data-pg]"); if (b && !b.disabled) { pageComptes = +b.dataset.pg; afficherComptes(); }
+      const m = e.target.closest("[data-mdp]"); if (m) nouveauMdp(m.dataset.mdp, m.dataset.email); });
     const maj = () => {
       const ok = csvFait && c.querySelector("#confirm").value.trim() === PHRASE && E.role === "admin";
       c.querySelector("#goBtn").disabled = !ok;
@@ -141,7 +143,7 @@
     sw.onchange = async () => { const on = sw.checked; const r = await E.rpc("admin_mode_demo", { p_oui: on });
       if (r.error) sw.checked = !on; else E.toast(on ? "Mode démo activé sur toutes les pages" : "Mode démo désactivé : les pages utilisent la vraie base"); };
     c.querySelector("#a_gen").onclick = () => { const a = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789", r = crypto.getRandomValues(new Uint32Array(12));
-      c.querySelector("#a_mdp").value = Array.from(r, (n) => a[n % a.length]).join(""); };
+      c.querySelector("#a_mdp").value = genMdp(); };
     c.querySelector("#ajoutF").onsubmit = async (e) => {
       e.preventDefault(); const f = e.target, btn = f.querySelector("[type=submit]");
       const corps = { email: f.querySelector("#a_email").value.trim(), mot_de_passe: f.querySelector("#a_mdp").value, nom: f.querySelector("#a_nom").value.trim(), role: f.querySelector("#a_role").value };
@@ -153,11 +155,37 @@
     lots(); comptes();
   }
 
+  const genMdp = () => { const a = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789", r = crypto.getRandomValues(new Uint32Array(12)); return Array.from(r, (n) => a[n % a.length]).join(""); };
+
+  // Nouveau mot de passe pour un compte : généré ici, enregistré par la fonction serveur, affiché une seule fois.
+  async function nouveauMdp(userId, email) {
+    if (E.role !== "admin") { E.toast("Réservé à l'administrateur", true); return; }
+    const mdp = genMdp();
+    E.Drawer.ouvrir("Nouveau mot de passe", `<p>Compte : <b>${esc(email)}</b></p>
+      <p class="muted">Un nouveau mot de passe va remplacer l'ancien. La personne devra utiliser celui-ci pour se connecter.</p>
+      <div><label class="f" for="nmdp">Nouveau mot de passe</label><div style="display:flex;gap:6px"><input id="nmdp" value="${esc(mdp)}" minlength="8" autocomplete="off"><button class="btn" type="button" id="nmdpGen">Générer</button></div></div>`,
+      `<button class="btn primary" id="nmdpOk">Enregistrer le mot de passe</button>`);
+    document.getElementById("nmdpGen").onclick = () => { document.getElementById("nmdp").value = genMdp(); };
+    document.getElementById("nmdpOk").onclick = async () => {
+      const v = document.getElementById("nmdp").value; if (v.length < 8) { E.toast("8 caractères minimum", true); return; }
+      try {
+        await appelAdmin({ action: "mot_de_passe", user_id: userId, mot_de_passe: v });
+        document.getElementById("dBody").innerHTML = `<p>✓ Mot de passe enregistré pour <b>${esc(email)}</b> :</p><p style="font:700 22px ui-monospace,Menlo,monospace;letter-spacing:.05em;background:var(--soft);padding:10px 14px;border-radius:10px;user-select:all">${esc(v)}</p><p class="muted">Copiez-le et transmettez-le à la personne : il ne sera plus affiché.</p>`;
+        document.getElementById("dFoot").innerHTML = `<button class="btn" id="nmdpCopie">Copier</button>`;
+        document.getElementById("nmdpCopie").onclick = () => navigator.clipboard?.writeText(v).then(() => E.toast("Copié"));
+      } catch (err) { E.toast(err.message, true); }
+    };
+  }
+
   // Création d'un compte : fonction serveur « admin-compte » (elle seule peut créer un utilisateur Supabase).
   async function creerCompte(corps) {
     if (E.role !== "admin") throw new Error("Réservé à l'administrateur");
     if (E.DEMO) { const db = E._demo.db; if (db.comptes.some((x) => x.email === corps.email)) throw new Error("Un compte existe déjà avec cet e-mail");
       db.comptes.push({ user_id: "demo-" + Date.now(), email: corps.email, nom: corps.nom, role: corps.role, cree_le: new Date().toISOString(), derniere_connexion: null }); return; }
+    return appelAdmin(corps);
+  }
+  async function appelAdmin(corps) {
+    if (E.DEMO) return { ok: true };
     const { data, error } = await E.sb.functions.invoke("admin-compte", { body: corps });
     if (!error) return data;
     let msg = null; try { msg = (await error.context.json()).erreur; } catch (e) { /* pas de réponse lisible */ }
@@ -194,10 +222,10 @@
         <td>${esc(x.email || "—")}${x.role ? "" : '<span class="neuf">sans rôle</span>'}<div class="muted" style="font-size:12px">${x.derniere_connexion ? "dernière connexion " + dateHeure(x.derniere_connexion) : "jamais connecté"}</div></td>
         <td><input value="${esc(x.nom || "")}" placeholder="Prénom" aria-label="Nom affiché pour ${esc(x.email)}"></td>
         <td><select aria-label="Rôle de ${esc(x.email)}">${opts(x.role)}</select></td>
-        <td><button class="btn primary" type="button" data-save="${esc(x.user_id)}">Enregistrer</button></td></tr>`).join("")}</tbody></table>` +
-      (nbPages > 1 ? `<nav class="pages" aria-label="Pages des comptes"><button class="btn" type="button" data-page="${pageComptes - 1}"${pageComptes ? "" : " disabled"}>‹ Précédent</button>
+        <td style="white-space:nowrap"><button class="btn primary" type="button" data-save="${esc(x.user_id)}">Enregistrer</button> <button class="btn" type="button" data-mdp="${esc(x.user_id)}" data-email="${esc(x.email || "")}" title="Générer un nouveau mot de passe">🔑 Mot de passe</button></td></tr>`).join("")}</tbody></table>` +
+      (nbPages > 1 ? `<nav class="pages" aria-label="Pages des comptes"><button class="btn" type="button" data-pg="${pageComptes - 1}"${pageComptes ? "" : " disabled"}>‹ Précédent</button>
         <span class="muted">Page ${pageComptes + 1} / ${nbPages} · ${tous.length} comptes</span>
-        <button class="btn" type="button" data-page="${pageComptes + 1}"${pageComptes < nbPages - 1 ? "" : " disabled"}>Suivant ›</button></nav>` : "");
+        <button class="btn" type="button" data-pg="${pageComptes + 1}"${pageComptes < nbPages - 1 ? "" : " disabled"}>Suivant ›</button></nav>` : "");
   }
 
   function rendu({ role } = {}) {

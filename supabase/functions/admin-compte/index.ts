@@ -1,4 +1,5 @@
-// POST /functions/v1/admin-compte : crée un compte de l'équipe depuis la page admin.
+// POST /functions/v1/admin-compte : crée un compte de l'équipe, ou change son mot de passe, depuis la page admin.
+// Corps : { email, mot_de_passe, nom, role } pour créer ; { action: "mot_de_passe", user_id, mot_de_passe } pour changer.
 // Fichier autonome (aucun import local) : peut être collé tel quel dans l'éditeur du tableau de bord Supabase.
 // Seul un compte de rôle « admin » peut l'appeler : on vérifie le jeton de l'appelant, puis son rôle en base.
 // La clé secrète n'existe que côté serveur (variables fournies automatiquement par Supabase).
@@ -30,8 +31,20 @@ Deno.serve(async (req) => {
   if (prof?.role !== "admin") return json({ erreur: "Réservé à l'administrateur" }, 403);
 
   // 2. Contrôles
-  let b: { email?: string; mot_de_passe?: string; nom?: string; role?: string };
+  let b: { action?: string; user_id?: string; email?: string; mot_de_passe?: string; nom?: string; role?: string };
   try { b = await req.json(); } catch { return json({ erreur: "Requête invalide" }, 400); }
+
+  // Changement de mot de passe d'un compte existant
+  if (b.action === "mot_de_passe") {
+    const uid = String(b.user_id ?? ""), mdp = String(b.mot_de_passe ?? "");
+    if (!/^[0-9a-f-]{36}$/i.test(uid)) return json({ erreur: "Compte invalide" }, 400);
+    if (mdp.length < 8) return json({ erreur: "Mot de passe : 8 caractères minimum" }, 400);
+    const { data: u, error: eU } = await db.auth.admin.updateUserById(uid, { password: mdp });
+    if (eU) return json({ erreur: "Changement impossible : " + eU.message }, 500);
+    await db.from("historique").insert({ qui: prof?.nom ?? "admin", action: "mot_de_passe_change", apres: { email: u?.user?.email ?? uid } });
+    return json({ ok: true });
+  }
+
   const email = String(b.email ?? "").trim().toLowerCase(), nom = String(b.nom ?? "").trim(), role = String(b.role ?? "");
   const mdp = String(b.mot_de_passe ?? "");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return json({ erreur: "Adresse e-mail invalide" }, 400);
