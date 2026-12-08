@@ -89,7 +89,6 @@
     d.canal === "manuel" ? `<span class="tag manuel">Saisie manuelle</span>` : "",
     d.recu_fiscal ? `<span class="tag">Reçu fiscal</span>` : "",
     `<span class="tag etat-${d.statut}">${ETATS[d.statut]}${d.paiement_en_ligne && d.statut === "enregistre" ? " · paiement en ligne en cours" : ""}</span>`,
-    d.canal === "manuel" && d.statut !== "annule" ? `<span class="tag etat-saisie_regie">${d.rapproche_le ? "Rapproché" : "À rapprocher"}</span>` : "",
     `<span class="muted" style="font-size:12px">${esc(d.reference)}</span>`,
   ].join("");
 
@@ -148,7 +147,7 @@
       ${d.benevole_le ? `<dt>Bénévole</dt><dd>${dateHeure(d.benevole_le)} · ${esc(d.benevole_par)}</dd>` : ""}
       ${d.valide_le ? `<dt>Validation finale</dt><dd>${dateHeure(d.valide_le)} · ${esc(d.valide_par)}</dd>` : ""}
       ${d.affiche_le ? `<dt>Affiché</dt><dd>${dateHeure(d.affiche_le)}</dd>` : ""}
-      ${d.canal === "manuel" ? `<dt>Rapprochement</dt><dd>${d.rapproche_le ? `${dateHeure(d.rapproche_le)} · ${esc(d.rapproche_par)}${d.rapproche_don ? " · lié à " + esc(E.dons.find((x) => x.id === d.rapproche_don)?.reference || "#" + d.rapproche_don) : ""}${d.rapproche_note ? " · " + esc(d.rapproche_note) : ""}` : "À faire (page régie)"}</dd>` : ""}</dl>
+      </dl>
       ${modifiable ? `<details><summary style="cursor:pointer;font-weight:600;color:var(--blue)">Modifier la demande</summary><form id="editF" style="display:grid;gap:10px;margin-top:10px">
         <div class="grid2">${champ("montant", "Montant (€)", d.montant_eur, "number")}
         <div><label class="f" for="e_moyen">Moyen</label><select id="e_moyen" data-k="moyen">${Object.entries(MOYENS).map(([k, v]) => `<option value="${k}"${d.moyen === k ? " selected" : ""}>${v}</option>`).join("")}</select></div>

@@ -111,11 +111,6 @@
           montant_eur: +p.montant, moyen: p.moyen || null, table_num: p.table ? +p.table : null, numero_formulaire: p.numero_formulaire || null, prenom: p.prenom || null, nom: p.nom || null, email: p.email || null, telephone: p.telephone || null,
           adresse: p.adresse || null, commentaire: p.commentaire || null, statut: "saisie_regie", date_promesse: p.date_promesse || null };
         db.dons.push(d); histo(d.id, "saisie_manuelle", p); return d.reference; },
-      rapprocher_saisie({ p_id, p_don_lie, p_note }) { exiger(["responsable", "regie"]); const d = db.dons.find((x) => x.id === p_id);
-        if (d.canal !== "manuel" || d.rapproche_le) throw new Error("Saisie introuvable ou déjà rapprochée"); if (p_don_lie === p_id) throw new Error("Un don ne peut pas être rapproché de lui-même");
-        Object.assign(d, { rapproche_le: new Date().toISOString(), rapproche_par: "Démo (" + ROLES[Equipe.role] + ")", rapproche_note: p_note || null, rapproche_don: p_don_lie }); histo(p_id, "rapprochement", { don_lie: p_don_lie, note: p_note }); },
-      annuler_rapprochement({ p_id }) { exiger(["responsable", "regie"]); const d = db.dons.find((x) => x.id === p_id); if (!d.rapproche_le) throw new Error("Ce don n'est pas rapproché");
-        Object.assign(d, { rapproche_le: null, rapproche_par: null, rapproche_note: null, rapproche_don: null }); histo(p_id, "annulation_rapprochement"); },
       camembert() { const r = db.reglages; const sel = db.dons.filter((d) => d.statut !== "annule" && ((d.nature === "don" && d.statut === "affiche") || (d.nature === "promesse" && r.mode_promesses)));
         const s = (n) => sel.filter((d) => d.nature === n);
         return { objectif: r.objectif_eur, mode_promesses: r.mode_promesses, dons_total: s("don").reduce((a, d) => a + d.montant_eur, 0), dons_nb: s("don").length,
