@@ -88,7 +88,7 @@
     const noms = ["Benali", "Martin", "Haddad", "Diallo", "Bernard", "Cherif", "Petit", "Mansour", "Robert", "Kaci"];
     const pick = (a) => a[Math.floor(Math.random() * a.length)];
     let id = 0; const now = Date.now();
-    const db = { dons: [], reglages: { objectif_eur: 700000, mode_promesses: false, nb_tables: 15, son_ecran: true }, historique: [] };
+    const db = { dons: [], reglages: { objectif_eur: 700000, mode_promesses: false, nb_tables: 15, son_ecran: true, seuil_alerte_cb: 1000 }, historique: [] };
     const fabrique = (minutesAvant, extra = {}) => {
       const nature = Math.random() < 0.18 ? "promesse" : "don";
       const moyen = nature === "promesse" ? "virement" : pick(["especes", "especes", "cheque", "cheque", "carte", "virement"]);
@@ -121,13 +121,13 @@
       valider_final({ p_id }) { exiger(["responsable", "regie"]); const d = db.dons.find((x) => x.id === p_id); if (d.statut !== "valide_benevole") throw new Error("Le don doit d'abord être validé par un bénévole");
         Object.assign(d, { statut: "valide_final", valide_le: new Date().toISOString(), valide_par: "Démo (" + ROLES[Equipe.role] + ")" }); histo(p_id, "validation_finale"); },
       annuler_don({ p_id, p_motif }) { exiger(["responsable", "regie"]); const m = String(p_motif || "").trim().slice(0, 300); if (!m) throw new Error("Indiquez le motif de la suppression"); const d = db.dons.find((x) => x.id === p_id); if (!["enregistre", "valide_benevole", "valide_final", "saisie_regie"].includes(d.statut)) throw new Error("Retirez d'abord le don du grand écran"); Object.assign(d, { statut: "annule", annule_le: new Date().toISOString(), annule_par: "Démo (" + ROLES[Equipe.role] + ")", motif_annulation: m }); histo(p_id, "suppression", { motif: m }); },
-      afficher_camembert({ p_id, p_oui }) { exiger(["regie"]); const d = db.dons.find((x) => x.id === p_id);
+      afficher_camembert({ p_id, p_oui }) { exiger(["regie", "responsable"]); const d = db.dons.find((x) => x.id === p_id);
         if (p_oui) { if (!["valide_final", "saisie_regie"].includes(d.statut) || d.nature !== "don") throw new Error("Seuls les dons validés en final ou saisis par la régie peuvent être affichés"); Object.assign(d, { statut: "affiche", affiche_le: new Date().toISOString() }); }
         else { if (d.statut !== "affiche") return; Object.assign(d, { statut: d.canal === "manuel" ? "saisie_regie" : "valide_final", affiche_le: null }); }
         histo(p_id, "camembert", { affiche: p_oui }); },
-      regler({ p }) { exiger(["regie"]); Object.assign(db.reglages, p); histo(null, "reglages", p); },
+      regler({ p }) { exiger(["regie", "responsable"]); Object.assign(db.reglages, p); histo(null, "reglages", p); },
       admin_mode_demo({ p_oui }) { if (Equipe.role !== "admin") throw new Error("Accès refusé"); db.reglages.mode_demo = p_oui; },
-      saisie_manuelle({ p }) { exiger(["regie"]); if (!p.montant) throw new Error("Montant obligatoire"); const prom = p.nature === "promesse";
+      saisie_manuelle({ p }) { exiger(["regie", "responsable"]); if (!p.montant) throw new Error("Montant obligatoire"); const prom = p.nature === "promesse";
         const d = { id: ++id, reference: (prom ? "PRO-" : "MAN-") + Math.random().toString(36).slice(2, 8).toUpperCase(), cree_le: p.le || new Date().toISOString(), nature: prom ? "promesse" : "don", canal: "manuel",
           montant_eur: +p.montant, moyen: p.moyen || null, table_num: p.table ? +p.table : null, numero_formulaire: p.numero_formulaire || null, prenom: p.prenom || null, nom: p.nom || null, email: p.email || null, telephone: p.telephone || null,
           adresse: p.adresse || null, commentaire: p.commentaire || null, statut: "saisie_regie", date_promesse: p.date_promesse || null };

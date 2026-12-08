@@ -45,6 +45,7 @@
 .row .motif{grid-column:2/4;font-size:12.5px;color:var(--err)}
 .suppr{border-radius:14px;padding:12px 14px;background:var(--errbg);border:1.5px solid #f2c2bc;color:#7a1d16;display:grid;gap:4px;font-size:14px}
 .suppr b{font:800 15px Outfit,sans-serif}
+#annulBox[hidden]{display:none}
 #vue button[data-v=supprimes][aria-pressed=true]{color:var(--err)}
 .seg button b{font-weight:600;color:var(--mute)}
 .sum{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
@@ -62,6 +63,15 @@
 .rib code{font:700 16px ui-monospace,SFMono-Regular,Menlo,monospace;color:#3a2200;overflow-wrap:anywhere;letter-spacing:.5px}
 .rib .cp{min-height:34px;padding:0 10px;font-size:13px;border-radius:10px;border-color:#f3cf9e;background:#fff}
 .rib .note{font-size:13px;color:#7a3e00;margin:0}
+.confirme{flex:1;display:grid;gap:6px;padding:12px 14px;border-radius:14px;background:var(--warnbg);border:1.5px solid #f0d58a;color:#5c3d00;font-size:14px}
+.confirme b{font:800 16px Outfit,sans-serif}.confirme div{display:flex;gap:8px;margin-top:4px}
+/* Alertes rouges : carte en ligne au-dessus du seuil (responsables) */
+.alertes{position:fixed;right:16px;bottom:16px;z-index:61;width:min(440px,calc(100vw - 32px));max-height:33vh;overflow-y:auto;display:grid;gap:8px;padding:2px;overscroll-behavior:contain}
+.alertes:empty{display:none}
+.alerte{display:flex;align-items:flex-start;gap:10px;background:var(--err);color:#fff;border-radius:14px;padding:12px 10px 12px 14px;box-shadow:0 8px 24px rgba(179,38,30,.35);animation:tin .2s ease-out;font-size:14px;line-height:1.35}
+.alerte div{flex:1;cursor:pointer}.alerte b{display:block;font:800 17px Outfit,sans-serif}
+.alerte button{flex:none;width:32px;height:32px;border-radius:50%;border:0;background:#fff;color:var(--err);font:800 18px/1 Inter,sans-serif;cursor:pointer}
+body:has(.alertes:not(:empty)) .toasts{bottom:calc(16px + min(33vh, var(--hA, 0px)) + 10px)}
 .kv a{color:var(--blue)}
 @media(max-width:600px){.rib .ln{grid-template-columns:66px minmax(0,1fr) auto}.rib .ln span{font-size:11px}.rib code{font-size:14px}.hero .big{font-size:34px}}
 </style>
@@ -111,7 +121,30 @@
     `<span class="muted" style="font-size:12px">${esc(d.reference)}</span>`,
   ].join("");
 
+  // Alerte rouge persistante pour les responsables : paiement carte en ligne confirmé, montant ≥ seuil (réglé dans l'admin).
+  // Fermée d'un clic sur la croix (mémorisé sur cet appareil). Au chargement, seuls les paiements de la dernière heure sont signalés.
+  const vus = new Set(JSON.parse(localStorage.getItem("alertes-cb-vues") || "[]"));
+  let alertesPretes = false;
+  function alertesCB() {
+    if (!["responsable", "admin"].includes(E.role)) return;
+    let box = document.getElementById("alertes");
+    if (!box) { box = document.createElement("div"); box.id = "alertes"; box.className = "alertes"; box.setAttribute("role", "alert"); document.body.append(box);
+      box.onclick = (e) => { const x = e.target.closest("[data-fermer]"); if (x) { vus.add(+x.dataset.fermer); localStorage.setItem("alertes-cb-vues", JSON.stringify([...vus].slice(-300))); x.closest(".alerte").remove(); majH(); return; }
+        const a = e.target.closest(".alerte"); if (a) detail(+a.dataset.id); }; }
+    const seuil = +((E.reglages || {}).seuil_alerte_cb ?? 1000);
+    const limite = Date.now() - 3600e3;
+    const cibles = E.dons.filter((d) => d.paiement_en_ligne && d.moyen === "carte" && ["valide_final", "affiche"].includes(d.statut) && +d.montant_eur >= seuil && !vus.has(d.id)
+      && (alertesPretes || new Date(d.valide_le || d.cree_le).getTime() > limite));
+    let neuf = false;
+    cibles.forEach((d) => { if (box.querySelector(`[data-id="${d.id}"]`)) return; neuf = true;
+      box.insertAdjacentHTML("afterbegin", `<div class="alerte" data-id="${d.id}"><div><b>💳 ${eur(d.montant_eur)} payés par carte en ligne</b>${esc(nomDe(d))}${d.table_num ? " · table " + esc(d.table_num) : ""} · ${heure(d.valide_le || d.cree_le)} · ${esc(d.reference)}</div><button type="button" data-fermer="${d.id}" aria-label="Fermer l'alerte" title="Fermer">×</button></div>`); });
+    if (neuf && alertesPretes) E.Son.jouer();
+    alertesPretes = true; majH();
+    function majH() { document.documentElement.style.setProperty("--hA", box.scrollHeight + "px"); }
+  }
+
   function rendu({ nouveaux = [] } = {}) {
+    alertesCB();
     const c = document.getElementById("contenu");
     if (!f.vue) f.vue = peutValider() ? "a_valider" : "a_traiter";
     if (!c.dataset.ok) {
@@ -203,8 +236,19 @@
       if (!Object.keys(p).length) { E.toast("Aucune modification"); return; }
       if (!(await E.rpc("modifier_don", { p_id: id, p })).error) { E.toast("Modifications enregistrées"); detail(id); } };
     const vb = document.getElementById("validBtn");
-    if (vb) vb.onclick = async () => { vb.disabled = true; const final = vb.dataset.rpc === "valider_final";
-      if (!(await E.rpc(vb.dataset.rpc, { p_id: id })).error) { E.toast(final ? "Validation finale ✓" : "Validé par le bénévole ✓"); E.Drawer.fermer(); } else vb.disabled = false; };
+    if (vb) vb.onclick = async () => {
+      // Traiter une demande, c'est le rôle du bénévole : un responsable (ou la régie) confirme d'abord.
+      if (vb.dataset.rpc === "valider_benevole" && E.role !== "benevole" && !vb.dataset.ok) {
+        const pied = document.getElementById("dFoot"), avant = pied.innerHTML;
+        pied.innerHTML = `<div class="confirme"><b>Traiter cette demande vous-même ?</b><span>D'habitude, c'est un bénévole qui traite les demandes. Vous pourrez ensuite faire la validation finale.</span><div><button class="btn ok" id="cfOui">Oui, je la traite</button><button class="btn" id="cfNon">Retour</button></div></div>`;
+        document.getElementById("cfNon").onclick = () => detail(id);
+        document.getElementById("cfOui").onclick = () => { pied.innerHTML = avant; const b = document.getElementById("validBtn"); b.dataset.ok = 1; b.disabled = true; valider(b); };
+        return;
+      }
+      vb.disabled = true; valider(vb);
+    };
+    const valider = async (vb) => { const final = vb.dataset.rpc === "valider_final";
+      if (!(await E.rpc(vb.dataset.rpc, { p_id: id })).error) { E.toast(final ? "Validation finale ✓" : "Demande traitée ✓"); E.Drawer.fermer(); } else vb.disabled = false; };
     const ab = document.getElementById("annulBtn");
     if (ab) ab.onclick = () => { const bx = document.getElementById("annulBox"); bx.hidden = false; bx.scrollIntoView({ block: "center", behavior: "smooth" }); document.getElementById("motif").focus(); };
     const ao = document.getElementById("annulOk");

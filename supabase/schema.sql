@@ -88,6 +88,7 @@ create table if not exists public.paiements (
 alter table public.reglages add column if not exists mode_demo boolean not null default false;
 alter table public.reglages add column if not exists dernier_rapprochement timestamptz;
 alter table public.reglages add column if not exists son_ecran boolean not null default true;
+alter table public.reglages add column if not exists seuil_alerte_cb numeric(12,2) not null default 1000;  -- alerte rouge aux responsables (carte en ligne)
 alter table public.dons add column if not exists newsletter boolean not null default false;
 alter table public.dons add column if not exists newsletter_le timestamptz;
 alter table public.dons add column if not exists annule_le timestamptz;
@@ -398,7 +399,7 @@ end $$;
 -- Étape 4 : la régie affiche un don validé sur le camembert (ou le retire : retour à valide_final).
 create or replace function public.afficher_camembert(p_id bigint, p_oui boolean) returns void
 language plpgsql security definer set search_path = public as $$
-declare qui text := _exiger(array['regie']);
+declare qui text := _exiger(array['regie','responsable']);
 begin
   if p_oui then
     update dons set statut = 'affiche', affiche_le = now()
@@ -414,13 +415,14 @@ end $$;
 -- Régie : mode promesses et réglages.
 create or replace function public.regler(p jsonb) returns void
 language plpgsql security definer set search_path = public as $$
-declare qui text := _exiger(array['regie']);
+declare qui text := _exiger(array['regie','responsable']);
 begin
   update reglages set
     mode_promesses = coalesce((p->>'mode_promesses')::boolean, mode_promesses),
     objectif_eur   = coalesce((p->>'objectif_eur')::numeric, objectif_eur),
     nb_tables      = coalesce((p->>'nb_tables')::int, nb_tables),
-    son_ecran      = coalesce((p->>'son_ecran')::boolean, son_ecran)
+    son_ecran      = coalesce((p->>'son_ecran')::boolean, son_ecran),
+    seuil_alerte_cb = greatest(0, coalesce((p->>'seuil_alerte_cb')::numeric, seuil_alerte_cb))
    where id;  -- WHERE obligatoire : Supabase refuse les UPDATE/DELETE sans WHERE (pg_safeupdate)
   insert into historique (qui, action, apres) values (qui, 'reglages', p);
 end $$;
@@ -429,7 +431,7 @@ end $$;
 -- Pas de validation : statut « saisie_regie » ; rapprochement manuel par l'équipe après le gala.
 create or replace function public.saisie_manuelle(p jsonb) returns text
 language plpgsql security definer set search_path = public as $$
-declare qui text := _exiger(array['regie']); ref text; v_id bigint;
+declare qui text := _exiger(array['regie','responsable']); ref text; v_id bigint;
 begin
   if nullif(p->>'montant','') is null then raise exception 'Montant obligatoire'; end if;
   insert into dons (reference, nature, canal, montant_eur, moyen, table_num, numero_formulaire,
