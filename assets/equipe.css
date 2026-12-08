@@ -53,3 +53,7 @@ label.f{display:block;font-weight:600;font-size:13px;margin-bottom:4px}
 @keyframes flash{0%,30%{background:#fff7cc}100%{background:transparent}}
 @media(max-width:600px){.grid2{grid-template-columns:1fr}.wrap{padding-top:66px}}
 @media(prefers-reduced-motion:reduce){.drawer{transition:none}.flash,.toast{animation:none}}
+.btn.icone{padding:0;width:42px}
+.btn.icone.tourne svg{animation:tourne .6s linear infinite}
+@keyframes tourne{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.btn.icone.tourne svg{animation:none}}

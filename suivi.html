@@ -182,7 +182,7 @@
       document.getElementById("annulNo").onclick = () => { document.getElementById("annulBox").hidden = true; }; }
   }
   E.Drawer.onFermer = () => { ouvert = null; };
-  E.demarrer({ titre: "Suivi des dons", roles: ["benevole", "responsable", "regie"], racine: document.getElementById("app"), rendu });
+  E.demarrer({ titre: "Suivi des dons", roles: ["benevole", "responsable", "regie"], racine: document.getElementById("app"), rendu, rafraichir: true });
 })();
 </script>
 </body>

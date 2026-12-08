@@ -130,7 +130,7 @@ td .amt{font-size:17px}
         <td>${d.moyen ? `<span class="tag ${d.moyen}">${MOYENS[d.moyen]}</span>` : "—"}</td><td>${esc(d.valide_par || "—")}</td>
         ${onglet === "dons" ? `<td class="r"><input type="checkbox" class="chk" data-id="${d.id}" aria-label="Afficher ${esc(eur(d.montant_eur))} sur le grand écran"${d.statut === "affiche" ? " checked" : ""}></td>` : `<td><span class="tag etat-${d.statut}">${ETATS[d.statut]}</span></td>`}</tr>`).join("") + `</tbody></table>`;
   }
-  E.demarrer({ titre: "Régie", roles: ["regie"], racine: document.getElementById("app"), rendu, son: "regie" });
+  E.demarrer({ titre: "Régie", roles: ["regie"], racine: document.getElementById("app"), rendu, son: "regie", rafraichir: true });
 })();
 </script>
 </body>

@@ -145,7 +145,17 @@
         return { objectif: r.objectif_eur, mode_promesses: r.mode_promesses, dons_total: s("don").reduce((a, d) => a + d.montant_eur, 0), dons_nb: s("don").length,
           promesses_total: s("promesse").reduce((a, d) => a + d.montant_eur, 0), promesses_nb: s("promesse").length, tranches: sel.map((d) => ({ montant: d.montant_eur, nature: d.nature })) }; },
     };
-    return { db, rpc, fabrique };
+    // Base démo partagée entre les onglets de ce navigateur (régie → grand écran, etc.).
+    const CLE = "demo-db";
+    const caler = () => { id = Math.max(0, ...db.dons.map((d) => d.id)); };
+    const charger = () => {
+      try { const v = JSON.parse(localStorage.getItem(CLE) || "null");
+        if (v && Date.now() - v.t < 12 * 3600e3) { Object.keys(db).forEach((k) => { if (k in v.db) db[k] = v.db[k]; }); caler(); return true; } } catch (e) { /* ignorée */ }
+      return false;
+    };
+    const sauver = () => { try { localStorage.setItem(CLE, JSON.stringify({ t: Date.now(), db })); } catch (e) { /* plein */ } };
+    if (!charger()) sauver();
+    return { db, rpc, fabrique, charger, sauver };
   }
 
   // ---------- Équipe ----------
@@ -154,7 +164,7 @@
     sb: null, role: null, nom: null, dons: [], reglages: {}, connu: new Set(), _demo: null,
     async rpc(nom, args = {}) {
       try {
-        if (DEMO) { const r = this._demo.rpc[nom](args); await this.recharger(); return { data: r }; }
+        if (DEMO) { this._demo.charger(); const r = this._demo.rpc[nom](args); this._demo.sauver(); await this.recharger(); return { data: r }; }
         const { data, error } = await this.sb.rpc(nom, args);
         if (error) throw error;
         await this.recharger();
@@ -198,11 +208,15 @@
       return `<div class="bar"><h1>${esc(titre)}</h1><span class="pill" id="livePill"><i></i>Connexion…</span>` +
         (DEMO ? (SANS_BASE ? "" : `<span class="pill demo" title="Activé depuis la page admin">Démo : données fictives</span>`) + `<label class="pill demo">Rôle démo <select id="demoRole" style="min-height:0;padding:2px 6px;width:auto;border:0;background:transparent;font:inherit;color:inherit">${Object.entries(ROLES).filter(([k]) => this._roles.includes(k) || k === "admin").map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label>`
               : `<span class="pill" title="Connecté">${esc(this.nom || "")} · ${esc(ROLES[this.role] || "")}</span>`) +
+        (this._rafraichir ? `<button class="btn icone" type="button" id="refreshBtn" title="Rafraîchir" aria-label="Rafraîchir les données"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>` : "") +
         `<button class="btn" type="button" id="sonBtn" aria-pressed="true"></button>` +
         (DEMO ? "" : `<button class="btn" type="button" id="logoutBtn">Déconnexion</button>`) + `</div>`;
     },
     brancherBarre() {
       majBoutonSon();
+      const rb = $("#refreshBtn");
+      if (rb) rb.onclick = async () => { rb.classList.add("tourne"); rb.disabled = true;
+        try { if (DEMO) this._demo.charger(); await this.recharger(); toast("Données à jour"); } finally { setTimeout(() => { rb.classList.remove("tourne"); rb.disabled = false; }, 500); } };
       $("#sonBtn").onclick = () => { if (Son.actif && !Son.pret()) { Son.debloquer(); setTimeout(() => Son.jouer(), 60); } else { Son.actif = !Son.actif; Son.memoriser(); Son.debloquer(); if (Son.actif) setTimeout(() => Son.jouer(), 60); } majBoutonSon(); };
       if (DEMO) { const s = $("#demoRole"); s.value = this.role; s.onchange = () => { this.role = s.value; localStorage.setItem("demo-role", s.value); this._rendu?.({ nouveaux: [], role: true }); }; }
       else $("#logoutBtn").onclick = async () => { await this.sb.auth.signOut(); location.reload(); };
@@ -224,8 +238,8 @@
     // Point d'entrée d'une page équipe.
     // son : profil sonore de la page (suivi, regie, ecran, admin). L'admin a accès à toutes les pages.
     // vraieBase : la page ignore le mode démo de l'admin (page admin, pour pouvoir le couper).
-    async demarrer({ titre, roles, racine, rendu, son = "suivi", alerte = true, vraieBase = false }) {
-      this._rendu = rendu; this._roles = roles; this._alerte = alerte; Son.regler(son);
+    async demarrer({ titre, roles, racine, rendu, son = "suivi", alerte = true, vraieBase = false, rafraichir = false }) {
+      this._rendu = rendu; this._rafraichir = rafraichir; this._roles = roles; this._alerte = alerte; Son.regler(son);
       if (!SANS_BASE) {
         this.sb = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY);
         if (!vraieBase) { try { const { data } = await this.sb.rpc("mode_demo"); DEMO = data === true; } catch (e) { DEMO = false; } }
@@ -253,7 +267,11 @@
       await this.recharger();
       if (DEMO) {
         this.statut("demo");
-        setInterval(() => { this._demo.db.dons.push(this._demo.fabrique(0)); this.recharger(); }, 25000); // un don fictif toutes les 25 s
+        // Un don fictif toutes les 25 s (un seul onglet le crée), et mise à jour quand un autre onglet modifie la base démo.
+        setInterval(() => { this._demo.charger(); const t = +localStorage.getItem("demo-gen") || 0;
+          if (Date.now() - t > 24000) { localStorage.setItem("demo-gen", Date.now()); this._demo.db.dons.push(this._demo.fabrique(0)); this._demo.sauver(); }
+          this.recharger(); }, 25000);
+        addEventListener("storage", (e) => { if (e.key === "demo-db") { this._demo.charger(); this.recharger(); } });
       } else {
         this.sb.channel("equipe")
           .on("postgres_changes", { event: "*", schema: "public", table: "dons" }, () => this.planifier())
