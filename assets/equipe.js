@@ -1,0 +1,217 @@
+// Socle commun des pages équipe (suivi, régie, camembert) :
+// connexion, rôle, données en direct (Supabase Realtime + relecture de secours),
+// alerte sonore désactivable, petits utilitaires d'affichage.
+// Sans configuration Supabase (assets/config.js vide), tout tourne en MODE DÉMO.
+(() => {
+  const C = window.CONFIG || {};
+  const DEMO = !C.SUPABASE_URL || !C.SUPABASE_ANON_KEY;
+  const $ = (s, r = document) => r.querySelector(s);
+  const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const eur = (n) => new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(Math.round(+n || 0)) + " €";
+  const heure = (t) => t ? new Date(t).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : "";
+  const dateHeure = (t) => t ? new Date(t).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+  const MOYENS = { carte: "Carte", cheque: "Chèque", especes: "Espèces", virement: "Virement" };
+  const ROLES = { benevole: "Bénévole", responsable: "Responsable", regie: "Régie" };
+
+  // ---------- Toasts ----------
+  function toast(msg, err = false) {
+    let box = $(".toasts"); if (!box) { box = document.createElement("div"); box.className = "toasts"; box.setAttribute("aria-live", "polite"); document.body.append(box); }
+    const t = document.createElement("div"); t.className = "toast" + (err ? " err" : ""); t.textContent = msg; box.append(t);
+    setTimeout(() => t.remove(), err ? 6000 : 3500);
+  }
+
+  // ---------- Son ----------
+  const Son = {
+    actif: localStorage.getItem("equipe-son") !== "off",
+    ctx: null,
+    debloquer() { try { this.ctx = this.ctx || new (window.AudioContext || window.webkitAudioContext)(); if (this.ctx.state === "suspended") this.ctx.resume(); } catch (e) { /* pas de son */ } majBoutonSon(); },
+    pret() { return this.ctx && this.ctx.state === "running"; },
+    jouer() {
+      if (!this.actif || !this.pret()) return;
+      const t0 = this.ctx.currentTime;
+      [[880, 0], [1320, 0.16]].forEach(([f, d]) => {
+        const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+        o.type = "sine"; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t0 + d); g.gain.exponentialRampToValueAtTime(0.35, t0 + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.45);
+        o.connect(g).connect(this.ctx.destination); o.start(t0 + d); o.stop(t0 + d + 0.5);
+      });
+    },
+  };
+  function majBoutonSon() {
+    const b = $("#sonBtn"); if (!b) return;
+    if (Son.actif && !Son.pret()) { b.textContent = "🔈 Activer le son"; b.classList.add("primary"); }
+    else { b.textContent = Son.actif ? "🔔 Son activé" : "🔕 Son coupé"; b.classList.remove("primary"); }
+    b.setAttribute("aria-pressed", String(Son.actif));
+  }
+  document.addEventListener("pointerdown", () => Son.debloquer(), { once: true });
+
+  // ---------- Panneau de détail ----------
+  const Drawer = {
+    ouvrir(titre, corpsHtml, piedHtml) {
+      let d = $("#drawer");
+      if (!d) {
+        document.body.insertAdjacentHTML("beforeend", `<div class="dscrim" id="dscrim"></div><aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dTitle"><header><h2 id="dTitle"></h2><button class="x" type="button" aria-label="Fermer" id="dClose">×</button></header><div class="body" id="dBody"></div><footer id="dFoot"></footer></aside>`);
+        d = $("#drawer"); $("#dClose").onclick = () => Drawer.fermer(); $("#dscrim").onclick = () => Drawer.fermer();
+        document.addEventListener("keydown", (e) => { if (e.key === "Escape" && d.classList.contains("on")) Drawer.fermer(); });
+      }
+      $("#dTitle").textContent = titre; $("#dBody").innerHTML = corpsHtml; $("#dFoot").innerHTML = piedHtml || "";
+      d.classList.add("on"); $("#dscrim").classList.add("on"); setTimeout(() => $("#dClose").focus(), 50);
+    },
+    fermer() { $("#drawer")?.classList.remove("on"); $("#dscrim")?.classList.remove("on"); Drawer.onFermer?.(); },
+    ouvert() { return $("#drawer")?.classList.contains("on"); },
+  };
+
+  // ---------- Mode démo : base en mémoire qui imite les fonctions SQL ----------
+  function baseDemo() {
+    const prenoms = ["Amina", "Yassine", "Sophie", "Karim", "Léa", "Omar", "Inès", "Thomas", "Nadia", "Samir", "Fatou", "Hugo"];
+    const noms = ["Benali", "Martin", "Haddad", "Diallo", "Bernard", "Cherif", "Petit", "Mansour", "Robert", "Kaci"];
+    const pick = (a) => a[Math.floor(Math.random() * a.length)];
+    let id = 0; const now = Date.now();
+    const db = { dons: [], reglages: { objectif_eur: 700000, mode_promesses: false, nb_tables: 15 }, historique: [] };
+    const fabrique = (minutesAvant, extra = {}) => {
+      const nature = Math.random() < 0.18 ? "promesse" : "don";
+      const moyen = nature === "promesse" ? "virement" : pick(["especes", "especes", "cheque", "cheque", "carte", "virement"]);
+      const d = { id: ++id, reference: (nature === "promesse" ? "PRO-" : "DON-") + Math.random().toString(36).slice(2, 8).toUpperCase(), cree_le: new Date(now - minutesAvant * 60000).toISOString(),
+        nature, canal: "site", type_donateur: "perso", montant_eur: pick([20, 50, 50, 100, 100, 150, 200, 300, 500, 1000, 2500, 5000]), moyen,
+        paiement_en_ligne: false, table_num: 1 + Math.floor(Math.random() * 15), prenom: pick(prenoms), nom: pick(noms), telephone: "06 " + Math.floor(10000000 + Math.random() * 89999999).toString().replace(/(\d{2})(?=\d)/g, "$1 "),
+        email: "donateur" + id + "@exemple.fr", recu_fiscal: Math.random() < 0.6, statut: "a_traiter", affiche_camembert: false, date_promesse: nature === "promesse" ? "2026-12-20" : null, ...extra };
+      return d;
+    };
+    for (let i = 0; i < 22; i++) db.dons.push(fabrique(90 - i * 4, i < 8 ? { statut: "valide", valide_le: new Date(now - (60 - i * 5) * 60000).toISOString(), valide_par: "Resp. démo", affiche_camembert: i % 2 === 0 } : {}));
+    const histo = (don_id, action, apres) => db.historique.push({ id: db.historique.length + 1, le: new Date().toISOString(), don_id, qui: "Démo (" + ROLES[Equipe.role] + ")", action, apres });
+    const exiger = (roles) => { if (!roles.includes(Equipe.role)) throw new Error("Accès refusé pour le rôle " + ROLES[Equipe.role]); };
+    const rpc = {
+      modifier_don({ p_id, p }) { exiger(["benevole", "responsable", "regie"]); const d = db.dons.find((x) => x.id === p_id);
+        const map = { montant: "montant_eur", table: "table_num", recu: "recu_fiscal" };
+        for (const [k, v] of Object.entries(p)) d[map[k] || k] = k === "montant" ? +v : k === "table" ? (v === "" ? null : +v) : v;
+        d.modifie_le = new Date().toISOString(); histo(p_id, "modification", p); },
+      valider_don({ p_id }) { exiger(["responsable", "regie"]); const d = db.dons.find((x) => x.id === p_id); if (d.statut !== "a_traiter") throw new Error("Don déjà traité");
+        Object.assign(d, { statut: "valide", valide_le: new Date().toISOString(), valide_par: "Démo" }); histo(p_id, "validation"); },
+      annuler_don({ p_id, p_motif }) { exiger(["responsable", "regie"]); const d = db.dons.find((x) => x.id === p_id); Object.assign(d, { statut: "annule", affiche_camembert: false }); histo(p_id, "annulation", { motif: p_motif }); },
+      afficher_camembert({ p_id, p_oui }) { exiger(["regie"]); const d = db.dons.find((x) => x.id === p_id); if (d.statut !== "valide" || d.nature !== "don") throw new Error("Seuls les dons validés peuvent être affichés"); d.affiche_camembert = p_oui; histo(p_id, "camembert", { affiche: p_oui }); },
+      regler({ p }) { exiger(["regie"]); Object.assign(db.reglages, p); histo(null, "reglages", p); },
+      saisie_manuelle({ p }) { exiger(["regie"]); if (!p.montant) throw new Error("Montant obligatoire"); const prom = p.nature === "promesse";
+        const d = { id: ++id, reference: (prom ? "PRO-" : "MAN-") + Math.random().toString(36).slice(2, 8).toUpperCase(), cree_le: p.le || new Date().toISOString(), nature: prom ? "promesse" : "don", canal: "manuel",
+          montant_eur: +p.montant, moyen: p.moyen || null, table_num: p.table ? +p.table : null, numero_formulaire: p.numero_formulaire || null, prenom: p.prenom || null, nom: p.nom || null, email: p.email || null, telephone: p.telephone || null,
+          adresse: p.adresse || null, commentaire: p.commentaire || null, statut: prom ? "a_traiter" : "valide", valide_le: prom ? null : new Date().toISOString(), valide_par: prom ? null : "Démo", affiche_camembert: false, date_promesse: p.date_promesse || null };
+        db.dons.push(d); histo(d.id, "saisie_manuelle", p); return d.reference; },
+      camembert() { const r = db.reglages; const sel = db.dons.filter((d) => d.statut !== "annule" && ((d.nature === "don" && d.statut === "valide" && d.affiche_camembert) || (d.nature === "promesse" && r.mode_promesses)));
+        const s = (n) => sel.filter((d) => d.nature === n);
+        return { objectif: r.objectif_eur, mode_promesses: r.mode_promesses, dons_total: s("don").reduce((a, d) => a + d.montant_eur, 0), dons_nb: s("don").length,
+          promesses_total: s("promesse").reduce((a, d) => a + d.montant_eur, 0), promesses_nb: s("promesse").length, tranches: sel.map((d) => ({ montant: d.montant_eur, nature: d.nature })) }; },
+    };
+    return { db, rpc, fabrique };
+  }
+
+  // ---------- Équipe ----------
+  const Equipe = {
+    DEMO, esc, eur, heure, dateHeure, MOYENS, ROLES, toast, Drawer, Son,
+    sb: null, role: null, nom: null, dons: [], reglages: {}, connu: new Set(), _demo: null,
+    async rpc(nom, args = {}) {
+      try {
+        if (DEMO) { const r = this._demo.rpc[nom](args); await this.recharger(); return { data: r }; }
+        const { data, error } = await this.sb.rpc(nom, args);
+        if (error) throw error;
+        await this.recharger();
+        return { data };
+      } catch (e) { toast(e.message || "Erreur", true); return { error: e }; }
+    },
+    async historique(donId) {
+      if (DEMO) return this._demo.db.historique.filter((h) => h.don_id === donId).slice().reverse();
+      const { data } = await this.sb.from("historique").select("*").eq("don_id", donId).order("le", { ascending: false });
+      return data || [];
+    },
+    async camembert() {
+      if (DEMO) return this._demo.rpc.camembert();
+      const { data, error } = await this.sb.rpc("camembert"); if (error) throw error; return data;
+    },
+    statut(etat) {
+      const p = $("#livePill"); if (!p) return;
+      const t = { live: ["live", "En direct"], off: ["off", "Reconnexion…"], demo: ["demo", "Mode démo"] }[etat];
+      p.className = "pill " + t[0]; p.innerHTML = "<i></i>" + t[1];
+    },
+    async recharger() {
+      let dons, reglages;
+      if (DEMO) { dons = this._demo.db.dons.map((d) => ({ ...d })); reglages = { ...this._demo.db.reglages }; }
+      else {
+        const [a, b] = await Promise.all([this.sb.from("dons").select("*").order("cree_le"), this.sb.from("reglages").select("*").single()]);
+        if (a.error || b.error) { this.statut("off"); return; }
+        dons = a.data; reglages = b.data;
+      }
+      const nouveaux = this.connu.size ? dons.filter((d) => !this.connu.has(d.id)) : [];
+      dons.forEach((d) => this.connu.add(d.id));
+      this.dons = dons; this.reglages = reglages;
+      this._rendu?.({ nouveaux });
+      if (nouveaux.length) {
+        Son.jouer();
+        nouveaux.forEach((d) => toast(`${d.nature === "promesse" ? "Nouvelle promesse" : "Nouveau don"} : ${eur(d.montant_eur)}${d.table_num ? " · table " + d.table_num : ""}`));
+      }
+    },
+    // Regroupe les événements rapprochés (plusieurs dons dans la même seconde) en une seule relecture.
+    planifier() { clearTimeout(this._t); this._t = setTimeout(() => this.recharger(), 250); },
+    barreHtml(titre) {
+      return `<div class="bar"><h1>${esc(titre)}</h1><span class="pill" id="livePill"><i></i>Connexion…</span>` +
+        (DEMO ? `<label class="pill demo">Rôle démo <select id="demoRole" style="min-height:0;padding:2px 6px;width:auto;border:0;background:transparent;font:inherit;color:inherit">${Object.entries(ROLES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label>`
+              : `<span class="pill" title="Connecté">${esc(this.nom || "")} · ${esc(ROLES[this.role] || "")}</span>`) +
+        `<button class="btn" type="button" id="sonBtn" aria-pressed="true"></button>` +
+        (DEMO ? "" : `<button class="btn" type="button" id="logoutBtn">Déconnexion</button>`) + `</div>`;
+    },
+    brancherBarre() {
+      majBoutonSon();
+      $("#sonBtn").onclick = () => { if (Son.actif && !Son.pret()) { Son.debloquer(); Son.jouer(); } else { Son.actif = !Son.actif; localStorage.setItem("equipe-son", Son.actif ? "on" : "off"); Son.debloquer(); } majBoutonSon(); };
+      if (DEMO) { const s = $("#demoRole"); s.value = this.role; s.onchange = () => { this.role = s.value; localStorage.setItem("demo-role", s.value); this._rendu?.({ nouveaux: [], role: true }); }; }
+      else $("#logoutBtn").onclick = async () => { await this.sb.auth.signOut(); location.reload(); };
+    },
+    async connexion(racine) {
+      return new Promise((resolve) => {
+        racine.innerHTML = `<div class="card login"><h1>Espace équipe</h1><p class="muted">Connectez-vous avec le compte qui vous a été remis.</p>
+          <form id="loginF"><div><label class="f" for="lmail">E-mail</label><input id="lmail" type="email" autocomplete="username" required></div>
+          <div><label class="f" for="lpass">Mot de passe</label><input id="lpass" type="password" autocomplete="current-password" required></div>
+          <div class="err" id="lerr" aria-live="polite"></div><button class="btn primary" type="submit">Se connecter</button></form></div>`;
+        $("#loginF").onsubmit = async (e) => {
+          e.preventDefault(); $("#lerr").textContent = "";
+          const { error } = await this.sb.auth.signInWithPassword({ email: $("#lmail").value.trim(), password: $("#lpass").value });
+          if (error) { $("#lerr").textContent = "E-mail ou mot de passe incorrect."; return; }
+          resolve();
+        };
+      });
+    },
+    // Point d'entrée d'une page équipe.
+    async demarrer({ titre, roles, racine, rendu }) {
+      this._rendu = rendu;
+      if (DEMO) {
+        this._demo = baseDemo();
+        this.role = roles.includes(localStorage.getItem("demo-role")) ? localStorage.getItem("demo-role") : roles[roles.length - 1];
+        this.nom = "Démo";
+      } else {
+        this.sb = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY);
+        let { data: { session } } = await this.sb.auth.getSession();
+        if (!session) { await this.connexion(racine); }
+        const [{ data: role }, { data: prof }] = await Promise.all([this.sb.rpc("mon_role"), this.sb.from("profils").select("nom").maybeSingle()]);
+        this.role = role; this.nom = prof?.nom || "";
+        if (!role || !roles.includes(role)) {
+          racine.innerHTML = `<div class="card login"><h1>Accès refusé</h1><p class="muted">Votre compte n'a pas accès à cette page (${esc(ROLES[role] || "aucun rôle")}). Demandez à la régie.</p><button class="btn" id="lo2">Changer de compte</button></div>`;
+          $("#lo2").onclick = async () => { await this.sb.auth.signOut(); location.reload(); };
+          return false;
+        }
+      }
+      racine.innerHTML = this.barreHtml(titre) + `<div id="contenu"></div>`;
+      this.brancherBarre();
+      await this.recharger();
+      if (DEMO) {
+        this.statut("demo");
+        setInterval(() => { this._demo.db.dons.push(this._demo.fabrique(0)); this.recharger(); }, 25000); // un don fictif toutes les 25 s
+      } else {
+        this.sb.channel("equipe")
+          .on("postgres_changes", { event: "*", schema: "public", table: "dons" }, () => this.planifier())
+          .on("postgres_changes", { event: "*", schema: "public", table: "reglages" }, () => this.planifier())
+          .subscribe((s) => { this.statut(s === "SUBSCRIBED" ? "live" : "off"); if (s === "SUBSCRIBED") this.recharger(); });
+        setInterval(() => this.recharger(), (C.RELECTURE_SECONDES || 30) * 1000);
+        addEventListener("online", () => this.recharger());
+        document.addEventListener("visibilitychange", () => { if (!document.hidden) this.recharger(); });
+      }
+      return true;
+    },
+  };
+  window.Equipe = Equipe;
+})();

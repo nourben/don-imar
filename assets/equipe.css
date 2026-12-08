@@ -1,0 +1,54 @@
+/* Pages équipe : suivi, régie, camembert */
+:root{color-scheme:light;--bg:#f5f7fb;--card:#fff;--ink:#16201a;--mute:#5d6a62;--line:#e3e6e1;--blue:#014b94;--soft:#eaf1fa;--ok:#1d7a46;--okbg:#e5f4ea;--warn:#8a5a00;--warnbg:#fff4d6;--err:#b3261e;--errbg:#fbe9e7}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:18px 18px 60px}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-bottom:18px}
+.bar h1{font:800 26px/1.1 Outfit,sans-serif;margin:0;flex:1 1 auto}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:5px 11px;font:600 13px Inter,sans-serif;background:var(--soft);color:var(--blue);white-space:nowrap}
+.pill i{width:8px;height:8px;border-radius:50%;background:currentColor;font-style:normal}
+.pill.live{background:var(--okbg);color:var(--ok)}.pill.off{background:var(--errbg);color:var(--err)}.pill.demo{background:var(--warnbg);color:var(--warn)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:600 14px Inter,sans-serif;padding:0 14px;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:#c9d2db}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn.danger{color:var(--err)}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.btn:focus-visible,.row:focus-visible{outline:3px solid color-mix(in srgb,var(--blue) 40%,transparent);outline-offset:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.muted{color:var(--mute)}
+.empty{text-align:center;color:var(--mute);padding:40px 10px}
+select,input,textarea{font:15px Inter,sans-serif;color:var(--ink);border:1.5px solid var(--line);border-radius:10px;padding:9px 11px;background:#fff;min-height:42px;width:100%}
+textarea{min-height:70px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:3px solid color-mix(in srgb,var(--blue) 25%,transparent);border-color:var(--blue)}
+label.f{display:block;font-weight:600;font-size:13px;margin-bottom:4px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+.tag{display:inline-block;border-radius:7px;padding:2px 8px;font:600 12px Inter,sans-serif;background:var(--soft);color:var(--blue);white-space:nowrap}
+.tag.especes{background:#e9f6ec;color:#1d7a46}.tag.cheque{background:#f1ecfb;color:#5b3aa6}.tag.virement{background:#fff1e0;color:#9a4d00}.tag.carte{background:#e8f1fb;color:#014b94}.tag.promesse{background:#fde8f0;color:#a2245a}.tag.manuel{background:#eee;color:#444}
+.amt{font:800 18px Outfit,sans-serif;white-space:nowrap}
+/* Connexion */
+.login{max-width:380px;margin:12vh auto;padding:26px}
+.login h1{font:800 24px Outfit,sans-serif;margin:0 0 4px}
+.login form{display:grid;gap:12px;margin-top:16px}
+.login .err{color:var(--err);font-size:14px;min-height:20px}
+/* Panneau latéral de détail */
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(480px,100%);background:#fff;z-index:50;box-shadow:-10px 0 40px rgba(0,0,0,.18);transform:translateX(105%);transition:transform .22s ease;display:flex;flex-direction:column}
+.drawer.on{transform:none}
+.drawer header{display:flex;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid var(--line)}
+.drawer header h2{font:800 20px Outfit,sans-serif;margin:0;flex:1}
+.drawer .body{padding:16px 18px;overflow-y:auto;flex:1;display:grid;gap:12px;align-content:start}
+.drawer footer{display:flex;flex-wrap:wrap;gap:8px;padding:14px 18px;border-top:1px solid var(--line)}
+.drawer footer .btn{flex:1}
+.dscrim{position:fixed;inset:0;background:rgba(14,22,17,.35);z-index:49;display:none}.dscrim.on{display:block}
+.x{border:0;background:var(--soft);width:40px;height:40px;border-radius:50%;font-size:20px;cursor:pointer}
+.histo{font-size:13px;color:var(--mute);border-top:1px dashed var(--line);padding-top:10px}
+.histo div{margin:3px 0}
+/* Toast */
+.toasts{position:fixed;bottom:16px;right:16px;display:grid;gap:8px;z-index:60}
+.toast{background:#16201a;color:#fff;border-radius:12px;padding:10px 14px;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.25);animation:tin .2s ease-out}
+.toast.err{background:var(--err)}
+@keyframes tin{from{transform:translateY(10px);opacity:0}}
+.flash{animation:flash 2.5s ease-out}
+@keyframes flash{0%,30%{background:#fff7cc}100%{background:transparent}}
+@media(max-width:600px){.grid2{grid-template-columns:1fr}.wrap{padding-top:66px}}
+@media(prefers-reduced-motion:reduce){.drawer{transition:none}.flash,.toast{animation:none}}
