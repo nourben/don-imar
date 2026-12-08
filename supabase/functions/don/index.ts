@@ -11,13 +11,15 @@ Deno.serve(async (req) => {
   try { d = await req.json(); } catch { return json({ erreur: "json" }, 400); }
 
   const montant = Number(d.montant);
-  if (!UUID.test(String(d.client_id)) || !(montant > 0 && montant <= 1_000_000) ||
+  const promesse = d.nature === "promesse";
+  if (!UUID.test(String(d.client_id)) || !(montant > 0 && montant <= 10_000_000) ||
       !["perso", "pro", "asso"].includes(String(d.type)) ||
-      !["carte", "cheque", "especes", "virement"].includes(String(d.moyen)) ||
+      (!promesse && !["carte", "cheque", "especes", "virement"].includes(String(d.moyen))) ||
+      (promesse && !/^\d{4}-\d{2}-\d{2}$/.test(String(d.date_promesse))) ||
       !d.prenom || !d.nom || !d.email || !d.telephone) {
     return json({ erreur: "champs" }, 400);
   }
-  const enLigne = d.moyen === "carte" && d.en_ligne === true;
+  const enLigne = !promesse && d.moyen === "carte" && d.en_ligne === true;
 
   const { data: reference, error } = await db.rpc("enregistrer_don", { d: { ...d, en_ligne: enLigne } });
   if (error || !reference) { console.error(error); return json({ erreur: "base" }, 500); }
@@ -27,7 +29,7 @@ Deno.serve(async (req) => {
   // Paiement en ligne. Renvoi du même don : on réutilise la tentative en cours si elle a moins de 25 min.
   const { data: don } = await db.from("dons").select("id, statut, montant_eur").eq("reference", reference).single();
   if (!don) return json({ reference, erreur_paiement: true });
-  if (don.statut === "encaisse") return json({ reference, deja_paye: true });
+  if (don.statut === "valide") return json({ reference, deja_paye: true });
   const { data: enCours } = await db.from("paiements").select("url")
     .eq("don_id", don.id).eq("statut", "PENDING")
     .gte("cree_le", new Date(Date.now() - 25 * 60e3).toISOString())

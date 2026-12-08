@@ -41,15 +41,8 @@ export const lireCheckout = (id: string) => sumup(`/checkouts/${encodeURICompone
 // Source de vérité : on relit toujours le statut chez SumUp avant d'écrire.
 export async function synchroniser(checkoutId: string) {
   const c = await lireCheckout(checkoutId);
-  const { data: p, error } = await db.from("paiements")
-    .update({ statut: c.status }).eq("checkout_id", checkoutId).select("don_id").single();
+  const { error } = await db.rpc("paiement_confirme", { p_checkout_id: checkoutId, p_statut: c.status });
   if (error) throw error;
-  if (c.status === "PAID") {
-    const { error: e2 } = await db.from("dons")
-      .update({ statut: "encaisse", encaisse_le: new Date().toISOString(), encaisse_par: "SumUp en ligne" })
-      .eq("id", p.don_id).eq("statut", "promesse"); // ne touche jamais un don déjà encaissé ou annulé
-    if (e2) throw e2;
-  }
   return c.status as string;
 }
 
