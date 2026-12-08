@@ -7,7 +7,7 @@
 -- les droits et gardent un historique.
 -- =====================================================================
 
-create extension if not exists pgcrypto;
+-- Aucune extension requise : gen_random_uuid() est fournie par PostgreSQL (13+).
 
 -- ---------- Réglages (une seule ligne) ----------
 create table if not exists public.reglages (
@@ -171,9 +171,18 @@ begin
   return coalesce(mon_nom(), r);
 end $$;
 
+-- Référence lisible (DON-3F9A2C) tirée au hasard, en évitant une référence déjà prise.
+-- Sans pgcrypto (sur Supabase elle est dans le schéma « extensions », hors du chemin des fonctions).
 create or replace function public._nouvelle_ref(prefixe text) returns text
-language sql volatile as
-$$ select prefixe || '-' || upper(substr(encode(gen_random_bytes(4),'hex'),1,6)) $$;
+language plpgsql volatile set search_path = public as $$
+declare r text;
+begin
+  loop
+    r := prefixe || '-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 6));
+    exit when not exists (select 1 from dons where reference = r);
+  end loop;
+  return r;
+end $$;
 
 -- =====================================================================
 -- 1. Site public
