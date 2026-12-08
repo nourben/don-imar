@@ -168,6 +168,7 @@
       <dt>Donateur</dt><dd>${esc([d.prenom, d.nom].filter(Boolean).join(" ") || "—")}</dd>
       <dt>Téléphone</dt><dd>${d.telephone ? `<a href="tel:${esc(d.telephone.replace(/\s/g, ""))}">${esc(d.telephone)}</a>` : "—"}</dd>
       <dt>E-mail</dt><dd>${esc(d.email || "—")}</dd>
+      <dt>Newsletter</dt><dd>${d.newsletter ? "Oui" + (d.newsletter_le ? " (accord le " + dateHeure(d.newsletter_le) + ")" : "") : "Non"}</dd>
       ${d.recu_fiscal ? `<dt>Adresse</dt><dd>${esc([d.adresse, d.code_postal, d.ville].filter(Boolean).join(", ") || "—")}</dd>` : ""}
       ${d.numero_formulaire ? `<dt>Formulaire n°</dt><dd>${esc(d.numero_formulaire)}</dd>` : ""}
       ${d.commentaire ? `<dt>Commentaire</dt><dd>${esc(d.commentaire)}</dd>` : ""}

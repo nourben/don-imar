@@ -137,6 +137,8 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 .recapbox .tblrow{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)}
 .recapbox .tblrow b{font-size:20px}
 .recuwrap{margin-top:14px}
+.nlwrap{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
+.nlmention{font-size:12px;line-height:1.45;color:var(--mute);margin:4px 0 0}.nlmention a{color:inherit}
 .prombox{margin-top:18px;display:grid;gap:10px;text-align:left}
 .prombtn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:50px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:600 15px Inter,sans-serif;cursor:pointer;padding:0 14px}
 .prombtn svg{width:20px;height:20px;color:var(--olive);flex:none}
@@ -221,6 +223,8 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 <div class="field"><label for="ville">Ville <i>*</i></label><input id="ville" autocomplete="off"><div class="msg">Indiquez la ville.</div></div>
 </div>
 </div>
+<div class="nlwrap"><label class="switch"><input type="checkbox" id="newsletter"><div><b>Je souhaite recevoir la newsletter d'IMAR-ONG</b><span>Nouvelles de nos actions et appels à dons, par e-mail. Facultatif, sans effet sur votre don.</span></div></label>
+<p class="nlmention">En cochant cette case, vous acceptez qu'IMAR-ONG utilise votre adresse e-mail pour vous envoyer sa newsletter. Vous pouvez vous désinscrire à tout moment grâce au lien présent dans chaque envoi, ou en nous écrivant. Votre adresse n'est jamais vendue ni cédée. <a href="confidentialite.html#newsletter" target="_blank" rel="noopener">En savoir plus</a></p></div>
 </section>
 <p class="legal" id="legal"></p>
 <div class="recapbox" aria-live="polite"><div><span>Montant de votre don</span><b id="barAmt">—</b></div><small id="barReal">Indiquez un montant</small><div class="tblrow"><span>Votre table</span><b id="barTbl">—</b></div></div>
@@ -290,7 +294,7 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 
 <script src="assets/config.js"></script>
 <script>
-const APP_VERSION="20261208185519";
+const APP_VERSION="20261208185637";
 {
 const TYPES={
  perso:{rate:.66,label:"Particulier",sub:"Grâce à la réduction d'impôt de 66 %, votre don vous coûte trois fois moins.",
@@ -415,7 +419,7 @@ const uuid=()=>crypto.randomUUID?crypto.randomUUID():"10000000-1000-4000-8000-10
 function charge(){const o=isOrg(),v=id=>$(id).value.trim(),recu=$("recu").checked;
  return {client_id:st.cid,nature:PROM?"promesse":"don",type:st.type,montant:st.amount,moyen:PROM?"virement":st.pay,en_ligne:false,
   table:st.table,date_promesse:PROM?$("datev").value:null,raison_sociale:o?v("org"):null,siret:o?v("siret"):null,
-  prenom:v("prenom"),nom:v("nom"),telephone:v("tel"),email:v("mail"),recu,adresse:recu?v("rue"):null,code_postal:recu?v("cp"):null,ville:recu?v("ville"):null}}
+  prenom:v("prenom"),nom:v("nom"),telephone:v("tel"),email:v("mail"),recu,adresse:recu?v("rue"):null,code_postal:recu?v("cp"):null,ville:recu?v("ville"):null,newsletter:$("newsletter").checked}}
 
 async function submit(e){
  if(e)e.preventDefault();

@@ -46,6 +46,8 @@ create table if not exists public.dons (
   numero_formulaire text,                      -- n° du formulaire papier (saisie manuelle)
   date_promesse  date,                         -- promesse : date prévue du virement
   rappel_mail    boolean not null default false,
+  newsletter     boolean not null default false,  -- consentement explicite (case non pré-cochée)
+  newsletter_le  timestamptz,                     -- date du consentement (preuve RGPD)
   raison_sociale text, siret text,
   prenom text, nom text, telephone text, email text,
   recu_fiscal    boolean not null default false,
@@ -86,6 +88,8 @@ create table if not exists public.paiements (
 alter table public.reglages add column if not exists mode_demo boolean not null default false;
 alter table public.reglages add column if not exists dernier_rapprochement timestamptz;
 alter table public.reglages add column if not exists son_ecran boolean not null default true;
+alter table public.dons add column if not exists newsletter boolean not null default false;
+alter table public.dons add column if not exists newsletter_le timestamptz;
 alter table public.dons add column if not exists annule_le timestamptz;
 alter table public.dons add column if not exists annule_par text;
 alter table public.dons add column if not exists motif_annulation text;
@@ -258,7 +262,7 @@ begin
   insert into dons (client_id, reference, nature, canal, type_donateur, montant_eur, moyen,
                     paiement_en_ligne, table_num, date_promesse, rappel_mail,
                     raison_sociale, siret, prenom, nom, telephone, email,
-                    recu_fiscal, adresse, code_postal, ville)
+                    recu_fiscal, adresse, code_postal, ville, newsletter, newsletter_le)
   values (v_cid,
           _nouvelle_ref(case when v_nature = 'promesse' then 'PRO' else 'DON' end),
           v_nature, 'site', v_type, v_montant, v_moyen, v_en_ligne,
@@ -267,7 +271,8 @@ begin
           case when v_type <> 'perso' then _txt(d,'raison_sociale',200) end, case when v_type <> 'perso' then _txt(d,'siret',20) end,
           _txt(d,'prenom'), _txt(d,'nom'), _txt(d,'telephone',30), lower(_txt(d,'email',200)),
           coalesce((d->>'recu')::boolean,false),
-          _txt(d,'adresse',200), _txt(d,'code_postal',10), _txt(d,'ville'))
+          _txt(d,'adresse',200), _txt(d,'code_postal',10), _txt(d,'ville'),
+          coalesce((d->>'newsletter')::boolean,false), case when coalesce((d->>'newsletter')::boolean,false) then now() end)
   on conflict (client_id) do nothing
   returning id, reference into v_id, ref;
 
