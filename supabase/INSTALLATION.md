@@ -13,6 +13,7 @@
 3. **Fonction `admin-compte`** (pour créer les comptes depuis la page admin) :
    Edge Functions › Deploy a new function › Via Editor, nom exact `admin-compte`,
    coller `supabase/functions/admin-compte/index.ts`, Deploy.
+   Elle sert aussi à changer un mot de passe et à supprimer un membre. Après une mise à jour du fichier, recoller le code et redéployer.
    Aucun secret à saisir : Supabase fournit lui-même l'URL et la clé secrète à la fonction.
    (En ligne de commande : `supabase functions deploy admin-compte`.)
 

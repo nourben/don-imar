@@ -12,6 +12,11 @@
 .side a[aria-current=page] svg{color:#014b94}
 .side a[aria-current=page]::before{content:"";position:absolute;left:-12px;top:8px;bottom:8px;width:4px;border-radius:0 4px 4px 0;background:#014b94}
 .side a:focus-visible{outline:3px solid color-mix(in srgb,#014b94 40%,transparent);outline-offset:1px}
+/* Promesse de don : couleur des promesses du grand écran (#d98a00) ; texte un ton plus foncé pour rester lisible */
+.side a.k-promesse{color:#9a5c00}.side a.k-promesse svg{color:#d98a00}
+.side a.k-promesse:hover{background:#fff4e2}
+.side a.k-promesse[aria-current=page]{background:#fff1dc;color:#8a5200}.side a.k-promesse[aria-current=page] svg{color:#d98a00}
+.side a.k-promesse[aria-current=page]::before{background:#d98a00}
 .side .lock{margin-left:auto;font-size:11px;color:#8a958e}
 .burger{display:none;position:fixed;top:12px;left:12px;z-index:31;width:44px;height:44px;border-radius:12px;border:0;background:rgba(255,255,255,.95);box-shadow:0 2px 8px rgba(0,0,0,.18);cursor:pointer;align-items:center;justify-content:center}
 .burger svg{width:22px;height:22px;color:#014b94}

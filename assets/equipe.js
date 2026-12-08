@@ -17,6 +17,13 @@
   // Cycle de vie d'un don (voir supabase/schema.sql)
   const ETATS = { enregistre: "Enregistré", valide_benevole: "Validé bénévole", valide_final: "Validé (final)", saisie_regie: "Saisie régie", affiche: "Affiché", annule: "Supprimé" };
 
+  // ---------- Identifiants sans e-mail ----------
+  // Un membre sans e-mail se connecte avec un identifiant : côté Supabase, c'est l'adresse interne
+  // identifiant@DOMAINE_IDENTIFIANT (aucun e-mail n'y est envoyé). Même domaine que la fonction admin-compte.
+  const DOMAINE_IDENTIFIANT = "equipe.gala-imar.pages.dev";
+  const versEmail = (v) => { v = String(v || "").trim().toLowerCase(); return v.includes("@") ? v : `${v}@${DOMAINE_IDENTIFIANT}`; };
+  const identifiant = (email) => String(email || "").endsWith("@" + DOMAINE_IDENTIFIANT) ? email.slice(0, -DOMAINE_IDENTIFIANT.length - 1) : email;
+
   // ---------- Toasts ----------
   function toast(msg, err = false) {
     let box = $(".toasts"); if (!box) { box = document.createElement("div"); box.className = "toasts"; box.setAttribute("aria-live", "polite"); document.body.append(box); }
@@ -167,7 +174,7 @@
 
   // ---------- Équipe ----------
   const Equipe = {
-    DEMO, esc, eur, heure, dateHeure, MOYENS, ROLES, ETATS, toast, Drawer, Son,
+    DEMO, esc, eur, heure, dateHeure, MOYENS, ROLES, ETATS, toast, Drawer, Son, versEmail, identifiant,
     sb: null, role: null, nom: null, dons: [], reglages: {}, connu: new Set(), _demo: null,
     async rpc(nom, args = {}) {
       try {
@@ -231,13 +238,13 @@
     async connexion(racine) {
       return new Promise((resolve) => {
         racine.innerHTML = `<div class="card login"><h1>Espace équipe</h1><p class="muted">Connectez-vous avec le compte qui vous a été remis.</p>
-          <form id="loginF"><div><label class="f" for="lmail">E-mail</label><input id="lmail" type="email" autocomplete="username" required></div>
+          <form id="loginF"><div><label class="f" for="lmail">E-mail ou identifiant</label><input id="lmail" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
           <div><label class="f" for="lpass">Mot de passe</label><input id="lpass" type="password" autocomplete="current-password" required></div>
           <div class="err" id="lerr" aria-live="polite"></div><button class="btn primary" type="submit">Se connecter</button></form></div>`;
         $("#loginF").onsubmit = async (e) => {
           e.preventDefault(); $("#lerr").textContent = "";
-          const { error } = await this.sb.auth.signInWithPassword({ email: $("#lmail").value.trim(), password: $("#lpass").value });
-          if (error) { $("#lerr").textContent = "E-mail ou mot de passe incorrect."; return; }
+          const { error } = await this.sb.auth.signInWithPassword({ email: versEmail($("#lmail").value), password: $("#lpass").value });
+          if (error) { $("#lerr").textContent = "Identifiant ou mot de passe incorrect."; return; }
           resolve();
         };
       });
@@ -263,6 +270,7 @@
         if (!session) { await this.connexion(racine); }
         const [{ data: role }, { data: prof }] = await Promise.all([this.sb.rpc("mon_role"), this.sb.from("profils").select("nom").maybeSingle()]);
         this.role = role; this.nom = prof?.nom || "";
+        this._uid = (await this.sb.auth.getSession()).data.session?.user?.id || null;
         if (!role || !permis(role)) {
           racine.innerHTML = `<div class="card login"><h1>Accès refusé</h1><p class="muted">Votre compte n'a pas accès à cette page (${esc(ROLES[role] || "aucun rôle")}). Demandez à la régie.</p><button class="btn" id="lo2">Changer de compte</button></div>`;
           $("#lo2").onclick = async () => { await this.sb.auth.signOut(); location.reload(); };

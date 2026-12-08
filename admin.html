@@ -103,11 +103,11 @@
         <p class="muted" style="font-size:13px"><b>Bénévole</b> : suivi des tables, valide les demandes traitées · <b>Responsable</b> : comme un bénévole + validation finale, suppression, page régie (saisie manuelle, grand écran) et alertes carte en ligne · <b>Régie</b> : comme un responsable, sans les alertes · <b>Admin</b> : tout, plus cette page.</p>
         <details class="ajout" id="ajout"><summary class="btn primary">＋ Ajouter un compte</summary>
           <form id="ajoutF" class="ajoutf" autocomplete="off">
-            <div><label class="f" for="a_email">E-mail</label><input id="a_email" type="email" required></div>
+            <div><label class="f" for="a_email">E-mail ou identifiant</label><input id="a_email" type="text" required autocapitalize="none" spellcheck="false" placeholder="prenom@exemple.fr ou fatima.b"></div>
             <div><label class="f" for="a_mdp">Mot de passe (8 caractères min.)</label><div style="display:flex;gap:6px"><input id="a_mdp" required minlength="8" autocomplete="new-password"><button class="btn" type="button" id="a_gen" title="Générer un mot de passe">Générer</button></div></div>
             <div><label class="f" for="a_nom">Nom affiché</label><input id="a_nom" required maxlength="80" placeholder="Prénom"></div>
             <div><label class="f" for="a_role">Rôle</label><select id="a_role">${Object.entries(E.ROLES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></div>
-            <div class="plein"><button class="btn primary" type="submit">Créer le compte</button> <span class="muted" style="font-size:13px">Le compte est confirmé tout de suite : transmettez l'e-mail et le mot de passe à la personne.</span></div>
+            <div class="plein"><button class="btn primary" type="submit">Créer le compte</button> <span class="muted" style="font-size:13px">Le compte est confirmé tout de suite : transmettez l'e-mail (ou l'identifiant) et le mot de passe à la personne. Sans e-mail, choisissez un identifiant de 3 à 30 caractères (lettres, chiffres, point, tiret) : il sert à se connecter.</span></div>
           </form></details>
         <div id="comptes" class="muted">—</div>`)}
     </div>`;
@@ -119,7 +119,8 @@
     c.querySelector("#toutRed").onclick = () => c.querySelectorAll(".rub").forEach((d) => { d.open = false; });
     // (attribut data-pg : « data-page » existe déjà sur <body>, un clic n'importe où vidait la liste)
     c.querySelector("#comptes").addEventListener("click", (e) => { const b = e.target.closest("[data-pg]"); if (b && !b.disabled) { pageComptes = +b.dataset.pg; afficherComptes(); }
-      const m = e.target.closest("[data-mdp]"); if (m) nouveauMdp(m.dataset.mdp, m.dataset.email); });
+      const m = e.target.closest("[data-mdp]"); if (m) nouveauMdp(m.dataset.mdp, m.dataset.email);
+      const sp = e.target.closest("[data-suppr]"); if (sp && !sp.disabled) supprimerCompte(sp.dataset.suppr, sp.dataset.email); });
     const maj = () => {
       const ok = c.querySelector("#confirm").value.trim() === PHRASE && E.role === "admin";
       c.querySelector("#goBtn").disabled = !ok;
@@ -156,9 +157,12 @@
       c.querySelector("#a_mdp").value = genMdp(); };
     c.querySelector("#ajoutF").onsubmit = async (e) => {
       e.preventDefault(); const f = e.target, btn = f.querySelector("[type=submit]");
-      const corps = { email: f.querySelector("#a_email").value.trim(), mot_de_passe: f.querySelector("#a_mdp").value, nom: f.querySelector("#a_nom").value.trim(), role: f.querySelector("#a_role").value };
+      const saisi = f.querySelector("#a_email").value.trim().toLowerCase();
+      if (!saisi.includes("@") && !/^[a-z0-9][a-z0-9._-]{2,29}$/.test(saisi)) { E.toast("Identifiant : 3 à 30 caractères (lettres, chiffres, point, tiret), ou une adresse e-mail", true); return; }
+      if (saisi.includes("@") && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(saisi)) { E.toast("Adresse e-mail invalide", true); return; }
+      const corps = { email: saisi, mot_de_passe: f.querySelector("#a_mdp").value, nom: f.querySelector("#a_nom").value.trim(), role: f.querySelector("#a_role").value };
       btn.disabled = true;
-      try { await creerCompte(corps); E.toast(`Compte créé : ${corps.email} (${E.ROLES[corps.role]})`); f.reset(); c.querySelector("#ajout").open = false; comptes(); }
+      try { await creerCompte(corps); E.toast(`Compte créé : ${corps.email.includes("@") ? corps.email : "identifiant " + corps.email} (${E.ROLES[corps.role]})`); f.reset(); c.querySelector("#ajout").open = false; comptes(); }
       catch (err) { E.toast(err.message, true); }
       finally { btn.disabled = false; }
     };
@@ -187,11 +191,26 @@
     };
   }
 
+  const moiId = () => E.DEMO ? null : E._uid;
+  // Supprimer un membre : confirmation dans la fenêtre, puis fonction serveur (le compte et son rôle disparaissent ; l'historique garde son nom).
+  function supprimerCompte(userId, qui) {
+    if (E.role !== "admin") { E.toast("Réservé à l'administrateur", true); return; }
+    E.Drawer.ouvrir("Supprimer un membre", `<div class="suppr" style="border-radius:14px;padding:12px 14px;background:var(--errbg);color:#7a1d16"><b>Supprimer le compte « ${esc(qui)} » ?</b><p style="margin:6px 0 0">La personne ne pourra plus se connecter. Les dons qu'elle a traités restent inchangés, avec son nom dans l'historique. Cette action est définitive.</p></div>`,
+      `<button class="btn danger" id="supOk" style="background:var(--err);color:#fff;border-color:var(--err)">🗑 Supprimer définitivement</button><button class="btn" id="supNon">Retour</button>`);
+    document.getElementById("supNon").onclick = () => E.Drawer.fermer();
+    document.getElementById("supOk").onclick = async (e) => { e.target.disabled = true;
+      try {
+        if (E.DEMO) { const db = E._demo.db; db.comptes = db.comptes.filter((x) => x.user_id !== userId); }
+        else await appelAdmin({ action: "supprimer", user_id: userId });
+        E.toast(`Compte « ${qui} » supprimé`); E.Drawer.fermer(); comptes();
+      } catch (err) { E.toast(err.message, true); e.target.disabled = false; } };
+  }
+
   // Création d'un compte : fonction serveur « admin-compte » (elle seule peut créer un utilisateur Supabase).
   async function creerCompte(corps) {
     if (E.role !== "admin") throw new Error("Réservé à l'administrateur");
-    if (E.DEMO) { const db = E._demo.db; if (db.comptes.some((x) => x.email === corps.email)) throw new Error("Un compte existe déjà avec cet e-mail");
-      db.comptes.push({ user_id: "demo-" + Date.now(), email: corps.email, nom: corps.nom, role: corps.role, cree_le: new Date().toISOString(), derniere_connexion: null }); return; }
+    if (E.DEMO) { const db = E._demo.db, em = E.versEmail(corps.email); if (db.comptes.some((x) => x.email === em)) throw new Error("Un compte existe déjà avec cet e-mail ou cet identifiant");
+      db.comptes.push({ user_id: "demo-" + Date.now(), email: em, nom: corps.nom, role: corps.role, cree_le: new Date().toISOString(), derniere_connexion: null }); return; }
     return appelAdmin(corps);
   }
   async function appelAdmin(corps) {
@@ -228,11 +247,11 @@
     const opts = (r) => [["", "— aucun accès —"], ...Object.entries(E.ROLES)].map(([k, v]) => `<option value="${k}"${(r || "") === k ? " selected" : ""}>${v}</option>`).join("");
     el.className = "";
     el.innerHTML = !tous.length ? '<p class="muted">Aucun compte : créez-les dans Supabase › Authentication › Users.</p>' :
-      `<table class="comptes"><thead><tr><th>E-mail</th><th>Nom affiché</th><th>Rôle</th><th></th></tr></thead><tbody>${l.map((x) => `<tr>
-        <td>${esc(x.email || "—")}${x.role ? "" : '<span class="neuf">sans rôle</span>'}<div class="muted" style="font-size:12px">${x.derniere_connexion ? "dernière connexion " + dateHeure(x.derniere_connexion) : "jamais connecté"}</div></td>
+      `<table class="comptes"><thead><tr><th>E-mail ou identifiant</th><th>Nom affiché</th><th>Rôle</th><th></th></tr></thead><tbody>${l.map((x) => `<tr>
+        <td>${x.email && E.identifiant(x.email) !== x.email ? `👤 <b>${esc(E.identifiant(x.email))}</b> <span class="muted" style="font-size:12px">(identifiant)</span>` : esc(x.email || "—")}${x.role ? "" : '<span class="neuf">sans rôle</span>'}<div class="muted" style="font-size:12px">${x.derniere_connexion ? "dernière connexion " + dateHeure(x.derniere_connexion) : "jamais connecté"}</div></td>
         <td><input value="${esc(x.nom || "")}" placeholder="Prénom" aria-label="Nom affiché pour ${esc(x.email)}"></td>
         <td><select aria-label="Rôle de ${esc(x.email)}">${opts(x.role)}</select></td>
-        <td style="white-space:nowrap"><button class="btn primary" type="button" data-save="${esc(x.user_id)}">Enregistrer</button> <button class="btn" type="button" data-mdp="${esc(x.user_id)}" data-email="${esc(x.email || "")}" title="Générer un nouveau mot de passe">🔑 Mot de passe</button></td></tr>`).join("")}</tbody></table>` +
+        <td style="white-space:nowrap"><button class="btn primary" type="button" data-save="${esc(x.user_id)}">Enregistrer</button> <button class="btn" type="button" data-mdp="${esc(x.user_id)}" data-email="${esc(E.identifiant(x.email || ""))}" title="Générer un nouveau mot de passe">🔑 Mot de passe</button> <button class="btn danger" type="button" data-suppr="${esc(x.user_id)}" data-email="${esc(E.identifiant(x.email || ""))}" title="Supprimer ce membre"${x.user_id === moiId() ? " disabled" : ""}>🗑</button></td></tr>`).join("")}</tbody></table>` +
       (nbPages > 1 ? `<nav class="pages" aria-label="Pages des comptes"><button class="btn" type="button" data-pg="${pageComptes - 1}"${pageComptes ? "" : " disabled"}>‹ Précédent</button>
         <span class="muted">Page ${pageComptes + 1} / ${nbPages} · ${tous.length} comptes</span>
         <button class="btn" type="button" data-pg="${pageComptes + 1}"${pageComptes < nbPages - 1 ? "" : " disabled"}>Suivant ›</button></nav>` : "");

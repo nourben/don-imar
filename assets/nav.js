@@ -30,7 +30,7 @@
   nav.className = "side"; nav.id = "side"; nav.setAttribute("aria-label", "Pages du site");
   nav.innerHTML = `<div class="brand"><img src="logo.png" alt="IMAR-ONG"><span>Soirée de solidarité Gaza</span></div>` +
     PAGES.map(p => p.grp ? `<div class="grp">${p.grp}</div>` :
-      `<a href="${p.href}"${p.k === courante ? ' aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true">${ic[p.k]}</svg>${p.t}${p.lock ? '<span class="lock" title="Accès réservé">🔒</span>' : ""}</a>`).join("");
+      `<a href="${p.href}" class="k-${p.k}"${p.k === courante ? ' aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true">${ic[p.k]}</svg>${p.t}${p.lock ? '<span class="lock" title="Accès réservé">🔒</span>' : ""}</a>`).join("");
   const burger = document.createElement("button");
   burger.className = "burger"; burger.type = "button";
   burger.setAttribute("aria-label", "Ouvrir le menu"); burger.setAttribute("aria-controls", "side"); burger.setAttribute("aria-expanded", "false");

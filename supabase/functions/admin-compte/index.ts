@@ -1,5 +1,6 @@
 // POST /functions/v1/admin-compte : crée un compte de l'équipe, ou change son mot de passe, depuis la page admin.
-// Corps : { email, mot_de_passe, nom, role } pour créer ; { action: "mot_de_passe", user_id, mot_de_passe } pour changer.
+// Corps : { email, mot_de_passe, nom, role } pour créer (email = une adresse OU un simple identifiant) ;
+// { action: "mot_de_passe", user_id, mot_de_passe } pour changer ; { action: "supprimer", user_id } pour supprimer.
 // Fichier autonome (aucun import local) : peut être collé tel quel dans l'éditeur du tableau de bord Supabase.
 // Seul un compte de rôle « admin » peut l'appeler : on vérifie le jeton de l'appelant, puis son rôle en base.
 // La clé secrète n'existe que côté serveur (variables fournies automatiquement par Supabase).
@@ -11,6 +12,9 @@ const CLE_SECRETE = (() => {
   return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 })();
 const ROLES = ["benevole", "responsable", "regie", "admin"];
+// Compte sans e-mail : l'identifiant devient une adresse interne (aucun e-mail n'y est jamais envoyé).
+// Même domaine que dans assets/equipe.js (DOMAINE_IDENTIFIANT).
+const DOMAINE_IDENTIFIANT = "equipe.gala-imar.pages.dev";
 const cors = {
   "Access-Control-Allow-Origin": "*",   // protégé par le jeton de session + rôle admin
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
@@ -45,7 +49,21 @@ Deno.serve(async (req) => {
     return json({ ok: true });
   }
 
-  const email = String(b.email ?? "").trim().toLowerCase(), nom = String(b.nom ?? "").trim(), role = String(b.role ?? "");
+  // Suppression d'un membre (son profil part avec, l'historique garde son nom)
+  if (b.action === "supprimer") {
+    const uid = String(b.user_id ?? "");
+    if (!/^[0-9a-f-]{36}$/i.test(uid)) return json({ erreur: "Compte invalide" }, 400);
+    if (uid === moi.user.id) return json({ erreur: "Vous ne pouvez pas supprimer votre propre compte" }, 400);
+    const { data: cible } = await db.auth.admin.getUserById(uid);
+    const { error: eDel } = await db.auth.admin.deleteUser(uid);
+    if (eDel) return json({ erreur: "Suppression impossible : " + eDel.message }, 500);
+    await db.from("historique").insert({ qui: prof?.nom ?? "admin", action: "compte_supprime", apres: { email: cible?.user?.email ?? uid } });
+    return json({ ok: true });
+  }
+
+  const saisi = String(b.email ?? "").trim().toLowerCase();
+  if (!saisi.includes("@") && !/^[a-z0-9][a-z0-9._-]{2,29}$/.test(saisi)) return json({ erreur: "Identifiant invalide : 3 à 30 caractères, lettres, chiffres, point, tiret" }, 400);
+  const email = saisi.includes("@") ? saisi : `${saisi}@${DOMAINE_IDENTIFIANT}`, nom = String(b.nom ?? "").trim(), role = String(b.role ?? "");
   const mdp = String(b.mot_de_passe ?? "");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return json({ erreur: "Adresse e-mail invalide" }, 400);
   if (mdp.length < 8) return json({ erreur: "Mot de passe : 8 caractères minimum" }, 400);
@@ -56,7 +74,7 @@ Deno.serve(async (req) => {
   const { data: cree, error: eCree } = await db.auth.admin.createUser({ email, password: mdp, email_confirm: true });
   if (eCree || !cree?.user) {
     const deja = /already|registered|exists/i.test(eCree?.message ?? "");
-    return json({ erreur: deja ? "Un compte existe déjà avec cet e-mail" : "Création impossible : " + (eCree?.message ?? "erreur") }, deja ? 409 : 500);
+    return json({ erreur: deja ? "Un compte existe déjà avec cet e-mail ou cet identifiant" : "Création impossible : " + (eCree?.message ?? "erreur") }, deja ? 409 : 500);
   }
   const { error: eProf } = await db.from("profils").insert({ user_id: cree.user.id, nom, role });
   if (eProf) {
