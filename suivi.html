@@ -70,7 +70,7 @@
   const peutValider = () => ["responsable", "regie"].includes(E.role);
   // Étape 1 « à traiter » : la carte en ligne est confirmée par SumUp, pas par un bénévole.
   const aTraiter = (d) => d.statut === "enregistre" && !d.paiement_en_ligne;
-  const VUES = { a_traiter: ["À traiter", aTraiter], a_valider: ["À valider (final)", (d) => d.statut === "valide_benevole"],
+  const VUES = { a_traiter: ["À traiter", aTraiter], a_valider: ["À valider", (d) => d.statut === "valide_benevole"],
     valides: ["Validés", (d) => ["valide_final", "saisie_regie", "affiche"].includes(d.statut)], tous: ["Tous", () => true] };
 
   function filtrer() {
