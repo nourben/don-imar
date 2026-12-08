@@ -1,0 +1,28 @@
+/* Barre latérale commune à toutes les pages */
+:root{--side-w:232px}
+.side{position:fixed;top:0;left:0;bottom:0;width:var(--side-w);background:#fff;border-right:1px solid #e3e6e1;z-index:30;display:flex;flex-direction:column;padding:20px 12px;font:15px/1.4 Inter,system-ui,sans-serif;transition:transform .25s ease}
+.side .brand{display:flex;align-items:center;gap:10px;padding:0 10px 18px;border-bottom:1px solid #e3e6e1;margin-bottom:12px}
+.side .brand img{width:72px;height:auto;background:#014b94;border-radius:10px;padding:6px 8px}
+.side .brand span{font:700 13px/1.25 Outfit,Inter,sans-serif;color:#5d6a62}
+.side .grp{font:600 11px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#8a958e;margin:14px 10px 6px}
+.side a{position:relative;display:flex;align-items:center;gap:10px;color:#16201a;text-decoration:none;border-radius:10px;padding:10px 12px;min-height:44px;font-weight:500}
+.side a svg{flex:none;width:20px;height:20px;color:#5d6a62}
+.side a:hover{background:#f2f5f9}
+.side a[aria-current=page]{background:#eaf1fa;color:#014b94;font-weight:700}
+.side a[aria-current=page] svg{color:#014b94}
+.side a[aria-current=page]::before{content:"";position:absolute;left:-12px;top:8px;bottom:8px;width:4px;border-radius:0 4px 4px 0;background:#014b94}
+.side a:focus-visible{outline:3px solid color-mix(in srgb,#014b94 40%,transparent);outline-offset:1px}
+.side .lock{margin-left:auto;font-size:11px;color:#8a958e}
+.burger{display:none;position:fixed;top:12px;left:12px;z-index:31;width:44px;height:44px;border-radius:12px;border:0;background:rgba(255,255,255,.95);box-shadow:0 2px 8px rgba(0,0,0,.18);cursor:pointer;align-items:center;justify-content:center}
+.burger svg{width:22px;height:22px;color:#014b94}
+.scrim{display:none;position:fixed;inset:0;background:rgba(14,22,17,.45);z-index:29}
+@media(min-width:960px){body.has-side{padding-left:var(--side-w)}}
+@media(max-width:959px){
+  .side{transform:translateX(-102%);box-shadow:0 0 30px rgba(0,0,0,.2)}
+  body.side-open .side{transform:none}
+  body.side-open .scrim{display:block}
+  .burger{display:flex}
+}
+@media(prefers-reduced-motion:reduce){.side{transition:none}}
+@media(max-width:959px){body.has-side .top{padding-top:68px}}
+@media(max-width:959px){.side{padding-top:68px}}
