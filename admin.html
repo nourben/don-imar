@@ -36,6 +36,14 @@
 .comptes input,.comptes select{min-height:38px;width:100%}
 .comptes .neuf{background:#fff6e5;color:#6b4a00;border-radius:99px;padding:1px 8px;font-size:12px;font-weight:600;margin-left:6px}
 @media(max-width:700px){.comptes thead{display:none}.comptes tr{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}.comptes td{border:0;padding:0}.comptes td:first-child,.comptes td:last-child{grid-column:1/-1}}
+.rub>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px}
+.rub>summary::-webkit-details-marker{display:none}
+.rub>summary::after{content:"";margin-left:auto;width:10px;height:10px;border-right:2.5px solid var(--mute);border-bottom:2.5px solid var(--mute);transform:rotate(45deg);transition:transform .2s}
+.rub:not([open])>summary::after{transform:rotate(-45deg)}
+.rub>summary h2{margin:0}
+.rubc{margin-top:10px}
+.rubbar{display:flex;gap:8px;justify-content:flex-end}
+.pages{display:flex;gap:10px;align-items:center;justify-content:center;margin-top:12px}
 #confirm{max-width:320px;font:600 15px ui-monospace,Menlo,monospace;letter-spacing:.04em}
 </style>
 </head>
@@ -65,42 +73,48 @@
 
   function squelette(c) {
     c.dataset.ok = 1;
+    const rub = (id, titre, corps, ouvert = true) => `<details class="card rub" id="r_${id}" data-rub="${id}"${ouvert ? " open" : ""}><summary><h2>${titre}</h2></summary><div class="rubc">${corps}</div></details>`;
     c.innerHTML = `<div class="admin">
-      <section class="card">
-        <h2>Remise à zéro avant le gala</h2>
-        <p class="muted">À faire le matin du gala, après les tests : efface tous les dons et toutes les promesses pour repartir de 0 €. Les comptes des bénévoles et les réglages restent en place.</p>
+      <div class="reserve" id="reserve" hidden>Les actions de cette page sont réservées à l'administrateur. Vous pouvez la consulter, mais les boutons ne fonctionneront pas avec votre compte.</div>
+      <div class="rubbar"><button class="btn" id="toutOuv" type="button">Tout ouvrir</button><button class="btn" id="toutRed" type="button">Tout réduire</button></div>
+      ${rub("demo", "Mode démo", `<label class="switch"><input type="checkbox" id="demoSw"><div><b>Pages en démonstration</b><br><span class="muted" style="font-size:13px">Activé : données fictives, choix du rôle et formulaire de don simulé sur toutes les pages (sauf celle-ci). Désactivé : vraie base, connexion avec son compte, aucune mention de démo.</span></div></label>
+        <p class="muted" id="demoEtat" style="font-size:13px;margin-top:8px"></p>`)}
+      ${rub("sauvegarde", "Sauvegarde et export", `<p class="muted">Télécharge un fichier CSV (s'ouvre dans Excel) avec tous les dons et promesses actuels, annulés compris. À faire quand vous voulez : avant la remise à zéro, pendant et après le gala.</p>
         <div class="chiffres" id="chiffres"></div>
-        <div class="reserve" id="reserve" hidden>Cette action est réservée à l'administrateur. Vous pouvez consulter la page, mais le bouton ne fonctionnera pas avec votre compte.</div>
-        <div class="etape" id="e1"><i>1</i><div><b>Télécharger la sauvegarde</b><p class="muted">Un fichier CSV avec tous les dons et promesses actuels. Une copie est aussi gardée automatiquement dans la base (table « archives »).</p>
-          <button class="btn" id="csvBtn" type="button">Télécharger le CSV</button> <span class="muted" id="csvNom"></span></div></div>
+        <button class="btn primary" id="csvBtn" type="button">Télécharger le CSV</button> <span class="muted" id="csvNom"></span>`)}
+      ${rub("raz", "Remise à zéro avant le gala", `<p class="muted">À faire le matin du gala, après les tests : efface tous les dons et toutes les promesses pour repartir de 0 €. Les comptes et les réglages restent en place. Une copie est gardée automatiquement dans la base (table « archives »).</p>
+        <div class="etape" id="e1"><i>1</i><div><b>Sauvegarde téléchargée</b><p class="muted" id="e1t">Téléchargez d'abord le CSV dans la rubrique « Sauvegarde et export ».</p></div></div>
         <div class="etape" id="e2"><i>2</i><div><b>Confirmer</b><p class="muted">Tapez exactement <span class="phrase">${PHRASE}</span> ci-dessous.</p>
           <input id="confirm" autocomplete="off" spellcheck="false" autocapitalize="characters" aria-label="Phrase de confirmation"></div></div>
         <div class="etape" id="e3"><i>3</i><div><button class="btn rouge" id="goBtn" type="button" disabled>Tout remettre à zéro</button>
-          <p class="muted" id="goAide" style="font-size:13px">Disponible une fois la sauvegarde téléchargée et la phrase tapée.</p></div></div>
-      </section>
-      <section class="card"><h2>Mode démo</h2>
-        <label class="switch" style="display:flex;gap:12px;align-items:center;cursor:pointer"><input type="checkbox" id="demoSw"><div><b>Pages en démonstration</b><br><span class="muted" style="font-size:13px">Activé : données fictives, choix du rôle et formulaire de don simulé sur toutes les pages (sauf celle-ci). Désactivé : vraie base, connexion avec son compte, aucune mention de démo.</span></div></label>
-        <p class="muted" id="demoEtat" style="font-size:13px;margin-top:8px"></p></section>
-      <section class="card"><h2>Comptes de l'équipe</h2>
-        <p class="muted">Pour ajouter quelqu'un : dans Supabase, <b>Authentication › Users › Add user › Create new user</b> (e-mail + mot de passe, cocher « Auto Confirm User »). Le compte apparaît ici : donnez-lui un nom et un rôle, puis Enregistrer.</p>
-        <p class="muted" style="font-size:13px"><b>Bénévole</b> : suivi de ses tables, valide les demandes traitées · <b>Responsable</b> : validation finale · <b>Régie</b> : régie, saisie manuelle, grand écran · <b>Admin</b> : tout, plus cette page.</p>
-        <div id="comptes" class="muted">—</div></section>
-      <section class="card"><h2>Remises à zéro déjà faites</h2><div id="lots" class="muted">—</div></section>
+          <p class="muted" style="font-size:13px">Disponible une fois la sauvegarde téléchargée et la phrase tapée.</p></div></div>
+        <h3 style="margin:18px 0 6px;font:700 16px Outfit,sans-serif">Remises à zéro déjà faites</h3><div id="lots" class="muted">—</div>`)}
+      ${rub("comptes", "Comptes de l'équipe", `<p class="muted">Pour ajouter quelqu'un : dans Supabase, <b>Authentication › Users › Add user › Create new user</b> (e-mail + mot de passe, cocher « Auto Confirm User »). Le compte apparaît ici : donnez-lui un nom et un rôle, puis Enregistrer.</p>
+        <p class="muted" style="font-size:13px"><b>Bénévole</b> : suivi des tables, valide les demandes traitées · <b>Responsable</b> : comme un bénévole + validation finale et annulation · <b>Régie</b> : comme un responsable + régie, saisie manuelle, grand écran · <b>Admin</b> : tout, plus cette page.</p>
+        <div id="comptes" class="muted">—</div>`)}
     </div>`;
+    // Rubriques réductibles : l'état est mémorisé sur cet appareil.
+    const memo = JSON.parse(localStorage.getItem("admin-rubriques") || "{}");
+    c.querySelectorAll(".rub").forEach((d) => { if (d.dataset.rub in memo) d.open = memo[d.dataset.rub];
+      d.addEventListener("toggle", () => { memo[d.dataset.rub] = d.open; localStorage.setItem("admin-rubriques", JSON.stringify(memo)); }); });
+    c.querySelector("#toutOuv").onclick = () => c.querySelectorAll(".rub").forEach((d) => { d.open = true; });
+    c.querySelector("#toutRed").onclick = () => c.querySelectorAll(".rub").forEach((d) => { d.open = false; });
+    c.querySelector("#comptes").addEventListener("click", (e) => { const b = e.target.closest("[data-page]"); if (b) { pageComptes = +b.dataset.page; afficherComptes(); } });
     const maj = () => {
       const ok = csvFait && c.querySelector("#confirm").value.trim() === PHRASE && E.role === "admin";
       c.querySelector("#goBtn").disabled = !ok;
       c.querySelector("#e1").classList.toggle("fait", csvFait);
+      c.querySelector("#e1t").textContent = csvFait ? "✓ " + csvFait : "Téléchargez d'abord le CSV dans la rubrique « Sauvegarde et export ».";
       c.querySelector("#e2").classList.toggle("fait", c.querySelector("#confirm").value.trim() === PHRASE);
     };
-    c.querySelector("#csvBtn").onclick = () => { c.querySelector("#csvNom").textContent = "✓ " + telechargerCsv(); csvFait = true; maj(); };
+    c.querySelector("#csvBtn").onclick = () => { csvFait = telechargerCsv(); c.querySelector("#csvNom").textContent = "✓ " + csvFait; maj(); };
     c.querySelector("#confirm").oninput = maj;
     c.querySelector("#goBtn").onclick = async () => {
       const b = c.querySelector("#goBtn"); b.disabled = true;
       const r = await E.rpc("reinitialiser_dons", { p_confirmation: c.querySelector("#confirm").value.trim() });
       if (r.error) { maj(); return; }
       E.toast(`Remise à zéro faite : ${r.data.dons} lignes archivées puis effacées`);
-      c.querySelector("#confirm").value = ""; csvFait = false; c.querySelector("#csvNom").textContent = ""; maj(); lots();
+      c.querySelector("#confirm").value = ""; csvFait = false; c.querySelector("#csvNom").textContent = ""; maj(); lots(); comptes();
     };
     c._maj = maj;
     c.querySelector("#comptes").onclick = async (e) => {
@@ -124,20 +138,30 @@
       `<ul style="margin:0;padding-left:18px">${l.map((x) => `<li>${dateHeure(x.le)} · ${esc(x.par)} · ${x.dons} dons et promesses archivés</li>`).join("")}</ul>`;
   }
 
+  const PAR_PAGE = 10; let listeComptes = [], pageComptes = 0;
   async function comptes() {
     const el = document.getElementById("comptes"); if (!el) return;
     if (E.role !== "admin") { el.textContent = "Visible par l'administrateur uniquement."; return; }
     let l;
     try { l = E.DEMO ? E._demo.rpc.admin_comptes() : (await E.sb.rpc("admin_comptes")).data; } catch (e) { l = null; }
     if (!l) { el.textContent = "Impossible de lire les comptes."; return; }
+    listeComptes = l; afficherComptes();
+  }
+  function afficherComptes() {
+    const el = document.getElementById("comptes"), tous = listeComptes;
+    const nbPages = Math.max(1, Math.ceil(tous.length / PAR_PAGE)); pageComptes = Math.min(pageComptes, nbPages - 1);
+    const l = tous.slice(pageComptes * PAR_PAGE, (pageComptes + 1) * PAR_PAGE);
     const opts = (r) => [["", "— aucun accès —"], ...Object.entries(E.ROLES)].map(([k, v]) => `<option value="${k}"${(r || "") === k ? " selected" : ""}>${v}</option>`).join("");
     el.className = "";
-    el.innerHTML = !l.length ? '<p class="muted">Aucun compte : créez-les dans Supabase › Authentication › Users.</p>' :
+    el.innerHTML = !tous.length ? '<p class="muted">Aucun compte : créez-les dans Supabase › Authentication › Users.</p>' :
       `<table class="comptes"><thead><tr><th>E-mail</th><th>Nom affiché</th><th>Rôle</th><th></th></tr></thead><tbody>${l.map((x) => `<tr>
         <td>${esc(x.email || "—")}${x.role ? "" : '<span class="neuf">sans rôle</span>'}<div class="muted" style="font-size:12px">${x.derniere_connexion ? "dernière connexion " + dateHeure(x.derniere_connexion) : "jamais connecté"}</div></td>
         <td><input value="${esc(x.nom || "")}" placeholder="Prénom" aria-label="Nom affiché pour ${esc(x.email)}"></td>
         <td><select aria-label="Rôle de ${esc(x.email)}">${opts(x.role)}</select></td>
-        <td><button class="btn primary" type="button" data-save="${esc(x.user_id)}">Enregistrer</button></td></tr>`).join("")}</tbody></table>`;
+        <td><button class="btn primary" type="button" data-save="${esc(x.user_id)}">Enregistrer</button></td></tr>`).join("")}</tbody></table>` +
+      (nbPages > 1 ? `<nav class="pages" aria-label="Pages des comptes"><button class="btn" type="button" data-page="${pageComptes - 1}"${pageComptes ? "" : " disabled"}>‹ Précédent</button>
+        <span class="muted">Page ${pageComptes + 1} / ${nbPages} · ${tous.length} comptes</span>
+        <button class="btn" type="button" data-page="${pageComptes + 1}"${pageComptes < nbPages - 1 ? "" : " disabled"}>Suivant ›</button></nav>` : "");
   }
 
   function rendu({ role } = {}) {

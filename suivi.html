@@ -67,7 +67,8 @@
   const estReduite = (k) => !!ouvertes && !ouvertes.includes(String(k));
   const basculer = (k, toutes) => { k = String(k); if (!ouvertes) ouvertes = toutes.map(String);
     ouvertes = ouvertes.includes(k) ? ouvertes.filter((x) => x !== k) : [...ouvertes, k]; memo(); };
-  const peutValider = () => ["responsable", "regie"].includes(E.role);
+  // Responsable, régie et admin ont aussi tous les droits du bénévole (bouton « Demande traitée »), en plus de la validation finale.
+  const peutValider = () => ["responsable", "regie", "admin"].includes(E.role);
   // Étape 1 « à traiter » : la carte en ligne est confirmée par SumUp, pas par un bénévole.
   const aTraiter = (d) => d.statut === "enregistre" && !d.paiement_en_ligne;
   const VUES = { a_traiter: ["À traiter", aTraiter], a_valider: ["À valider", (d) => d.statut === "valide_benevole"],
@@ -160,7 +161,7 @@
       <div class="histo"><b>Historique</b>${h.map((x) => `<div>${dateHeure(x.le)} · ${esc(x.qui)} · ${esc(x.action)}</div>`).join("") || "<div>—</div>"}</div>`;
     const annul = peutValider() && ["enregistre", "valide_benevole", "valide_final", "saisie_regie"].includes(d.statut) ? `<button class="btn danger" id="annulBtn">Annuler</button>` : "";
     let pied = "";
-    if (d.statut === "enregistre" && !d.paiement_en_ligne) pied = `<button class="btn ok" id="validBtn" data-rpc="valider_benevole">Demande traitée : valider (bénévole)</button>`;
+    if (d.statut === "enregistre" && !d.paiement_en_ligne) pied = `<button class="btn ok" id="validBtn" data-rpc="valider_benevole">Demande traitée : valider</button>`;
     else if (d.statut === "valide_benevole") pied = peutValider() ? `<button class="btn ok" id="validBtn" data-rpc="valider_final">Validation finale (${eur(d.montant_eur)})</button>`
       : `<p class="muted" style="margin:0;font-size:13px">Validé par un bénévole · en attente de la validation finale d'un responsable.</p>`;
     pied += annul;
