@@ -89,11 +89,11 @@
         <div class="chiffres" id="chiffres"></div>
         <button class="btn primary" id="csvBtn" type="button">Télécharger le CSV</button> <span class="muted" id="csvNom"></span>`)}
       ${rub("raz", "Remise à zéro avant le gala", `<p class="muted">À faire le matin du gala, après les tests : efface tous les dons et toutes les promesses pour repartir de 0 €. Les comptes et les réglages restent en place. Une copie est gardée automatiquement dans la base (table « archives »).</p>
-        <div class="etape" id="e1"><i>1</i><div><b>Sauvegarde téléchargée</b><p class="muted" id="e1t">Téléchargez d'abord le CSV dans la rubrique « Sauvegarde et export ».</p></div></div>
+        <div class="etape" id="e1"><i>1</i><div><b>Sauvegarde CSV (facultatif)</b><p class="muted" id="e1t">Facultatif : utile seulement si de vrais dons ont déjà été saisis (une copie est de toute façon gardée dans la table « archives »).</p></div></div>
         <div class="etape" id="e2"><i>2</i><div><b>Confirmer</b><p class="muted">Tapez exactement <span class="phrase">${PHRASE}</span> ci-dessous.</p>
           <input id="confirm" autocomplete="off" spellcheck="false" autocapitalize="characters" aria-label="Phrase de confirmation"></div></div>
         <div class="etape" id="e3"><i>3</i><div><button class="btn rouge" id="goBtn" type="button" disabled>Tout remettre à zéro</button>
-          <p class="muted" style="font-size:13px">Disponible une fois la sauvegarde téléchargée et la phrase tapée.</p></div></div>
+          <p class="muted" style="font-size:13px">Disponible une fois la phrase tapée.</p></div></div>
         <h3 style="margin:18px 0 6px;font:700 16px Outfit,sans-serif">Remises à zéro déjà faites</h3><div id="lots" class="muted">—</div>`)}
       ${rub("comptes", "Comptes de l'équipe", `<p class="muted">Ajoutez quelqu'un avec le bouton ci-dessous. Un compte créé directement dans Supabase (Authentication › Users) apparaît aussi ici, « sans rôle » : donnez-lui un nom et un rôle, puis Enregistrer.</p>
         <p class="muted" style="font-size:13px"><b>Bénévole</b> : suivi des tables, valide les demandes traitées · <b>Responsable</b> : comme un bénévole + validation finale et annulation · <b>Régie</b> : comme un responsable + régie, saisie manuelle, grand écran · <b>Admin</b> : tout, plus cette page.</p>
@@ -117,10 +117,10 @@
     c.querySelector("#comptes").addEventListener("click", (e) => { const b = e.target.closest("[data-pg]"); if (b && !b.disabled) { pageComptes = +b.dataset.pg; afficherComptes(); }
       const m = e.target.closest("[data-mdp]"); if (m) nouveauMdp(m.dataset.mdp, m.dataset.email); });
     const maj = () => {
-      const ok = csvFait && c.querySelector("#confirm").value.trim() === PHRASE && E.role === "admin";
+      const ok = c.querySelector("#confirm").value.trim() === PHRASE && E.role === "admin";
       c.querySelector("#goBtn").disabled = !ok;
       c.querySelector("#e1").classList.toggle("fait", csvFait);
-      c.querySelector("#e1t").textContent = csvFait ? "✓ " + csvFait : "Téléchargez d'abord le CSV dans la rubrique « Sauvegarde et export ».";
+      c.querySelector("#e1t").textContent = csvFait ? "✓ " + csvFait : "Facultatif : utile seulement si de vrais dons ont déjà été saisis (une copie est de toute façon gardée dans la table « archives »).";
       c.querySelector("#e2").classList.toggle("fait", c.querySelector("#confirm").value.trim() === PHRASE);
     };
     c.querySelector("#csvBtn").onclick = () => { csvFait = telechargerCsv(); c.querySelector("#csvNom").textContent = "✓ " + csvFait; maj(); };
