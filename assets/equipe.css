@@ -33,17 +33,23 @@ label.f{display:block;font-weight:600;font-size:13px;margin-bottom:4px}
 .login form{display:grid;gap:12px;margin-top:16px}
 .login .err{color:var(--err);font-size:14px;min-height:20px}
 /* Panneau latéral de détail */
-.drawer{position:fixed;top:0;right:0;bottom:0;width:min(480px,100%);background:#fff;z-index:50;box-shadow:-10px 0 40px rgba(0,0,0,.18);transform:translateX(105%);transition:transform .22s ease;display:flex;flex-direction:column}
-.drawer.on{transform:none}
-.drawer header{display:flex;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid var(--line)}
-.drawer header h2{font:800 20px Outfit,sans-serif;margin:0;flex:1}
-.drawer .body{padding:16px 18px;overflow-y:auto;flex:1;display:grid;gap:12px;align-content:start}
-.drawer footer{display:flex;flex-wrap:wrap;gap:8px;padding:14px 18px;border-top:1px solid var(--line)}
-.drawer footer .btn{flex:1}
-.dscrim{position:fixed;inset:0;background:rgba(14,22,17,.35);z-index:49;display:none}.dscrim.on{display:block}
+/* Fenêtre de détail : modale centrée (feuille du bas sur téléphone) */
+.drawer{position:fixed;left:50%;top:50%;width:min(600px,calc(100% - 28px));max-height:calc(100dvh - 40px);background:#fff;z-index:50;border-radius:22px;box-shadow:0 30px 80px rgba(1,30,60,.35),0 2px 8px rgba(0,0,0,.08);transform:translate(-50%,-46%) scale(.97);opacity:0;visibility:hidden;pointer-events:none;transition:transform .22s cubic-bezier(.2,.9,.3,1.2),opacity .18s ease,visibility 0s .22s;display:flex;flex-direction:column;overflow:hidden}
+.drawer.on{transform:translate(-50%,-50%);opacity:1;visibility:visible;pointer-events:auto;transition:transform .22s cubic-bezier(.2,.9,.3,1.2),opacity .18s ease}
+.drawer header{display:flex;align-items:center;gap:10px;padding:16px 18px 14px 22px;background:linear-gradient(135deg,#014b94,#0a6cc4);color:#fff}
+.drawer header h2{font:800 19px Outfit,sans-serif;margin:0;flex:1;letter-spacing:.2px}
+.drawer header .x{background:rgba(255,255,255,.16);color:#fff}.drawer header .x:hover{background:rgba(255,255,255,.28)}
+.drawer .body{padding:18px 22px;overflow-y:auto;flex:1;display:grid;gap:14px;align-content:start}
+.drawer footer{display:flex;flex-wrap:wrap;gap:10px;padding:14px 22px 18px;border-top:1px solid var(--line);background:#fafbfd}
+.drawer footer .btn{flex:1;min-height:50px;font-size:15px;border-radius:14px;white-space:normal;line-height:1.2;text-align:center}
+.drawer footer .btn.ok{box-shadow:0 6px 16px rgba(29,122,70,.28)}
+.dscrim{position:fixed;inset:0;background:rgba(1,20,45,.45);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);z-index:49;opacity:0;visibility:hidden;transition:opacity .18s ease,visibility 0s .18s}.dscrim.on{opacity:1;visibility:visible;transition:opacity .18s ease}
+@media(max-width:600px){.drawer{top:auto;bottom:0;left:0;width:100%;max-height:92dvh;border-radius:22px 22px 0 0;transform:translateY(40px)}.drawer.on{transform:none}}
 .x{border:0;background:var(--soft);width:40px;height:40px;border-radius:50%;font-size:20px;cursor:pointer}
-.histo{font-size:13px;color:var(--mute);border-top:1px dashed var(--line);padding-top:10px}
-.histo div{margin:3px 0}
+.histo{font-size:13px;color:var(--mute);border-top:1px dashed var(--line);padding-top:12px}
+.histo>b{display:block;color:var(--ink);margin-bottom:6px}
+.histo div{position:relative;margin:0;padding:3px 0 3px 18px;border-left:2px solid var(--line);margin-left:4px}
+.histo div::before{content:"";position:absolute;left:-6px;top:9px;width:10px;height:10px;border-radius:50%;background:#fff;border:2px solid var(--blue)}
 /* Toast */
 .toasts{position:fixed;bottom:16px;right:16px;display:grid;gap:8px;z-index:60}
 .toast{background:#16201a;color:#fff;border-radius:12px;padding:10px 14px;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.25);animation:tin .2s ease-out}
@@ -52,7 +58,7 @@ label.f{display:block;font-weight:600;font-size:13px;margin-bottom:4px}
 .flash{animation:flash 2.5s ease-out}
 @keyframes flash{0%,30%{background:#fff7cc}100%{background:transparent}}
 @media(max-width:600px){.grid2{grid-template-columns:1fr}.wrap{padding-top:66px}}
-@media(prefers-reduced-motion:reduce){.drawer{transition:none}.flash,.toast{animation:none}}
+@media(prefers-reduced-motion:reduce){.drawer,.drawer.on,.dscrim{transition:none}.flash,.toast{animation:none}}
 .btn.icone{padding:0;width:42px}
 .btn.icone.tourne svg{animation:tourne .6s linear infinite}
 @keyframes tourne{to{transform:rotate(360deg)}}

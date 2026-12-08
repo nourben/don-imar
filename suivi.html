@@ -47,6 +47,19 @@
 .kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:14px}
 .kv dt{color:var(--mute)}.kv dd{margin:0;font-weight:600;overflow-wrap:anywhere}
 .big{font:800 34px Outfit,sans-serif;color:var(--blue)}
+.hero{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:16px 18px;border-radius:16px;background:linear-gradient(135deg,#eaf1fa,#f6f9fd);border:1px solid #d9e6f5}
+.hero .big{font-size:40px;line-height:1}.hero .tg{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.bloc{border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.bloc>b{display:block;font:700 12px Inter,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin-bottom:8px}
+.rib{border-radius:16px;padding:14px 16px;background:linear-gradient(135deg,#fff7ec,#fff1e0);border:1.5px solid #f3cf9e;display:grid;gap:10px}
+.rib .ti{display:flex;align-items:center;gap:8px;font:800 16px Outfit,sans-serif;color:#7a3e00}
+.rib .ln{display:grid;grid-template-columns:72px minmax(0,1fr) auto;align-items:center;gap:8px}
+.rib .ln span{font:600 12px Inter,sans-serif;text-transform:uppercase;letter-spacing:.05em;color:#9a4d00}
+.rib code{font:700 16px ui-monospace,SFMono-Regular,Menlo,monospace;color:#3a2200;overflow-wrap:anywhere;letter-spacing:.5px}
+.rib .cp{min-height:34px;padding:0 10px;font-size:13px;border-radius:10px;border-color:#f3cf9e;background:#fff}
+.rib .note{font-size:13px;color:#7a3e00;margin:0}
+.kv a{color:var(--blue)}
+@media(max-width:600px){.rib .ln{grid-template-columns:66px minmax(0,1fr) auto}.rib .ln span{font-size:11px}.rib code{font-size:14px}.hero .big{font-size:34px}}
 </style>
 </head>
 <body data-page="suivi">
@@ -135,8 +148,16 @@
     const d = E.dons.find((x) => x.id === id); if (!d) return; ouvert = id; statutOuvert = d.statut;
     const h = await E.historique(id);
     const modifiable = ["enregistre", "valide_benevole"].includes(d.statut);
-    const corps = `<div class="big">${eur(d.montant_eur)}</div><div>${tags(d)}</div>
-      <dl class="kv"><dt>Table</dt><dd>${esc(d.table_num ?? "—")}</dd><dt>Arrivé à</dt><dd>${dateHeure(d.cree_le)}</dd>
+    const R = (window.CONFIG || {}).RIB, iban = R && R.IBAN ? R.IBAN.replace(/\s/g, "") : "";
+    const ligneRib = (lib, val, brut) => `<div class="ln"><span>${lib}</span><code>${esc(val)}</code><button class="btn cp" type="button" data-copie="${esc(brut)}">Copier</button></div>`;
+    const rib = d.moyen === "virement" && iban ? `<div class="rib" aria-label="RIB de l'association"><div class="ti">🏦 RIB à communiquer au donateur</div>
+      ${R.TITULAIRE ? `<div class="ln"><span>Titulaire</span><code>${esc(R.TITULAIRE)}</code><i></i></div>` : ""}
+      ${ligneRib("IBAN", iban.replace(/(.{4})/g, "$1 ").trim(), iban)}${R.BIC ? ligneRib("BIC", R.BIC, R.BIC) : ""}
+      ${ligneRib("Libellé", d.reference, d.reference)}
+      <p class="note">Le donateur indique la référence <b>${esc(d.reference)}</b> dans le libellé du virement.</p></div>` : "";
+    const corps = `<div class="hero"><div class="big">${eur(d.montant_eur)}</div><div class="tg">${tags(d)}</div></div>
+      ${rib}
+      <div class="bloc"><b>Détails</b><dl class="kv"><dt>Table</dt><dd>${esc(d.table_num ?? "—")}</dd><dt>Arrivé à</dt><dd>${dateHeure(d.cree_le)}</dd>
       ${d.raison_sociale ? `<dt>Structure</dt><dd>${esc(d.raison_sociale)}${d.siret ? " · " + esc(d.siret) : ""}</dd>` : ""}
       <dt>Donateur</dt><dd>${esc([d.prenom, d.nom].filter(Boolean).join(" ") || "—")}</dd>
       <dt>Téléphone</dt><dd>${d.telephone ? `<a href="tel:${esc(d.telephone.replace(/\s/g, ""))}">${esc(d.telephone)}</a>` : "—"}</dd>
@@ -148,7 +169,7 @@
       ${d.benevole_le ? `<dt>Bénévole</dt><dd>${dateHeure(d.benevole_le)} · ${esc(d.benevole_par)}</dd>` : ""}
       ${d.valide_le ? `<dt>Validation finale</dt><dd>${dateHeure(d.valide_le)} · ${esc(d.valide_par)}</dd>` : ""}
       ${d.affiche_le ? `<dt>Affiché</dt><dd>${dateHeure(d.affiche_le)}</dd>` : ""}
-      </dl>
+      </dl></div>
       ${modifiable ? `<details><summary style="cursor:pointer;font-weight:600;color:var(--blue)">Modifier la demande</summary><form id="editF" style="display:grid;gap:10px;margin-top:10px">
         <div class="grid2">${champ("montant", "Montant (€)", d.montant_eur, "number")}
         <div><label class="f" for="e_moyen">Moyen</label><select id="e_moyen" data-k="moyen">${Object.entries(MOYENS).map(([k, v]) => `<option value="${k}"${d.moyen === k ? " selected" : ""}>${v}</option>`).join("")}</select></div>
@@ -166,6 +187,8 @@
       : `<p class="muted" style="margin:0;font-size:13px">Validé par un bénévole · en attente de la validation finale d'un responsable.</p>`;
     pied += annul;
     E.Drawer.ouvrir(`${d.nature === "promesse" ? "Promesse" : "Don"} · ${d.reference}`, corps, pied);
+    document.querySelectorAll("#dBody [data-copie]").forEach((b) => b.onclick = async () => {
+      try { await navigator.clipboard.writeText(b.dataset.copie); b.textContent = "Copié ✓"; setTimeout(() => (b.textContent = "Copier"), 1500); } catch (e) { E.toast("Copie impossible : recopiez à la main", "err"); } });
     const form = document.getElementById("editF");
     if (form) form.onsubmit = async (e) => { e.preventDefault(); const p = {};
       form.querySelectorAll("[data-k]").forEach((el) => { const v = el.value.trim(), k = el.dataset.k, avant = { montant: d.montant_eur, table: d.table_num }[k] ?? d[k];
