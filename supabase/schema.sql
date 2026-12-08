@@ -420,7 +420,8 @@ begin
     mode_promesses = coalesce((p->>'mode_promesses')::boolean, mode_promesses),
     objectif_eur   = coalesce((p->>'objectif_eur')::numeric, objectif_eur),
     nb_tables      = coalesce((p->>'nb_tables')::int, nb_tables),
-    son_ecran      = coalesce((p->>'son_ecran')::boolean, son_ecran);
+    son_ecran      = coalesce((p->>'son_ecran')::boolean, son_ecran)
+   where id;  -- WHERE obligatoire : Supabase refuse les UPDATE/DELETE sans WHERE (pg_safeupdate)
   insert into historique (qui, action, apres) values (qui, 'reglages', p);
 end $$;
 
@@ -516,8 +517,8 @@ begin
   get diagnostics n_mail = row_count;
   insert into archives (lot, par, source, donnees) select v_lot, v_qui, 'historique', to_jsonb(h) from historique h;
   get diagnostics n_hist = row_count;
-  delete from emails; delete from paiements; delete from historique; delete from dons;
-  update reglages set mode_promesses = false;
+  delete from emails where true; delete from paiements where true; delete from historique where true; delete from dons where true;
+  update reglages set mode_promesses = false where id;
   insert into historique (qui, action, apres)
   values (v_qui, 'remise_a_zero', jsonb_build_object('lot', v_lot, 'dons', n_dons, 'paiements', n_pay, 'emails', n_mail, 'historique', n_hist));
   return jsonb_build_object('lot', v_lot, 'dons', n_dons, 'paiements', n_pay, 'emails', n_mail, 'historique', n_hist);
@@ -582,7 +583,7 @@ create or replace function public.admin_mode_demo(p_oui boolean) returns void
 language plpgsql security definer set search_path = public as $$
 declare v_qui text := _exiger(array['admin']);
 begin
-  update reglages set mode_demo = p_oui;
+  update reglages set mode_demo = p_oui where id;
   insert into historique (qui, action, apres) values (v_qui, 'mode_demo', jsonb_build_object('actif', p_oui));
 end $$;
 
@@ -597,7 +598,7 @@ create or replace function public.prendre_tour_rapprochement() returns boolean
 language plpgsql security definer set search_path = public as $$
 begin
   update reglages set dernier_rapprochement = now()
-   where dernier_rapprochement is null or dernier_rapprochement < now() - interval '55 seconds';
+   where id and (dernier_rapprochement is null or dernier_rapprochement < now() - interval '55 seconds');
   return found;
 end $$;
 revoke all on function public.prendre_tour_rapprochement() from public, anon, authenticated;
