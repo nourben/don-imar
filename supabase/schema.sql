@@ -62,7 +62,10 @@ create table if not exists public.dons (
   valide_le      timestamptz,                  -- validation finale
   valide_par     text,                         -- nom du responsable, ou « Paiement en ligne »
   affiche_le     timestamptz,
-  modifie_le     timestamptz
+  modifie_le     timestamptz,
+  annule_le      timestamptz,                  -- suppression (le don reste visible dans « Supprimés »)
+  annule_par     text,
+  motif_annulation text
 );
 create index if not exists dons_suivi on public.dons (table_num, cree_le) where statut in ('enregistre','valide_benevole');
 create index if not exists dons_valides on public.dons (montant_eur desc) where statut in ('valide_final','saisie_regie','affiche');
@@ -83,6 +86,9 @@ create table if not exists public.paiements (
 alter table public.reglages add column if not exists mode_demo boolean not null default false;
 alter table public.reglages add column if not exists dernier_rapprochement timestamptz;
 alter table public.reglages add column if not exists son_ecran boolean not null default true;
+alter table public.dons add column if not exists annule_le timestamptz;
+alter table public.dons add column if not exists annule_par text;
+alter table public.dons add column if not exists motif_annulation text;
 alter table public.profils drop constraint if exists profils_role_check;
 alter table public.profils add constraint profils_role_check check (role in ('benevole','responsable','regie','admin'));
 alter table public.paiements add column if not exists fournisseur text not null default 'sumup';
@@ -106,6 +112,10 @@ create table if not exists public.historique (
   avant   jsonb,
   apres   jsonb
 );
+-- Dons supprimés avant l'ajout de ces colonnes : on reprend qui / quand / pourquoi dans l'historique.
+update public.dons d set annule_le = h.le, annule_par = h.qui, motif_annulation = h.apres->>'motif'
+  from (select distinct on (don_id) don_id, le, qui, apres from public.historique where action in ('annulation','suppression') order by don_id, le desc) h
+ where d.id = h.don_id and d.statut = 'annule' and d.annule_le is null;
 
 -- ---------- File des e-mails de confirmation ----------
 create table if not exists public.emails (
@@ -368,15 +378,16 @@ begin
   insert into historique (don_id, qui, action) values (p_id, qui, 'validation_finale');
 end $$;
 
--- Annuler / rétablir : responsable ou régie.
+-- Supprimer un don (statut « annule ») : responsable ou régie. Motif obligatoire ; qui, quand et pourquoi restent sur le don.
 create or replace function public.annuler_don(p_id bigint, p_motif text) returns void
 language plpgsql security definer set search_path = public as $$
-declare qui text := _exiger(array['responsable','regie']);
+declare qui text := _exiger(array['responsable','regie']); v_motif text := left(btrim(coalesce(p_motif,'')), 300);
 begin
-  update dons set statut = 'annule', modifie_le = now()
+  if v_motif = '' then raise exception 'Indiquez le motif de la suppression' using errcode = '22023'; end if;
+  update dons set statut = 'annule', modifie_le = now(), annule_le = now(), annule_par = qui, motif_annulation = v_motif
    where id = p_id and statut in ('enregistre','valide_benevole','valide_final','saisie_regie');
-  if not found then raise exception 'Don introuvable, déjà annulé ou affiché (le retirer du camembert d''abord)'; end if;
-  insert into historique (don_id, qui, action, apres) values (p_id, qui, 'annulation', jsonb_build_object('motif', left(p_motif, 300)));
+  if not found then raise exception 'Don introuvable, déjà supprimé ou affiché (le retirer du grand écran d''abord)'; end if;
+  insert into historique (don_id, qui, action, apres) values (p_id, qui, 'suppression', jsonb_build_object('motif', v_motif));
 end $$;
 
 -- Étape 4 : la régie affiche un don validé sur le camembert (ou le retire : retour à valide_final).

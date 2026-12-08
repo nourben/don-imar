@@ -15,7 +15,7 @@
   const MOYENS = { carte: "Carte", cheque: "Chèque", especes: "Espèces", virement: "Virement" };
   const ROLES = { benevole: "Bénévole", responsable: "Responsable", regie: "Régie", admin: "Admin" };
   // Cycle de vie d'un don (voir supabase/schema.sql)
-  const ETATS = { enregistre: "Enregistré", valide_benevole: "Validé bénévole", valide_final: "Validé (final)", saisie_regie: "Saisie régie", affiche: "Affiché", annule: "Annulé" };
+  const ETATS = { enregistre: "Enregistré", valide_benevole: "Validé bénévole", valide_final: "Validé (final)", saisie_regie: "Saisie régie", affiche: "Affiché", annule: "Supprimé" };
 
   // ---------- Toasts ----------
   function toast(msg, err = false) {
@@ -120,7 +120,7 @@
         Object.assign(d, { statut: "valide_benevole", benevole_le: new Date().toISOString(), benevole_par: "Démo (" + ROLES[Equipe.role] + ")" }); histo(p_id, "validation_benevole"); },
       valider_final({ p_id }) { exiger(["responsable", "regie"]); const d = db.dons.find((x) => x.id === p_id); if (d.statut !== "valide_benevole") throw new Error("Le don doit d'abord être validé par un bénévole");
         Object.assign(d, { statut: "valide_final", valide_le: new Date().toISOString(), valide_par: "Démo (" + ROLES[Equipe.role] + ")" }); histo(p_id, "validation_finale"); },
-      annuler_don({ p_id, p_motif }) { exiger(["responsable", "regie"]); const d = db.dons.find((x) => x.id === p_id); if (!["enregistre", "valide_benevole", "valide_final", "saisie_regie"].includes(d.statut)) throw new Error("Retirez d'abord le don du grand écran"); d.statut = "annule"; histo(p_id, "annulation", { motif: p_motif }); },
+      annuler_don({ p_id, p_motif }) { exiger(["responsable", "regie"]); const m = String(p_motif || "").trim().slice(0, 300); if (!m) throw new Error("Indiquez le motif de la suppression"); const d = db.dons.find((x) => x.id === p_id); if (!["enregistre", "valide_benevole", "valide_final", "saisie_regie"].includes(d.statut)) throw new Error("Retirez d'abord le don du grand écran"); Object.assign(d, { statut: "annule", annule_le: new Date().toISOString(), annule_par: "Démo (" + ROLES[Equipe.role] + ")", motif_annulation: m }); histo(p_id, "suppression", { motif: m }); },
       afficher_camembert({ p_id, p_oui }) { exiger(["regie"]); const d = db.dons.find((x) => x.id === p_id);
         if (p_oui) { if (!["valide_final", "saisie_regie"].includes(d.statut) || d.nature !== "don") throw new Error("Seuls les dons validés en final ou saisis par la régie peuvent être affichés"); Object.assign(d, { statut: "affiche", affiche_le: new Date().toISOString() }); }
         else { if (d.statut !== "affiche") return; Object.assign(d, { statut: d.canal === "manuel" ? "saisie_regie" : "valide_final", affiche_le: null }); }

@@ -42,6 +42,7 @@ label.f{display:block;font-weight:600;font-size:13px;margin-bottom:4px}
 .drawer .body{padding:18px 22px;overflow-y:auto;flex:1;display:grid;gap:14px;align-content:start}
 .drawer footer{display:flex;flex-wrap:wrap;gap:10px;padding:14px 22px 18px;border-top:1px solid var(--line);background:#fafbfd}
 .drawer footer .btn{flex:1;min-height:50px;font-size:15px;border-radius:14px;white-space:normal;line-height:1.2;text-align:center}
+.drawer footer:empty{display:none}
 .drawer footer .btn.ok{box-shadow:0 6px 16px rgba(29,122,70,.28)}
 .dscrim{position:fixed;inset:0;background:rgba(1,20,45,.45);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);z-index:49;opacity:0;visibility:hidden;transition:opacity .18s ease,visibility 0s .18s}.dscrim.on{opacity:1;visibility:visible;transition:opacity .18s ease}
 @media(max-width:600px){.drawer{top:auto;bottom:0;left:0;width:100%;max-height:92dvh;border-radius:22px 22px 0 0;transform:translateY(40px)}.drawer.on{transform:none}}
