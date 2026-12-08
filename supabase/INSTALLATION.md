@@ -21,9 +21,13 @@ Fonctions SQL créées par schema.sql (rien à créer à la main) :
 enregistrer_don, rappel_promesse, modifier_don, valider_benevole, valider_final,
 annuler_don, afficher_camembert, regler, saisie_manuelle, camembert, mode_demo,
 admin_mode_demo, admin_comptes, admin_definir_role, reinitialiser_dons, archives_resume,
-paiement_confirme (paiement en ligne, plus tard).
+paiement_confirme et passer_au_terminal (paiement en ligne Mollie), admin_affecter, nb_tables.
 
-## Plus tard : paiement carte en ligne (Mollie OU SumUp)
+## Paiement en ligne : Mollie (carte bancaire + PayPal)
+
+Le formulaire propose la carte bancaire en ligne (Apple Pay selon l'appareil) et PayPal, en plus du
+terminal d'un bénévole (`PAIEMENT_EN_LIGNE: true` dans `assets/config.js`). Tant que Mollie n'est pas
+prêt, le don bascule tout seul sur le terminal : rien n'est perdu.
 
 Chaque fonction est un fichier **autonome** : Edge Functions › Deploy a new function › Via Editor,
 nom exact, coller le fichier, Deploy. Rien d'autre à copier.
@@ -32,21 +36,20 @@ nom exact, coller le fichier, Deploy. Rien d'autre à copier.
 |---|---|
 | don | supabase/functions/don/index.ts |
 | rapprocher | supabase/functions/rapprocher/index.ts |
-| mollie-webhook (si Mollie) | supabase/functions/mollie-webhook/index.ts |
-| sumup-webhook (si SumUp) | supabase/functions/sumup-webhook/index.ts |
+| mollie-webhook | supabase/functions/mollie-webhook/index.ts |
 
 Secrets (Edge Functions › Secrets, à saisir dans Supabase, jamais dans un chat) :
 
 | Nom | Valeur | À quoi ça sert |
 |---|---|---|
-| PAIEMENT_FOURNISSEUR | `mollie` ou `sumup` | quel prestataire utiliser |
 | MOLLIE_API_KEY | `test_…` pour les essais, `live_…` le jour J | créer et relire les paiements Mollie |
-| SUMUP_API_KEY, SUMUP_MERCHANT_CODE | si SumUp | idem chez SumUp |
-| SITES_AUTORISES | `https://nourben.github.io,https://<projet>.pages.dev` | les sites qui ont le droit d'appeler « don » ; le donateur revient sur celui d'où il vient |
+| SITES_AUTORISES | `https://nourben.github.io,https://gala-imar.pages.dev` | les sites qui ont le droit d'appeler « don » ; le donateur revient sur celui d'où il vient |
 
-Retour après paiement : sur la page de don du site d'origine, avec `?paiement=REF` ; la page
-affiche le merci (payé / en attente / échec) après avoir fait vérifier le paiement par « rapprocher ».
-Puis dans `assets/config.js` : `PAIEMENT_EN_LIGNE: true` (fait par Claude le moment venu).
+Côté Mollie (tableau de bord) : activer les moyens de paiement **Cartes** et **PayPal** (PayPal demande
+de relier le compte PayPal de l'association), Apple Pay en option.
+
+Retour après paiement : sur la page de don du site d'origine, avec `?paiement=REF` ; la page fait
+vérifier le paiement par « rapprocher » puis affiche le merci, ou propose de réessayer / de payer au terminal.
 
 ## Vérification JWT (« Verify JWT ») par fonction
 
@@ -54,5 +57,5 @@ Puis dans `assets/config.js` : `PAIEMENT_EN_LIGNE: true` (fait par Claude le mom
 |---|---|---|
 | admin-compte | **Activée** | appelée avec la session de la personne connectée ; le code vérifie en plus le rôle admin |
 | don | Désactivée | appelée par le formulaire public sans connexion ; le code et la base revérifient tout |
-| mollie-webhook / sumup-webhook | Désactivée | appelées par Mollie / SumUp ; le paiement est toujours relu chez le prestataire |
+| mollie-webhook | Désactivée | appelée par Mollie ; le paiement est toujours relu chez Mollie |
 | rapprocher | Désactivée | appelée par le donateur au retour (avec la preuve client_id) et par les pages suivi/régie connectées ; le contrôle est fait dans le code |

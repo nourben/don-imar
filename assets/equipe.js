@@ -12,7 +12,7 @@
   const eur = (n) => new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(Math.round(+n || 0)) + " €";
   const heure = (t) => t ? new Date(t).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : "";
   const dateHeure = (t) => t ? new Date(t).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
-  const MOYENS = { carte: "Carte", cheque: "Chèque", especes: "Espèces", virement: "Virement" };
+  const MOYENS = { carte: "Carte", cheque: "Chèque", especes: "Espèces", virement: "Virement", paypal: "PayPal" };
   const ROLES = { benevole: "Bénévole", responsable: "Responsable", regie: "Régie", admin: "Admin" };
   // Cycle de vie d'un don (voir supabase/schema.sql)
   const ETATS = { enregistre: "Enregistré", valide_benevole: "Validé bénévole", valide_final: "Validé (final)", saisie_regie: "Saisie régie", affiche: "Affiché", annule: "Supprimé" };
@@ -261,6 +261,36 @@
     // Point d'entrée d'une page équipe.
     // son : profil sonore de la page (suivi, regie, ecran, admin). L'admin a accès à toutes les pages.
     // vraieBase : la page ignore le mode démo de l'admin (page admin, pour pouvoir le couper).
+    // Mise à jour automatique : release.sh écrit version.json à chaque publication. Toutes les 30 s (et au retour sur l'onglet),
+    // la page relit ce fichier ; si la version a changé, elle se recharge dès qu'on n'est pas en train de saisir
+    // (aucune fenêtre ouverte, aucun champ en cours de frappe, aucun formulaire rempli).
+    surveillerVersion() {
+      if (!/^https?:$/.test(location.protocol) || this._vTimer) return;
+      let initiale = null, enAttente = false;
+      const occupe = () => Drawer.ouvert() || document.activeElement?.matches?.("input, textarea, select")
+        || [...document.querySelectorAll("form input:not([type=checkbox]):not([type=hidden]):not([readonly]), form textarea")].some((el) => el.value && el.value !== el.defaultValue && el.offsetParent);
+      const verifier = async () => {
+        try { const r = await fetch("version.json?t=" + Date.now(), { cache: "no-store" }); if (!r.ok) return; const v = (await r.json()).version;
+          if (!initiale) { initiale = v; return; }
+          if (v && v !== initiale) enAttente = true;
+        } catch (e) { return; }
+        if (enAttente && !occupe()) location.reload();
+      };
+      verifier(); this._vTimer = setInterval(verifier, 30000);
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) verifier(); });
+    },
+    // Filet de sécurité du paiement en ligne : si une notification Mollie s'est perdue, les pages suivi et régie
+    // demandent toutes les minutes à la fonction « rapprocher » de relire les paiements en attente (un seul appareil le fait vraiment).
+    rattrapagePaiements() {
+      if (SANS_BASE || DEMO || !C.PAIEMENT_EN_LIGNE || this._rTimer) return;
+      const appeler = async () => {
+        try { const jeton = (await this.sb.auth.getSession()).data.session?.access_token; if (!jeton) return;
+          await fetch(C.SUPABASE_URL.replace(/\/$/, "") + "/functions/v1/rapprocher", { method: "POST",
+            headers: { "Content-Type": "application/json", apikey: C.SUPABASE_ANON_KEY, Authorization: "Bearer " + jeton }, body: "{}" });
+        } catch (e) { /* réessai à la minute suivante */ }
+      };
+      setTimeout(appeler, 5000); this._rTimer = setInterval(appeler, 60000);
+    },
     async demarrer({ titre, roles, racine, rendu, son = "suivi", alerte = true, vraieBase = false, rafraichir = false }) {
       this._rendu = rendu; this._rafraichir = rafraichir; this._roles = roles; this._alerte = alerte; Son.regler(son);
       if (!SANS_BASE) {
@@ -286,6 +316,8 @@
           return false;
         }
       }
+      this.surveillerVersion();
+      if (son === "suivi" || son === "regie") this.rattrapagePaiements();
       racine.innerHTML = this.barreHtml(titre) + `<div id="contenu"></div>`;
       this.brancherBarre();
       await this.recharger();

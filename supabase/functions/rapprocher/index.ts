@@ -1,4 +1,4 @@
-// Filet de sécurité : relit chez Mollie / SumUp les paiements encore « en attente » (si un webhook s'est perdu).
+// Filet de sécurité : relit chez Mollie les paiements encore « en attente » (si un webhook s'est perdu).
 // Fichier AUTONOME (nom exact « rapprocher »). Verify JWT : désactivé (le contrôle est fait ici). Pas de secret propre.
 // Deux appelants, aucun réglage à faire :
 //  1. le donateur qui revient sur la page de don après avoir payé : { reference, client_id } → vérifie SON paiement ;
@@ -26,27 +26,16 @@ async function mollie(path: string, init: RequestInit = {}) {
 const statutMollie = (s: string): Statut => s === "paid" ? "PAID" : s === "expired" ? "EXPIRED" : s === "failed" || s === "canceled" ? "FAILED" : "PENDING";
 const lireMollie = async (id: string) => statutMollie((await mollie(`/payments/${encodeURIComponent(id)}`)).status);
 
-// ---- SumUp (secrets SUMUP_API_KEY, SUMUP_MERCHANT_CODE) ----
-async function sumup(path: string, init: RequestInit = {}) {
-  const r = await fetch("https://api.sumup.com/v0.1" + path, { ...init,
-    headers: { Authorization: `Bearer ${Deno.env.get("SUMUP_API_KEY")}`, "Content-Type": "application/json", ...(init.headers ?? {}) } });
-  const b = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(`SumUp ${r.status}: ${JSON.stringify(b)}`);
-  return b;
-}
-const statutSumup = (s: string): Statut => s === "PAID" ? "PAID" : s === "FAILED" ? "FAILED" : s === "EXPIRED" ? "EXPIRED" : "PENDING";
-const lireSumup = async (id: string) => statutSumup((await sumup(`/checkouts/${encodeURIComponent(id)}`)).status);
-
 // Source de vérité : on relit toujours le paiement chez le prestataire, puis on l'écrit en base.
-async function synchroniser(fournisseur: string, id: string): Promise<Statut> {
-  const statut = fournisseur === "mollie" ? await lireMollie(id) : await lireSumup(id);
+async function synchroniser(id: string): Promise<Statut> {
+  const statut = await lireMollie(id);
   const { error } = await db.rpc("paiement_confirme", { p_checkout_id: id, p_statut: statut });
   if (error) throw error;
   return statut;
 }
 
 // Sites autorisés à appeler la fonction (secret SITES_AUTORISES, séparés par des virgules),
-// ex. https://nourben.github.io,https://don-imar.pages.dev
+// ex. https://nourben.github.io,https://gala-imar.pages.dev
 const SITES = (Deno.env.get("SITES_AUTORISES") ?? "").split(",").map((s) => s.trim().replace(/\/$/, "")).filter(Boolean);
 const siteAutorise = (origin: string | null) => !!origin && SITES.includes(origin.replace(/\/$/, ""));
 function entetes(req: Request) {
@@ -69,7 +58,7 @@ Deno.serve(async (req) => {
     if (data?.user) { const { data: p } = await db.from("profils").select("role").eq("user_id", data.user.id).maybeSingle(); equipe = !!p?.role; }
   }
 
-  let q = db.from("paiements").select("checkout_id, fournisseur, don_id").eq("statut", "PENDING")
+  let q = db.from("paiements").select("checkout_id, don_id").eq("statut", "PENDING")
     .gte("cree_le", new Date(Date.now() - 48 * 3600e3).toISOString());
   let donId: number | null = null;
   if (equipe) {
@@ -89,7 +78,7 @@ Deno.serve(async (req) => {
   if (error) return json(req, { erreur: error.message }, 500);
   const res: Record<string, string> = {};
   for (const p of data ?? []) {
-    try { res[p.checkout_id] = await synchroniser(p.fournisseur, p.checkout_id); } catch (e) { res[p.checkout_id] = "erreur: " + (e as Error).message; }
+    try { res[p.checkout_id] = await synchroniser(p.checkout_id); } catch (e) { res[p.checkout_id] = "erreur: " + (e as Error).message; }
   }
   if (donId !== null) {
     const { data: d } = await db.from("dons").select("statut").eq("id", donId).single();

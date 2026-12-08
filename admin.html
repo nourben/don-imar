@@ -115,7 +115,7 @@
         <p class="muted" id="demoEtat" style="font-size:13px;margin-top:8px"></p>`)}
       ${rub("objectif", "Objectif du gala", `<p class="muted">Montant à atteindre, affiché sur le grand écran (anneau de progression) et dans la régie.</p>
         <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:8px"><div style="max-width:220px"><label class="f" for="objEur">Objectif (€)</label><input id="objEur" type="number" min="1" step="1000" inputmode="numeric"></div><button class="btn primary" id="objOk" type="button">Enregistrer</button></div>`)}
-      ${rub("alertes", "Alertes carte en ligne", `<p class="muted">Quand un don payé par carte en ligne atteint ce montant, une alerte rouge reste affichée sur la page de suivi des responsables jusqu'à ce qu'ils la ferment.</p>
+      ${rub("alertes", "Alertes paiement en ligne", `<p class="muted">Quand un don payé en ligne (carte ou PayPal) atteint ce montant, une alerte rouge reste affichée sur la page de suivi des responsables jusqu'à ce qu'ils la ferment.</p>
         <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:8px"><div style="max-width:200px"><label class="f" for="seuilCb">Montant minimum (€)</label><input id="seuilCb" type="number" min="0" step="50" inputmode="numeric"></div><button class="btn primary" id="seuilOk" type="button">Enregistrer</button></div>`)}
       ${rub("sauvegarde", "Sauvegarde et export", `<p class="muted">Télécharge un fichier CSV (s'ouvre dans Excel) avec tous les dons et promesses actuels, annulés compris. À faire quand vous voulez : avant la remise à zéro, pendant et après le gala.</p>
         <div class="chiffres" id="chiffres"></div>
@@ -138,7 +138,7 @@
           <label><input type="checkbox" id="affTous"> Afficher tous les comptes (pas seulement les bénévoles)</label></div>
         <div id="affListe" class="muted">—</div></div>`)}
       ${rub("comptes", "Comptes de l'équipe", `<p class="muted">Ajoutez quelqu'un avec le bouton ci-dessous. Cliquez sur un membre (ou sur ⋮) pour modifier son nom, son rôle, son mot de passe, ou le supprimer. Un compte créé directement dans Supabase (Authentication › Users) apparaît aussi ici, « sans rôle ».</p>
-        <p class="muted" style="font-size:13px"><b>Bénévole</b> : suivi des tables, valide les demandes traitées · <b>Responsable</b> : comme un bénévole + validation finale, suppression, page régie (saisie manuelle, grand écran) et alertes carte en ligne · <b>Régie</b> : comme un responsable, sans les alertes · <b>Admin</b> : tout, plus cette page.</p>
+        <p class="muted" style="font-size:13px"><b>Bénévole</b> : suivi des tables, valide les demandes traitées · <b>Responsable</b> : comme un bénévole + validation finale, suppression, page régie (saisie manuelle, grand écran) et alertes paiement en ligne · <b>Régie</b> : comme un responsable, sans les alertes · <b>Admin</b> : tout, plus cette page.</p>
         <details class="ajout" id="ajout"><summary class="btn primary">＋ Ajouter un compte</summary>
           <form id="ajoutF" class="ajoutf" autocomplete="off">
             <div><label class="f" for="a_email">E-mail ou identifiant</label><input id="a_email" type="text" required autocapitalize="none" spellcheck="false" placeholder="prenom@exemple.fr ou fatima.b"></div>

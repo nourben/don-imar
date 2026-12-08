@@ -46,7 +46,7 @@ create table if not exists public.dons (
   canal          text not null default 'site' check (canal in ('site','manuel')),
   type_donateur  text check (type_donateur in ('perso','pro','asso')),
   montant_eur    numeric(12,2) not null check (montant_eur > 0 and montant_eur <= 10000000),
-  moyen          text check (moyen in ('carte','cheque','especes','virement')),
+  moyen          text check (moyen in ('carte','cheque','especes','virement','paypal')),  -- paypal : en ligne via Mollie
   paiement_en_ligne boolean not null default false,
   table_num      int check (table_num between 1 and 999),
   numero_formulaire text,                      -- n° du formulaire papier (saisie manuelle)
@@ -78,13 +78,13 @@ create table if not exists public.dons (
 create index if not exists dons_suivi on public.dons (table_num, cree_le) where statut in ('enregistre','valide_benevole');
 create index if not exists dons_valides on public.dons (montant_eur desc) where statut in ('valide_final','saisie_regie','affiche');
 
--- ---------- Tentatives de paiement en ligne (SumUp ou Mollie, au choix) ----------
+-- ---------- Tentatives de paiement en ligne (Mollie : carte bancaire ou PayPal) ----------
 create table if not exists public.paiements (
   id           bigint generated always as identity primary key,
   don_id       bigint not null references public.dons(id),
   cree_le      timestamptz not null default now(),
-  fournisseur  text not null default 'sumup' check (fournisseur in ('sumup','mollie')),
-  checkout_id  text not null unique,                -- id SumUp (checkout) ou Mollie (tr_…)
+  fournisseur  text not null default 'mollie',
+  checkout_id  text not null unique,                -- id du paiement Mollie (tr_…)
   checkout_ref text not null unique,
   url          text,
   statut       text not null default 'PENDING'   -- statut commun : PENDING, PAID, FAILED, EXPIRED (relu chez le prestataire)
@@ -106,9 +106,11 @@ alter table public.dons add column if not exists annule_par text;
 alter table public.dons add column if not exists motif_annulation text;
 alter table public.profils drop constraint if exists profils_role_check;
 alter table public.profils add constraint profils_role_check check (role in ('benevole','responsable','regie','admin'));
-alter table public.paiements add column if not exists fournisseur text not null default 'sumup';
+alter table public.paiements add column if not exists fournisseur text not null default 'mollie';
+alter table public.paiements alter column fournisseur set default 'mollie';
 alter table public.paiements drop constraint if exists paiements_fournisseur_check;
-alter table public.paiements add constraint paiements_fournisseur_check check (fournisseur in ('sumup','mollie'));
+alter table public.dons drop constraint if exists dons_moyen_check;
+alter table public.dons add constraint dons_moyen_check check (moyen in ('carte','cheque','especes','virement','paypal'));
 drop function if exists public.rapprocher_saisie(bigint,bigint,text);
 drop function if exists public.annuler_rapprochement(bigint);
 drop index if exists public.dons_a_rapprocher;
@@ -225,7 +227,7 @@ end $$;
 -- Mode manuel (pour l'instant) : le formulaire appelle enregistrer_don directement
 -- avec la clé publique (anon). Tout est donc revérifié ici. La carte se paie sur
 -- le terminal d'un bénévole : depuis le site public, en_ligne est toujours faux.
--- Plus tard, la fonction serveur « don » (clé service) pourra créer un paiement en ligne (SumUp ou Mollie).
+-- Paiement en ligne (carte ou PayPal) : la fonction serveur « don » (clé service) enregistre le don puis crée le paiement Mollie.
 -- =====================================================================
 create or replace function public._txt(d jsonb, k text, maxi int default 120) returns text
 language plpgsql immutable as $$
@@ -265,7 +267,7 @@ begin
     end if;
   else
     v_date := null;
-    if v_moyen is null or v_moyen not in ('carte','cheque','especes','virement') then raise exception 'Moyen de paiement invalide' using errcode = '22023'; end if;
+    if v_moyen is null or v_moyen not in ('carte','cheque','especes','virement','paypal') then raise exception 'Moyen de paiement invalide' using errcode = '22023'; end if;
   end if;
   if _txt(d,'prenom') is null or _txt(d,'nom') is null or _txt(d,'telephone',30) is null then
     raise exception 'Coordonnées incomplètes' using errcode = '22023';
@@ -275,7 +277,8 @@ begin
   end if;
   if v_type <> 'perso' and _txt(d,'raison_sociale',200) is null then raise exception 'Raison sociale manquante' using errcode = '22023'; end if;
   perform _txt(d,'siret',20), _txt(d,'adresse',200), _txt(d,'code_postal',10), _txt(d,'ville');
-  v_en_ligne := v_service and v_moyen = 'carte' and coalesce((d->>'en_ligne')::boolean,false);
+  v_en_ligne := v_service and v_moyen in ('carte','paypal') and coalesce((d->>'en_ligne')::boolean,false);
+  if v_moyen = 'paypal' and not v_en_ligne then raise exception 'PayPal se paie uniquement en ligne' using errcode = '22023'; end if;
 
   insert into dons (client_id, reference, nature, canal, type_donateur, montant_eur, moyen,
                     paiement_en_ligne, table_num, date_promesse, rappel_mail,
@@ -329,7 +332,7 @@ begin
   end if;
 end $$;
 
--- Paiement en ligne confirmé par le prestataire, SumUp ou Mollie (appelée par les fonctions serveur).
+-- Paiement en ligne confirmé par Mollie (appelée par les fonctions serveur).
 create or replace function public.paiement_confirme(p_checkout_id text, p_statut text) returns void
 language plpgsql security definer set search_path = public as $$
 declare v_don bigint;
@@ -343,6 +346,19 @@ begin
     insert into emails (don_id, modele) values (v_don, 'paiement_recu') on conflict do nothing;
   end if;
 end $$;
+
+-- Le donateur abandonne le paiement en ligne : son don passe au terminal d'un bénévole (preuve : client_id, connu de son seul téléphone).
+create or replace function public.passer_au_terminal(p_client_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare v_id bigint;
+begin
+  update dons set paiement_en_ligne = false, moyen = 'carte', modifie_le = now()
+   where client_id = p_client_id and statut = 'enregistre' and paiement_en_ligne
+  returning id into v_id;
+  if v_id is not null then insert into historique (don_id, qui, action) values (v_id, 'donateur', 'passage_au_terminal'); end if;
+end $$;
+revoke all on function public.passer_au_terminal(uuid) from public;
+grant execute on function public.passer_au_terminal(uuid) to anon, authenticated;
 
 revoke all on function public.enregistrer_don(jsonb), public.rappel_promesse(uuid,boolean), public.paiement_confirme(text,text), public._txt(jsonb,text,int)
   from public, anon, authenticated;
@@ -482,7 +498,7 @@ begin
     v_montant := nullif(p->>'montant','')::numeric; v_table := nullif(p->>'table','')::int;
   exception when others then raise exception 'Données invalides' using errcode = '22023'; end;
   if p ? 'montant' and (v_montant is null or v_montant < 1 or v_montant > 1000000) then raise exception 'Montant invalide' using errcode = '22023'; end if;
-  if nullif(p->>'moyen','') is not null and p->>'moyen' not in ('carte','cheque','especes','virement') then raise exception 'Moyen de paiement invalide' using errcode = '22023'; end if;
+  if nullif(p->>'moyen','') is not null and p->>'moyen' not in ('carte','cheque','especes','virement','paypal') then raise exception 'Moyen de paiement invalide' using errcode = '22023'; end if;
   update dons set
     montant_eur = coalesce(v_montant, montant_eur),
     moyen       = case when p ? 'moyen' then nullif(p->>'moyen','') else moyen end,

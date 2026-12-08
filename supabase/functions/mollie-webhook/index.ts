@@ -22,11 +22,10 @@ async function mollie(path: string, init: RequestInit = {}) {
 // Statuts Mollie : open, pending, authorized, paid, canceled, expired, failed.
 const statutMollie = (s: string): Statut => s === "paid" ? "PAID" : s === "expired" ? "EXPIRED" : s === "failed" || s === "canceled" ? "FAILED" : "PENDING";
 const lireMollie = async (id: string) => statutMollie((await mollie(`/payments/${encodeURIComponent(id)}`)).status);
-const lireSumup = async (_id: string): Promise<Statut> => { throw new Error("SumUp non utilisé ici"); };
 
 // Source de vérité : on relit toujours le paiement chez le prestataire, puis on l'écrit en base.
-async function synchroniser(fournisseur: string, id: string): Promise<Statut> {
-  const statut = fournisseur === "mollie" ? await lireMollie(id) : await lireSumup(id);
+async function synchroniser(id: string): Promise<Statut> {
+  const statut = await lireMollie(id);
   const { error } = await db.rpc("paiement_confirme", { p_checkout_id: id, p_statut: statut });
   if (error) throw error;
   return statut;
@@ -36,6 +35,6 @@ Deno.serve(async (req) => {
   let id: unknown;
   try { id = (await req.formData()).get("id"); } catch { /* corps illisible */ }
   if (typeof id !== "string" || !/^tr_\w+$/.test(id)) return new Response("ok");
-  try { await synchroniser("mollie", id); return new Response("ok"); }
+  try { await synchroniser(id); return new Response("ok"); }
   catch (e) { console.error(e); return new Response("erreur", { status: 500 }); }
 });

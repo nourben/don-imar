@@ -102,7 +102,7 @@ body:has(.alertes:not(:empty)) .toasts{bottom:calc(16px + min(33vh, var(--hA, 0p
     ouvertes = ouvertes.includes(k) ? ouvertes.filter((x) => x !== k) : [...ouvertes, k]; memo(); };
   // Responsable, régie et admin ont aussi tous les droits du bénévole (bouton « Demande traitée »), en plus de la validation finale.
   const peutValider = () => ["responsable", "regie", "admin"].includes(E.role);
-  // Étape 1 « à traiter » : la carte en ligne est confirmée par SumUp, pas par un bénévole.
+  // Étape 1 « à traiter » : un paiement en ligne (carte ou PayPal) est confirmé par Mollie, pas par un bénévole.
   const aTraiter = (d) => d.statut === "enregistre" && !d.paiement_en_ligne;
   const VUES = { a_traiter: ["À traiter", aTraiter], a_valider: ["À valider", (d) => d.statut === "valide_benevole"],
     valides: ["Validés", (d) => ["valide_final", "saisie_regie", "affiche"].includes(d.statut)], tous: ["Tous", (d) => d.statut !== "annule"],
@@ -142,11 +142,11 @@ body:has(.alertes:not(:empty)) .toasts{bottom:calc(16px + min(33vh, var(--hA, 0p
         const a = e.target.closest(".alerte"); if (a) detail(+a.dataset.id); }; }
     const seuil = +((E.reglages || {}).seuil_alerte_cb ?? 1000);
     const limite = Date.now() - 3600e3;
-    const cibles = E.dons.filter((d) => d.paiement_en_ligne && d.moyen === "carte" && ["valide_final", "affiche"].includes(d.statut) && +d.montant_eur >= seuil && !vus.has(d.id)
+    const cibles = E.dons.filter((d) => d.paiement_en_ligne && ["valide_final", "affiche"].includes(d.statut) && +d.montant_eur >= seuil && !vus.has(d.id)
       && (alertesPretes || new Date(d.valide_le || d.cree_le).getTime() > limite));
     let neuf = false;
     cibles.forEach((d) => { if (box.querySelector(`[data-id="${d.id}"]`)) return; neuf = true;
-      box.insertAdjacentHTML("afterbegin", `<div class="alerte" data-id="${d.id}"><div><b>💳 ${eur(d.montant_eur)} payés par carte en ligne</b>${esc(nomDe(d))}${d.table_num ? " · table " + esc(d.table_num) : ""} · ${heure(d.valide_le || d.cree_le)} · ${esc(d.reference)}</div><button type="button" data-fermer="${d.id}" aria-label="Fermer l'alerte" title="Fermer">×</button></div>`); });
+      box.insertAdjacentHTML("afterbegin", `<div class="alerte" data-id="${d.id}"><div><b>💳 ${eur(d.montant_eur)} payés en ligne${d.moyen === "paypal" ? " (PayPal)" : " (carte)"}</b>${esc(nomDe(d))}${d.table_num ? " · table " + esc(d.table_num) : ""} · ${heure(d.valide_le || d.cree_le)} · ${esc(d.reference)}</div><button type="button" data-fermer="${d.id}" aria-label="Fermer l'alerte" title="Fermer">×</button></div>`); });
     if (neuf && alertesPretes) E.Son.jouer();
     alertesPretes = true; majH();
     function majH() { document.documentElement.style.setProperty("--hA", box.scrollHeight + "px"); }

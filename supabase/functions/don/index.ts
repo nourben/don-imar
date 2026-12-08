@@ -1,6 +1,6 @@
-// POST /functions/v1/don : enregistre le don, puis crée le paiement en ligne (Mollie OU SumUp) si besoin.
+// POST /functions/v1/don : enregistre le don, puis crée le paiement en ligne Mollie (carte bancaire ou PayPal) si besoin.
 // Fichier AUTONOME : à coller tel quel dans Supabase › Edge Functions (nom exact « don »). Verify JWT : désactivé.
-// Secrets : PAIEMENT_FOURNISSEUR (mollie | sumup), MOLLIE_API_KEY ou SUMUP_API_KEY + SUMUP_MERCHANT_CODE, SITES_AUTORISES.
+// Secrets : MOLLIE_API_KEY (test_… puis live_…), SITES_AUTORISES.
 // Rejouable sans risque : le même client_id renvoie toujours le même don.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
@@ -24,19 +24,8 @@ async function mollie(path: string, init: RequestInit = {}) {
 const statutMollie = (s: string): Statut => s === "paid" ? "PAID" : s === "expired" ? "EXPIRED" : s === "failed" || s === "canceled" ? "FAILED" : "PENDING";
 const lireMollie = async (id: string) => statutMollie((await mollie(`/payments/${encodeURIComponent(id)}`)).status);
 
-// ---- SumUp (secrets SUMUP_API_KEY, SUMUP_MERCHANT_CODE) ----
-async function sumup(path: string, init: RequestInit = {}) {
-  const r = await fetch("https://api.sumup.com/v0.1" + path, { ...init,
-    headers: { Authorization: `Bearer ${Deno.env.get("SUMUP_API_KEY")}`, "Content-Type": "application/json", ...(init.headers ?? {}) } });
-  const b = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(`SumUp ${r.status}: ${JSON.stringify(b)}`);
-  return b;
-}
-const statutSumup = (s: string): Statut => s === "PAID" ? "PAID" : s === "FAILED" ? "FAILED" : s === "EXPIRED" ? "EXPIRED" : "PENDING";
-const lireSumup = async (id: string) => statutSumup((await sumup(`/checkouts/${encodeURIComponent(id)}`)).status);
-
 // Sites autorisés à appeler la fonction (secret SITES_AUTORISES, séparés par des virgules),
-// ex. https://nourben.github.io,https://don-imar.pages.dev
+// ex. https://nourben.github.io,https://gala-imar.pages.dev
 const SITES = (Deno.env.get("SITES_AUTORISES") ?? "").split(",").map((s) => s.trim().replace(/\/$/, "")).filter(Boolean);
 const siteAutorise = (origin: string | null) => !!origin && SITES.includes(origin.replace(/\/$/, ""));
 function entetes(req: Request) {
@@ -46,19 +35,14 @@ function entetes(req: Request) {
 }
 const json = (req: Request, b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...entetes(req), "Content-Type": "application/json" } });
 
-async function creerPaiement(o: { ref: string; montant: number; reference: string; retour: string }) {
-  const webhook = (n: string) => `${Deno.env.get("SUPABASE_URL")}/functions/v1/${n}`;
-  const desc = `Don ${o.reference} – Soirée de solidarité Gaza`;
-  if ((Deno.env.get("PAIEMENT_FOURNISSEUR") ?? "").toLowerCase() === "mollie") {
-    const p = await mollie("/payments", { method: "POST", headers: { "Idempotency-Key": o.ref }, body: JSON.stringify({
-      amount: { currency: "EUR", value: o.montant.toFixed(2) }, description: desc, redirectUrl: o.retour,
-      webhookUrl: webhook("mollie-webhook"), metadata: { reference: o.reference, tentative: o.ref } }) });
-    return { fournisseur: "mollie", id: p.id as string, url: p._links?.checkout?.href as string, statut: statutMollie(p.status) };
-  }
-  const c = await sumup("/checkouts", { method: "POST", body: JSON.stringify({
-    checkout_reference: o.ref, amount: o.montant, currency: "EUR", merchant_code: Deno.env.get("SUMUP_MERCHANT_CODE"),
-    description: desc, return_url: webhook("sumup-webhook"), redirect_url: o.retour, hosted_checkout: { enabled: true } }) });
-  return { fournisseur: "sumup", id: c.id as string, url: c.hosted_checkout_url as string, statut: statutSumup(c.status ?? "PENDING") };
+// Méthode imposée sur la page Mollie : carte bancaire (Apple Pay / Google Pay selon l'appareil) ou PayPal.
+async function creerPaiement(o: { ref: string; montant: number; reference: string; retour: string; methode: "creditcard" | "paypal" }) {
+  const p = await mollie("/payments", { method: "POST", headers: { "Idempotency-Key": o.ref }, body: JSON.stringify({
+    amount: { currency: "EUR", value: o.montant.toFixed(2) }, description: `Don ${o.reference} – Soirée de solidarité Gaza`,
+    redirectUrl: o.retour, webhookUrl: `${Deno.env.get("SUPABASE_URL")}/functions/v1/mollie-webhook`,
+    method: o.methode === "paypal" ? "paypal" : ["creditcard", "applepay"], locale: "fr_FR",
+    metadata: { reference: o.reference, tentative: o.ref } }) });
+  return { id: p.id as string, url: p._links?.checkout?.href as string, statut: statutMollie(p.status) };
 }
 
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -71,7 +55,7 @@ Deno.serve(async (req) => {
   let d: Record<string, unknown>;
   try { d = await req.json(); } catch { return json(req, { erreur: "json" }, 400); }
   if (!UUID.test(String(d.client_id))) return json(req, { erreur: "champs" }, 400);
-  const enLigne = d.nature !== "promesse" && d.moyen === "carte" && d.en_ligne === true;
+  const enLigne = d.nature !== "promesse" && (d.moyen === "carte" || d.moyen === "paypal") && d.en_ligne === true;
 
   // La base revérifie tout le reste (montant, table, coordonnées…).
   const { data: reference, error } = await db.rpc("enregistrer_don", { d: { ...d, en_ligne: enLigne } });
@@ -93,13 +77,16 @@ Deno.serve(async (req) => {
 
   try {
     const ref = `${reference}-${crypto.randomUUID().slice(0, 8)}`;
-    const p = await creerPaiement({ ref, montant: Number(don.montant_eur), reference, retour });
-    const { error: e } = await db.from("paiements").insert({ don_id: don.id, fournisseur: p.fournisseur, checkout_id: p.id, checkout_ref: ref, url: p.url, statut: p.statut });
+    const p = await creerPaiement({ ref, montant: Number(don.montant_eur), reference, retour, methode: d.moyen === "paypal" ? "paypal" : "creditcard" });
+    const { error: e } = await db.from("paiements").insert({ don_id: don.id, fournisseur: "mollie", checkout_id: p.id, checkout_ref: ref, url: p.url, statut: p.statut });
     if (e) throw e;
     return json(req, { reference, pay_url: p.url });
   } catch (e) {
     console.error(e);
-    // Le don est enregistré quoi qu'il arrive : le site propose alors le terminal d'un bénévole.
+    // Paiement en ligne impossible : le don passe au terminal (carte), pour apparaître « à traiter » chez les bénévoles.
+    await db.from("dons").update({ paiement_en_ligne: false, moyen: "carte" }).eq("id", don.id).eq("statut", "enregistre");
+    // Le don est enregistré quoi qu'il arrive : le site propose alors le terminal d'un bénévole
+    // (clé Mollie absente, PayPal pas encore activé chez Mollie, Mollie injoignable…).
     return json(req, { reference, erreur_paiement: true });
   }
 });
