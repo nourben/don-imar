@@ -2,7 +2,8 @@
 // Fichier AUTONOME (nom exact « rapprocher »). Verify JWT : désactivé (le contrôle est fait ici). Pas de secret propre.
 // Deux appelants, aucun réglage à faire :
 //  1. le donateur qui revient sur la page de don après avoir payé : { reference, client_id } → vérifie SON paiement ;
-//  2. les pages suivi et régie ouvertes par l'équipe (connectée) : toutes les minutes → vérifie tous les paiements en attente (48 h).
+//  2. les pages suivi et régie ouvertes par l'équipe (connectée) : toutes les minutes → vérifie tous les paiements en attente (48 h),
+//     une seule fois par minute au total, quel que soit le nombre d'appareils ouverts.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 // Clé secrète fournie automatiquement par Supabase à la fonction (rien à saisir).
@@ -71,7 +72,13 @@ Deno.serve(async (req) => {
   let q = db.from("paiements").select("checkout_id, fournisseur, don_id").eq("statut", "PENDING")
     .gte("cree_le", new Date(Date.now() - 48 * 3600e3).toISOString());
   let donId: number | null = null;
-  if (!equipe) {
+  if (equipe) {
+    // Plusieurs appareils de l'équipe appellent toutes les minutes : un seul fait réellement la vérification.
+    const { data: tour } = await db.rpc("prendre_tour_rapprochement");
+    if (!tour) return json(req, { verifies: 0, deja_fait: true });
+    // Le webhook arrive normalement en quelques secondes : on ne relit que les paiements de plus d'une minute.
+    q = q.lte("cree_le", new Date(Date.now() - 60e3).toISOString());
+  } else {
     // Donateur : il doit prouver que c'est son don (client_id, connu seulement de son téléphone).
     if (!b.reference || !/^[0-9a-f-]{36}$/i.test(String(b.client_id))) return json(req, { erreur: "non autorisé" }, 401);
     const { data: d } = await db.from("dons").select("id").eq("reference", b.reference).eq("client_id", b.client_id).maybeSingle();

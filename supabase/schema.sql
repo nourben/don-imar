@@ -15,7 +15,8 @@ create table if not exists public.reglages (
   objectif_eur   numeric(12,2) not null default 700000,
   mode_promesses boolean not null default false,   -- la régie affiche les promesses sur le camembert
   nb_tables      int not null default 15,
-  mode_demo      boolean not null default false   -- admin : pages en démonstration (données fictives, choix du rôle)
+  mode_demo      boolean not null default false,  -- admin : pages en démonstration (données fictives, choix du rôle)
+  dernier_rapprochement timestamptz              -- dernière vérification globale des paiements en attente
 );
 insert into public.reglages default values on conflict do nothing;
 
@@ -79,6 +80,7 @@ create table if not exists public.paiements (
 
 -- ---------- Mises à jour d'une base créée avec une version précédente de ce fichier ----------
 alter table public.reglages add column if not exists mode_demo boolean not null default false;
+alter table public.reglages add column if not exists dernier_rapprochement timestamptz;
 alter table public.profils drop constraint if exists profils_role_check;
 alter table public.profils add constraint profils_role_check check (role in ('benevole','responsable','regie','admin'));
 alter table public.paiements add column if not exists fournisseur text not null default 'sumup';
@@ -568,3 +570,15 @@ end $$;
 revoke all on function public.mode_demo(), public.admin_mode_demo(boolean) from public, anon;
 grant execute on function public.mode_demo() to anon, authenticated;
 grant execute on function public.admin_mode_demo(boolean) to authenticated;
+
+-- ---------- Rapprochement : une seule vérification globale par minute ----------
+-- Plusieurs appareils de l'équipe peuvent demander le rapprochement en même temps :
+-- un seul obtient le tour (mise à jour atomique), les autres repartent sans rien faire.
+create or replace function public.prendre_tour_rapprochement() returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  update reglages set dernier_rapprochement = now()
+   where dernier_rapprochement is null or dernier_rapprochement < now() - interval '55 seconds';
+  return found;
+end $$;
+revoke all on function public.prendre_tour_rapprochement() from public, anon, authenticated;
