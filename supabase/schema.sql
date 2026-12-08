@@ -56,22 +56,23 @@ create table if not exists public.dons (
   benevole_le    timestamptz,
   benevole_par   text,
   valide_le      timestamptz,                  -- validation finale
-  valide_par     text,                         -- nom du responsable, ou « SumUp en ligne »
+  valide_par     text,                         -- nom du responsable, ou « Paiement en ligne »
   affiche_le     timestamptz,
   modifie_le     timestamptz
 );
 create index if not exists dons_suivi on public.dons (table_num, cree_le) where statut in ('enregistre','valide_benevole');
 create index if not exists dons_valides on public.dons (montant_eur desc) where statut in ('valide_final','saisie_regie','affiche');
 
--- ---------- Tentatives de paiement SumUp ----------
+-- ---------- Tentatives de paiement en ligne (SumUp ou Mollie, au choix) ----------
 create table if not exists public.paiements (
   id           bigint generated always as identity primary key,
   don_id       bigint not null references public.dons(id),
   cree_le      timestamptz not null default now(),
-  checkout_id  text not null unique,
+  fournisseur  text not null default 'sumup' check (fournisseur in ('sumup','mollie')),
+  checkout_id  text not null unique,                -- id SumUp (checkout) ou Mollie (tr_…)
   checkout_ref text not null unique,
   url          text,
-  statut       text not null default 'PENDING'   -- tel que lu chez SumUp
+  statut       text not null default 'PENDING'   -- statut commun : PENDING, PAID, FAILED, EXPIRED (relu chez le prestataire)
 );
 create index if not exists paiements_en_attente on public.paiements (cree_le) where statut = 'PENDING';
 
@@ -153,7 +154,7 @@ $$ select prefixe || '-' || upper(substr(encode(gen_random_bytes(4),'hex'),1,6))
 -- Mode manuel (pour l'instant) : le formulaire appelle enregistrer_don directement
 -- avec la clé publique (anon). Tout est donc revérifié ici. La carte se paie sur
 -- le terminal d'un bénévole : depuis le site public, en_ligne est toujours faux.
--- Plus tard, la fonction serveur « don » (clé service) pourra créer un paiement SumUp.
+-- Plus tard, la fonction serveur « don » (clé service) pourra créer un paiement en ligne (SumUp ou Mollie).
 -- =====================================================================
 create or replace function public._txt(d jsonb, k text, maxi int default 120) returns text
 language plpgsql immutable as $$
@@ -228,7 +229,7 @@ begin
 
   insert into historique (don_id, qui, action, apres) values (v_id, 'site', 'creation', d - 'client_id');
 
-  -- Confirmation immédiate sauf carte en ligne (envoyée après confirmation SumUp).
+  -- Confirmation immédiate sauf carte en ligne (envoyée après confirmation du prestataire).
   if not v_en_ligne then
     insert into emails (don_id, modele) values (v_id, case when v_nature = 'promesse' then 'promesse_enregistree' else 'don_enregistre' end);
   end if;
@@ -256,17 +257,17 @@ begin
   end if;
 end $$;
 
--- Paiement en ligne confirmé par SumUp (appelée par les fonctions serveur).
+-- Paiement en ligne confirmé par le prestataire, SumUp ou Mollie (appelée par les fonctions serveur).
 create or replace function public.paiement_confirme(p_checkout_id text, p_statut text) returns void
 language plpgsql security definer set search_path = public as $$
 declare v_don bigint;
 begin
   update paiements set statut = p_statut where checkout_id = p_checkout_id returning don_id into v_don;
   if v_don is null or p_statut <> 'PAID' then return; end if;
-  update dons set statut = 'valide_final', valide_le = now(), valide_par = 'SumUp en ligne'
+  update dons set statut = 'valide_final', valide_le = now(), valide_par = 'Paiement en ligne'
    where id = v_don and statut in ('enregistre','valide_benevole');
   if found then
-    insert into historique (don_id, qui, action, apres) values (v_don, 'SumUp', 'validation', jsonb_build_object('checkout_id', p_checkout_id));
+    insert into historique (don_id, qui, action, apres) values (v_don, 'paiement en ligne', 'validation', jsonb_build_object('checkout_id', p_checkout_id));
     insert into emails (don_id, modele) values (v_don, 'paiement_recu') on conflict do nothing;
   end if;
 end $$;

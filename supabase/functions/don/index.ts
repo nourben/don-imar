@@ -1,6 +1,6 @@
-// POST /functions/v1/don : enregistre le don, puis crée le paiement SumUp si besoin.
+// POST /functions/v1/don : enregistre le don, puis crée le paiement en ligne (SumUp ou Mollie) si besoin.
 // Rejouable sans risque : le même client_id renvoie toujours le même don.
-import { cors, creerCheckout, db, json } from "../_shared/sumup.ts";
+import { cors, db, fournisseur, fournisseurActif, json } from "../_shared/commun.ts";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 
@@ -39,12 +39,13 @@ Deno.serve(async (req) => {
   try {
     const retour = `${Deno.env.get("SITE_URL")}?ref=${encodeURIComponent(reference)}`;
     const ref = `${reference}-${crypto.randomUUID().slice(0, 8)}`;
-    const c = await creerCheckout(ref, Number(don.montant_eur), retour, reference);
+    const nom = fournisseurActif();
+    const p = await fournisseur(nom).creer({ ref, montant: Number(don.montant_eur), reference, retour });
     const { error: e } = await db.from("paiements").insert({
-      don_id: don.id, checkout_id: c.id, checkout_ref: ref, url: c.hosted_checkout_url, statut: c.status ?? "PENDING",
+      don_id: don.id, fournisseur: nom, checkout_id: p.id, checkout_ref: ref, url: p.url, statut: p.statut,
     });
     if (e) throw e;
-    return json({ reference, pay_url: c.hosted_checkout_url });
+    return json({ reference, pay_url: p.url });
   } catch (e) {
     console.error(e);
     // Le don est enregistré quoi qu'il arrive : le site propose alors le terminal d'un bénévole.
