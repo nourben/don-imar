@@ -21,6 +21,11 @@
   const courante = document.body.dataset.page ||
     (/[?&]promesse\b/.test(location.search) ? "promesse" : "don");
 
+  // Version publique (Cloudflare, domaine de l'asso) : la page de don s'affiche seule, sans barre latérale.
+  // La barre reste sur GitHub Pages (version équipe), en local, et sur les pages équipe partout.
+  const equipeVisible = /(^|\.)github\.io$/.test(location.hostname) || /^(localhost|127\.0\.0\.1|)$/.test(location.hostname);
+  if (!equipeVisible && (courante === "don" || courante === "promesse")) return;
+
   const nav = document.createElement("nav");
   nav.className = "side"; nav.id = "side"; nav.setAttribute("aria-label", "Pages du site");
   nav.innerHTML = `<div class="brand"><img src="logo.png" alt="IMAR-ONG"><span>Soirée de solidarité Gaza</span></div>` +
