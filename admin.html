@@ -85,6 +85,8 @@
       <div class="rubbar"><button class="btn" id="toutOuv" type="button">Tout ouvrir</button><button class="btn" id="toutRed" type="button">Tout réduire</button></div>
       ${rub("demo", "Mode démo", `<label class="switch"><input type="checkbox" id="demoSw"><div><b>Pages en démonstration</b><br><span class="muted" style="font-size:13px">Activé : données fictives, choix du rôle et formulaire de don simulé sur toutes les pages (sauf celle-ci). Désactivé : vraie base, connexion avec son compte, aucune mention de démo.</span></div></label>
         <p class="muted" id="demoEtat" style="font-size:13px;margin-top:8px"></p>`)}
+      ${rub("objectif", "Objectif du gala", `<p class="muted">Montant à atteindre, affiché sur le grand écran (anneau de progression) et dans la régie.</p>
+        <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:8px"><div style="max-width:220px"><label class="f" for="objEur">Objectif (€)</label><input id="objEur" type="number" min="1" step="1000" inputmode="numeric"></div><button class="btn primary" id="objOk" type="button">Enregistrer</button></div>`)}
       ${rub("alertes", "Alertes carte en ligne", `<p class="muted">Quand un don payé par carte en ligne atteint ce montant, une alerte rouge reste affichée sur la page de suivi des responsables jusqu'à ce qu'ils la ferment.</p>
         <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:8px"><div style="max-width:200px"><label class="f" for="seuilCb">Montant minimum (€)</label><input id="seuilCb" type="number" min="0" step="50" inputmode="numeric"></div><button class="btn primary" id="seuilOk" type="button">Enregistrer</button></div>`)}
       ${rub("sauvegarde", "Sauvegarde et export", `<p class="muted">Télécharge un fichier CSV (s'ouvre dans Excel) avec tous les dons et promesses actuels, annulés compris. À faire quand vous voulez : avant la remise à zéro, pendant et après le gala.</p>
@@ -141,6 +143,9 @@
       const r = await E.rpc("admin_definir_role", { p_user_id: b.dataset.save, p_nom: tr.querySelector("input").value.trim(), p_role: role });
       if (!r.error) { E.toast(role ? "Rôle enregistré" : "Accès retiré"); comptes(); }
     };
+    c.querySelector("#objOk").onclick = async () => { const v = Math.round(+c.querySelector("#objEur").value);
+      if (!(v >= 1 && v <= 100000000)) { E.toast("Objectif invalide", true); return; }
+      if (!(await E.rpc("regler", { p: { objectif_eur: v } })).error) E.toast("Objectif enregistré : " + E.eur(v)); };
     c.querySelector("#seuilOk").onclick = async () => { const v = +c.querySelector("#seuilCb").value;
       if (!(v >= 0)) { E.toast("Montant invalide", true); return; }
       if (!(await E.rpc("regler", { p: { seuil_alerte_cb: v } })).error) { E.toast("Seuil enregistré : " + E.eur(v)); } };
@@ -240,6 +245,7 @@
     c.querySelector("#chiffres").innerHTML = [["Dons", dons.length, eur(somme(dons))], ["Promesses", prom.length, eur(somme(prom))], ["Lignes au total", E.dons.length, "annulés compris"]]
       .map(([t, n, s]) => `<div><small>${t}</small><b>${n}</b><span class="muted" style="font-size:13px"> · ${s}</span></div>`).join("");
     c.querySelector("#reserve").hidden = E.role === "admin";
+    const oe = c.querySelector("#objEur"); if (document.activeElement !== oe) oe.value = +(E.reglages.objectif_eur ?? 250000);
     const se = c.querySelector("#seuilCb"); if (document.activeElement !== se) se.value = +(E.reglages.seuil_alerte_cb ?? 1000);
     const sw = c.querySelector("#demoSw"); sw.checked = !!E.reglages.mode_demo; sw.disabled = E.role !== "admin" || E.DEMO;
     c.querySelector("#demoEtat").textContent = E.DEMO ? "Aucune base configurée : le site est forcément en démo." : E.reglages.mode_demo ? "Actuellement : démonstration." : "Actuellement : vraie base.";

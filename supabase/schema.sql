@@ -12,7 +12,7 @@
 -- ---------- Réglages (une seule ligne) ----------
 create table if not exists public.reglages (
   id             boolean primary key default true check (id),
-  objectif_eur   numeric(12,2) not null default 700000,
+  objectif_eur   numeric(12,2) not null default 250000,
   mode_promesses boolean not null default false,   -- la régie affiche les promesses sur le camembert
   nb_tables      int not null default 15,
   mode_demo      boolean not null default false,  -- admin : pages en démonstration (données fictives, choix du rôle)
@@ -88,6 +88,9 @@ create table if not exists public.paiements (
 alter table public.reglages add column if not exists mode_demo boolean not null default false;
 alter table public.reglages add column if not exists dernier_rapprochement timestamptz;
 alter table public.reglages add column if not exists son_ecran boolean not null default true;
+-- Objectif 2026 ramené à 250 000 € (réglable ensuite depuis l'admin) : on ne touche qu'à l'ancienne valeur par défaut.
+alter table public.reglages alter column objectif_eur set default 250000;
+update public.reglages set objectif_eur = 250000 where id and objectif_eur = 700000;
 alter table public.reglages add column if not exists seuil_alerte_cb numeric(12,2) not null default 1000;  -- alerte rouge aux responsables (carte en ligne)
 alter table public.dons add column if not exists newsletter boolean not null default false;
 alter table public.dons add column if not exists newsletter_le timestamptz;
@@ -419,7 +422,7 @@ declare qui text := _exiger(array['regie','responsable']);
 begin
   update reglages set
     mode_promesses = coalesce((p->>'mode_promesses')::boolean, mode_promesses),
-    objectif_eur   = coalesce((p->>'objectif_eur')::numeric, objectif_eur),
+    objectif_eur   = case when (p->>'objectif_eur')::numeric between 1 and 100000000 then (p->>'objectif_eur')::numeric else objectif_eur end,
     nb_tables      = coalesce((p->>'nb_tables')::int, nb_tables),
     son_ecran      = coalesce((p->>'son_ecran')::boolean, son_ecran),
     seuil_alerte_cb = greatest(0, coalesce((p->>'seuil_alerte_cb')::numeric, seuil_alerte_cb))
