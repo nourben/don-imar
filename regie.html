@@ -63,8 +63,8 @@ td .amt{font-size:17px}
     c.innerHTML = `
       <div class="kpis" id="kpis"></div>
       <div class="card" style="margin-bottom:14px;display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center">
-        <label class="switch"><input type="checkbox" id="modeProm"><div><b>Mode promesses de dons</b><span>Affiche les promesses sur le camembert</span></div></label>
-        <a class="btn" href="camembert.html" target="_blank" rel="noopener" style="margin-left:auto">Ouvrir le camembert ↗</a>
+        <label class="switch"><input type="checkbox" id="modeProm"><div><b>Mode promesses de dons</b><span>Affiche les promesses sur le grand écran</span></div></label>
+        <a class="btn" href="ecran.html" target="_blank" rel="noopener" style="margin-left:auto">Ouvrir le grand écran ↗</a>
       </div>
       <details class="card manuel" id="manuel"><summary>Saisie manuelle <span>mode dégradé · un don papier, une enveloppe…</span></summary>
         <form id="manF" novalidate>
@@ -85,7 +85,7 @@ td .amt{font-size:17px}
           <div style="display:flex;gap:10px;align-items:center"><button class="btn primary" type="submit">Enregistrer le don</button><span class="muted" style="font-size:13px">Pas de validation nécessaire : le don est enregistré directement avec le statut « Saisie régie ». L'équipe fera le rapprochement manuellement après le gala.</span></div>
         </form></details>
       <div class="tabs"><div class="seg" id="ong"><button data-o="dons" aria-pressed="true">Dons validés</button><button data-o="promesses" aria-pressed="false">Promesses</button></div><span class="sp"></span>
-        <button class="btn" id="toutAff">Tout afficher sur le camembert</button><button class="btn" id="rienAff">Tout masquer</button></div>
+        <button class="btn" id="toutAff">Tout afficher sur le grand écran</button><button class="btn" id="rienAff">Tout masquer</button></div>
       <div class="tablewrap" id="liste"></div>`;
     const man = c.querySelector("#manuel");
     man.addEventListener("toggle", () => { if (man.open) { c.querySelector("#m_le").value = localNow(); c.querySelector("#m_montant").focus(); } });
@@ -115,7 +115,7 @@ td .amt{font-size:17px}
     const somme = (l) => l.reduce((a, d) => a + +d.montant_eur, 0);
     c.querySelector("#kpis").innerHTML = [
       ["Dons validés et saisis", eur(somme(valides)), `${valides.length} dons · ${valides.length - aff.length} à afficher`],
-      ["Affichés sur le camembert", eur(somme(aff)), `${aff.length} dons · objectif ${eur(E.reglages.objectif_eur)}`],
+      ["Affichés sur le grand écran", eur(somme(aff)), `${aff.length} dons · objectif ${eur(E.reglages.objectif_eur)}`],
       ["Promesses", eur(somme(promesses)), `${promesses.length} promesses`],
       ["En cours de traitement", eur(somme(attente)), `${attente.filter((d) => d.statut === "enregistre").length} enregistrés · ${attente.filter((d) => d.statut === "valide_benevole").length} validés bénévole`],
     ].map(([t, v, s]) => `<div class="card kpi"><small>${t}</small><b>${v}</b><span>${s}</span></div>`).join("");
@@ -128,9 +128,9 @@ td .amt{font-size:17px}
       liste.map((d) => `<tr class="${neufs.has(d.id) ? "flash" : ""}"><td class="r"><span class="amt">${eur(d.montant_eur)}</span></td><td>${esc(nomDe(d))}<div class="muted" style="font-size:12px">${esc(d.reference)}${d.numero_formulaire ? " · form. " + esc(d.numero_formulaire) : ""}${d.canal === "manuel" ? " · saisie régie" : ""}</div></td>
         <td>${esc(d.table_num ?? "—")}</td><td>${onglet === "dons" ? dateHeure(d.valide_le) : d.date_promesse ? new Date(d.date_promesse + "T12:00").toLocaleDateString("fr-FR") : "—"}</td>
         <td>${d.moyen ? `<span class="tag ${d.moyen}">${MOYENS[d.moyen]}</span>` : "—"}</td><td>${esc(d.valide_par || "—")}</td>
-        ${onglet === "dons" ? `<td class="r"><input type="checkbox" class="chk" data-id="${d.id}" aria-label="Afficher ${esc(eur(d.montant_eur))} sur le camembert"${d.statut === "affiche" ? " checked" : ""}></td>` : `<td><span class="tag etat-${d.statut}">${ETATS[d.statut]}</span></td>`}</tr>`).join("") + `</tbody></table>`;
+        ${onglet === "dons" ? `<td class="r"><input type="checkbox" class="chk" data-id="${d.id}" aria-label="Afficher ${esc(eur(d.montant_eur))} sur le grand écran"${d.statut === "affiche" ? " checked" : ""}></td>` : `<td><span class="tag etat-${d.statut}">${ETATS[d.statut]}</span></td>`}</tr>`).join("") + `</tbody></table>`;
   }
-  E.demarrer({ titre: "Régie", roles: ["regie"], racine: document.getElementById("app"), rendu });
+  E.demarrer({ titre: "Régie", roles: ["regie"], racine: document.getElementById("app"), rendu, son: "regie" });
 })();
 </script>
 </body>

@@ -1,4 +1,4 @@
-/* Pages équipe : suivi, régie, camembert */
+/* Pages équipe : suivi, régie, grand écran, admin */
 :root{color-scheme:light;--bg:#f5f7fb;--card:#fff;--ink:#16201a;--mute:#5d6a62;--line:#e3e6e1;--blue:#014b94;--soft:#eaf1fa;--ok:#1d7a46;--okbg:#e5f4ea;--warn:#8a5a00;--warnbg:#fff4d6;--err:#b3261e;--errbg:#fbe9e7}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}

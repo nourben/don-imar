@@ -4,7 +4,8 @@
     don: '<path d="M12 21s-7-4.4-9.3-9A5.4 5.4 0 0 1 12 6a5.4 5.4 0 0 1 9.3 6c-2.3 4.6-9.3 9-9.3 9z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
     promesse: '<rect x="3" y="5" width="18" height="16" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
     suivi: '<path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
-    camembert: '<path d="M12 3a9 9 0 1 0 9 9h-9z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z" fill="currentColor"/>',
+    ecran: '<rect x="2" y="4" width="20" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 21h8M12 17v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+    admin: '<circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
     regie: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   };
   const PAGES = [
@@ -13,8 +14,9 @@
     { k: "promesse", href: "index.html?promesse", t: "Promesse de don" },
     { grp: "Équipe" },
     { k: "suivi", href: "suivi.html", t: "Suivi des dons", lock: true },
-    { k: "camembert", href: "camembert.html", t: "Camembert", lock: true },
+    { k: "ecran", href: "ecran.html", t: "Grand écran", lock: true },
     { k: "regie", href: "regie.html", t: "Régie", lock: true },
+    { k: "admin", href: "admin.html", t: "Admin", lock: true },
   ];
   const courante = document.body.dataset.page ||
     (/[?&]promesse\b/.test(location.search) ? "promesse" : "don");

@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Grand écran · Soirée de solidarité Gaza</title>
+<link rel="stylesheet" href="assets/nav.css">
+<link rel="stylesheet" href="assets/equipe.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Grand écran projeté pendant le gala : fond bleu IMAR, logo, anneau de progression. */
+:root{--imar:#014b94;--imar-fonce:#00356b;--c-dons:#1fa9d6;--c-prom:#d98a00;--c-reste:rgba(255,255,255,.14)}
+html,body{min-height:100%}
+body{background:var(--imar);color:#fff;
+  background-image:radial-gradient(1200px 700px at 15% -10%,rgba(255,255,255,.14),transparent 60%),radial-gradient(900px 600px at 110% 110%,rgba(0,0,0,.28),transparent 60%),
+    radial-gradient(circle at 1px 1px,rgba(255,255,255,.07) 1px,transparent 1.5px);
+  background-size:auto,auto,26px 26px;background-attachment:fixed}
+.wrap{max-width:none;padding:22px clamp(18px,3vw,48px) 28px}
+/* Barre équipe (statut, son, plein écran) : discrète, en haut à droite */
+.bar{justify-content:flex-end;gap:8px;margin-bottom:0}
+.bar h1{display:none}
+.bar .pill,.bar .btn{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.22)}
+.bar .btn.primary{background:#fff;color:var(--imar);border-color:#fff}
+.bar select{color:#fff!important}.bar option{color:#16201a}
+.side{background:#fff}
+
+.ecran{display:grid;grid-template-rows:auto 1fr auto;gap:clamp(12px,2.4vh,30px);min-height:calc(100vh - 110px)}
+.entete{display:flex;align-items:center;gap:clamp(16px,2.4vw,36px)}
+.entete img{width:clamp(130px,13vw,230px);height:auto;flex:none}
+.entete h1{margin:0;font:800 clamp(30px,3.6vw,64px)/1.05 Outfit,sans-serif;letter-spacing:-.01em}
+.entete p{margin:.35em 0 0;font:500 clamp(16px,1.55vw,28px)/1.35 Inter,sans-serif;color:rgba(255,255,255,.86);max-width:44em}
+
+.scene{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(18px,3vw,56px);align-items:center}
+.anneau{position:relative;width:min(100%,64vh);margin:0 auto}
+.anneau svg{display:block;width:100%;height:auto;overflow:visible}
+.anneau path{transition:d 1s cubic-bezier(.3,.7,.2,1)}
+#sDons{filter:drop-shadow(0 0 14px rgba(31,169,214,.55))}
+.centre{position:absolute;inset:0;display:grid;place-content:center;text-align:center;pointer-events:none}
+.centre small{font:600 clamp(14px,1.4vw,24px) Inter,sans-serif;color:rgba(255,255,255,.8)}
+.centre b{font:800 clamp(40px,6.2vw,112px)/1 Outfit,sans-serif;white-space:nowrap;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.centre span{font:600 clamp(15px,1.6vw,28px) Inter,sans-serif;color:rgba(255,255,255,.86);margin-top:.4em}
+.bulle{position:absolute;left:50%;top:18%;transform:translate(-50%,0);font:800 clamp(26px,3.4vw,60px) Outfit,sans-serif;color:#fff;
+  background:var(--c-prom);border-radius:999px;padding:.12em .6em;opacity:0;pointer-events:none;white-space:nowrap;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.bulle.on{animation:bulle 3.2s ease forwards}
+@keyframes bulle{0%{opacity:0;transform:translate(-50%,20px) scale(.7)}12%{opacity:1;transform:translate(-50%,0) scale(1.08)}20%{transform:translate(-50%,0) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-30px)}}
+
+.cartes{display:grid;gap:clamp(10px,1.8vh,20px)}
+.carte{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:22px;padding:clamp(14px,2vh,24px) clamp(16px,1.8vw,28px);backdrop-filter:blur(4px)}
+.carte small{display:flex;align-items:center;gap:10px;font:600 clamp(14px,1.25vw,22px) Inter,sans-serif;color:rgba(255,255,255,.82)}
+.carte b{display:block;font:800 clamp(30px,3.6vw,68px)/1.1 Outfit,sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
+.carte span{font:500 clamp(13px,1.1vw,20px) Inter,sans-serif;color:rgba(255,255,255,.8)}
+.sw{width:16px;height:16px;border-radius:5px;flex:none}
+.prog{height:clamp(12px,1.6vh,20px);border-radius:99px;background:var(--c-reste);overflow:hidden;margin-top:12px;display:flex;gap:2px}
+.prog i{display:block;height:100%;transition:width 1s ease}
+.prog i:first-child{border-radius:99px 0 0 99px}
+
+.pied{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px 24px;font:500 clamp(14px,1.3vw,22px) Inter,sans-serif;color:rgba(255,255,255,.85)}
+.legende{display:flex;flex-wrap:wrap;gap:8px 22px}
+.legende span{display:inline-flex;align-items:center;gap:8px}
+.merci{font:700 clamp(16px,1.5vw,26px) Outfit,sans-serif;color:#fff}
+
+/* Confettis à chaque nouveau don affiché */
+.confettis{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:50}
+.confettis i{position:absolute;top:-20px;width:10px;height:16px;border-radius:2px;animation:tombe linear forwards}
+@keyframes tombe{to{transform:translate(var(--dx),110vh) rotate(var(--r))}}
+
+/* Projection : plein écran, sans barre latérale ni barre équipe (sauf statut) */
+body.projection .side,body.projection .burger,body.projection .bar>*:not(#livePill):not(#fsBtn){display:none!important}
+body.projection{padding-left:0!important}
+body.projection .bar{position:fixed;top:10px;right:14px;z-index:5;opacity:.35}
+body.projection .bar:hover{opacity:1}
+body.projection .ecran{min-height:calc(100vh - 50px)}
+@media(max-width:900px){.scene{grid-template-columns:1fr}.entete{flex-direction:column;align-items:flex-start}}
+@media(prefers-reduced-motion:reduce){.anneau path,.prog i{transition:none}.bulle.on{animation-duration:.01s}.confettis{display:none}}
+</style>
+</head>
+<body data-page="ecran">
+<main class="wrap" id="app"></main>
+<script src="assets/config.js"></script>
+<script src="assets/vendor/supabase-2.120.0.js"></script>
+<script src="assets/equipe.js"></script>
+<script src="assets/nav.js"></script>
+<script>
+(() => {
+  const E = Equipe, { eur } = E;
+  const R = 200, r = 136, GAP = 0.014;  // anneau : rayon externe, interne, écart entre segments (radians)
+  const pt = (a, rad) => [R + rad * Math.sin(a), R - rad * Math.cos(a)];
+  function arc(a0, a1) {   // segment d'anneau entre deux angles (0 = midi, sens horaire)
+    if (a1 - a0 < 1e-4) return "";
+    if (a1 - a0 >= 2 * Math.PI - 1e-4) a1 = a0 + 2 * Math.PI - 1e-4;
+    const big = a1 - a0 > Math.PI ? 1 : 0, [x0, y0] = pt(a0, R), [x1, y1] = pt(a1, R), [x2, y2] = pt(a1, r), [x3, y3] = pt(a0, r);
+    return `M${x0},${y0}A${R},${R} 0 ${big} 1 ${x1},${y1}L${x2},${y2}A${r},${r} 0 ${big} 0 ${x3},${y3}Z`;
+  }
+  const $ = (id) => document.getElementById(id);
+  let precedent = null, affiche = 0, anim = 0;
+
+  // Le total « compte » jusqu'à la nouvelle valeur.
+  function compter(vers) {
+    cancelAnimationFrame(anim);
+    const de = affiche, t0 = performance.now(), duree = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1600;
+    const pas = (t) => { const k = duree ? Math.min(1, (t - t0) / duree) : 1, e = 1 - Math.pow(1 - k, 3);
+      affiche = de + (vers - de) * e; $("cTot").textContent = eur(affiche); if (k < 1) anim = requestAnimationFrame(pas); };
+    anim = requestAnimationFrame(pas);
+  }
+  function feter(gain) {
+    E.Son.jouer();
+    const b = $("bulle"); b.textContent = "+ " + eur(gain); b.classList.remove("on"); void b.offsetWidth; b.classList.add("on");
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const box = document.createElement("div"); box.className = "confettis";
+    const couleurs = ["#ffffff", "#1fa9d6", "#d98a00", "#ffd166", "#9ad9ef"];
+    for (let i = 0; i < 90; i++) {
+      const c = document.createElement("i");
+      c.style.left = Math.random() * 100 + "vw"; c.style.background = couleurs[i % couleurs.length];
+      c.style.setProperty("--dx", (Math.random() * 30 - 15) + "vw"); c.style.setProperty("--r", (Math.random() * 900 - 450) + "deg");
+      c.style.animationDuration = 2.4 + Math.random() * 2.2 + "s"; c.style.animationDelay = Math.random() * 0.5 + "s";
+      box.append(c);
+    }
+    document.body.append(box); setTimeout(() => box.remove(), 5500);
+  }
+
+  function squelette(c) {
+    c.dataset.ok = 1;
+    document.querySelector(".bar").insertAdjacentHTML("beforeend", `<button class="btn" id="fsBtn" type="button">⛶ Plein écran</button>`);
+    $("fsBtn").onclick = () => {
+      const on = !document.body.classList.contains("projection");
+      document.body.classList.toggle("projection", on);
+      if (on) document.documentElement.requestFullscreen?.().catch(() => {}); else document.exitFullscreen?.().catch(() => {});
+    };
+    document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) document.body.classList.remove("projection"); });
+    c.innerHTML = `<div class="ecran">
+      <header class="entete"><img src="logo.png" alt="IMAR-ONG" width="360" height="195">
+        <div><h1>Soirée de solidarité Gaza</h1><p>Merci d'être là ce soir. Chaque don, petit ou grand, apporte de l'aide concrète aux familles de Gaza.</p></div></header>
+      <div class="scene">
+        <div class="anneau"><svg viewBox="0 0 400 400" role="img" aria-labelledby="anT"><title id="anT">Dons reçus par rapport à l'objectif</title>
+          <path id="sReste" fill="var(--c-reste)"/><path id="sProm" fill="var(--c-prom)"/><path id="sDons" fill="var(--c-dons)"/></svg>
+          <div class="centre"><small>Déjà réunis</small><b id="cTot">0 €</b><span id="cPct">0 % de l'objectif</span></div>
+          <div class="bulle" id="bulle" aria-hidden="true"></div></div>
+        <div class="cartes">
+          <div class="carte"><small><i class="sw" style="background:var(--c-dons)"></i>Dons reçus</small><b id="fTot">0 €</b><span id="fNb"></span></div>
+          <div class="carte" id="fPromBox" hidden><small><i class="sw" style="background:var(--c-prom)"></i>Promesses de dons</small><b id="fProm">0 €</b><span id="fPromNb"></span></div>
+          <div class="carte"><small>Notre objectif</small><b id="fObj">0 €</b>
+            <div class="prog" aria-hidden="true"><i id="pDons" style="background:var(--c-dons);width:0"></i><i id="pProm" style="background:var(--c-prom);width:0"></i></div>
+            <span id="fReste" style="display:block;margin-top:10px"></span></div>
+        </div>
+      </div>
+      <footer class="pied"><div class="legende" id="legende"></div><div class="merci">Merci pour votre générosité 💙</div></footer>
+    </div>`;
+  }
+
+  async function rendu() {
+    const c = $("contenu"); if (!c.dataset.ok) squelette(c);
+    let k; try { k = await E.camembert(); } catch (e) { E.statut("off"); return; }
+    const obj = +k.objectif || 1, dons = +k.dons_total, prom = k.mode_promesses ? +k.promesses_total : 0;
+    const echelle = Math.max(obj, dons + prom), T = 2 * Math.PI;
+    const aD = (dons / echelle) * T, aP = (prom / echelle) * T, g = (a) => (a > GAP * 2 ? GAP : 0);
+    $("sDons").setAttribute("d", arc(g(aD), aD - g(aD)));
+    $("sProm").setAttribute("d", arc(aD + g(aP), aD + aP - g(aP)));
+    const reste = Math.max(0, obj - dons - prom);
+    $("sReste").setAttribute("d", arc(aD + aP + (reste ? GAP : 0), T - (reste ? GAP : 0)));
+    const pct = Math.round((dons / obj) * 100);
+    // Nouveau montant affiché par la régie : on fête ça (son du grand écran, bulle, confettis).
+    const total = dons + prom;
+    if (precedent !== null && total > precedent) feter(total - precedent);
+    if (precedent === null) { affiche = dons; $("cTot").textContent = eur(dons); } else compter(dons);
+    precedent = total;
+    $("cPct").textContent = dons > 0 && pct < 1 ? "moins de 1 % de l'objectif" : `${pct} % de l'objectif`;
+    $("fTot").textContent = eur(dons);
+    $("fNb").textContent = `${k.dons_nb} don${k.dons_nb > 1 ? "s" : ""}`;
+    $("fObj").textContent = eur(obj);
+    $("fPromBox").hidden = !k.mode_promesses;
+    $("fProm").textContent = eur(prom);
+    $("fPromNb").textContent = `${k.promesses_nb} promesse${k.promesses_nb > 1 ? "s" : ""}`;
+    $("pDons").style.width = Math.min(100, (dons / obj) * 100) + "%";
+    $("pProm").style.width = Math.min(100 - Math.min(100, (dons / obj) * 100), (prom / obj) * 100) + "%";
+    $("fReste").textContent = reste ? `Encore ${eur(reste)} pour atteindre l'objectif` : "Objectif atteint ! Merci à toutes et à tous 🎉";
+    $("legende").innerHTML = `<span><i class="sw" style="background:var(--c-dons)"></i>Dons reçus</span>` +
+      (k.mode_promesses ? `<span><i class="sw" style="background:var(--c-prom)"></i>Promesses</span>` : "") +
+      `<span><i class="sw" style="background:var(--c-reste);outline:1px solid rgba(255,255,255,.35)"></i>Reste à atteindre</span>`;
+  }
+  // Toute l'équipe peut l'ouvrir ; sur l'ordinateur de projection, utiliser le compte régie.
+  // Le son joue quand un don est AFFICHÉ (pas à chaque nouvel enregistrement) : alerte désactivée.
+  E.demarrer({ titre: "Grand écran", roles: ["benevole", "responsable", "regie"], racine: $("app"), rendu, son: "ecran", alerte: false });
+  setInterval(() => { if (!E.DEMO) rendu(); }, 10000); // relecture des chiffres toutes les 10 s en plus du temps réel
+})();
+</script>
+</body>
+</html>
