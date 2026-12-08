@@ -115,6 +115,7 @@
     const histo = (don_id, action, apres) => db.historique.push({ id: db.historique.length + 1, le: new Date().toISOString(), don_id, qui: "Démo (" + ROLES[Equipe.role] + ")", action, apres });
     const exiger = (roles) => { if (Equipe.role !== "admin" && !roles.includes(Equipe.role)) throw new Error("Accès refusé pour le rôle " + ROLES[Equipe.role]); };
     db.archives = [];
+    db.affectations = [{ table_num: 2, user_id: "demo-1" }, { table_num: 5, user_id: "demo-1" }, { table_num: 9, user_id: "demo-2" }];
     db.comptes = [["ben@exemple.fr", "Ben", "admin"], ["samia@exemple.fr", "Samia", "benevole"], ["karim@exemple.fr", "Karim", "responsable"], ["regie@exemple.fr", "Régie", "regie"], ["nouveau@exemple.fr", null, null]]
       .map(([email, nom, role], i) => ({ user_id: "demo-" + i, email, nom, role, cree_le: new Date(now - (5 - i) * 864e5).toISOString(), derniere_connexion: role ? new Date(now - i * 36e5).toISOString() : null }));
     const rpc = {
@@ -132,7 +133,10 @@
         if (p_oui) { if (!["valide_final", "saisie_regie"].includes(d.statut) || d.nature !== "don") throw new Error("Seuls les dons validés en final ou saisis par la régie peuvent être affichés"); Object.assign(d, { statut: "affiche", affiche_le: new Date().toISOString() }); }
         else { if (d.statut !== "affiche") return; Object.assign(d, { statut: d.canal === "manuel" ? "saisie_regie" : "valide_final", affiche_le: null }); }
         histo(p_id, "camembert", { affiche: p_oui }); },
-      regler({ p }) { exiger(["regie", "responsable"]); Object.assign(db.reglages, p); histo(null, "reglages", p); },
+      regler({ p }) { exiger(["regie", "responsable"]); Object.assign(db.reglages, p);
+        if ("nb_tables" in p) db.affectations = (db.affectations || []).filter((a) => a.table_num <= +p.nb_tables); histo(null, "reglages", p); },
+      admin_affecter({ p_table, p_user_id }) { if (Equipe.role !== "admin") throw new Error("Accès refusé"); if (!(p_table >= 1 && p_table <= db.reglages.nb_tables)) throw new Error("Numéro de table invalide");
+        db.affectations = (db.affectations || []).filter((a) => a.table_num !== p_table); if (p_user_id) db.affectations.push({ table_num: p_table, user_id: p_user_id }); histo(null, "affectation_table", { p_table, p_user_id }); },
       admin_mode_demo({ p_oui }) { if (Equipe.role !== "admin") throw new Error("Accès refusé"); db.reglages.mode_demo = p_oui; },
       modifier_saisie_regie({ p_id, p }) { exiger(["regie", "responsable"]); const d = db.dons.find((x) => x.id === p_id);
         if (!d || d.canal !== "manuel") throw new Error("Seules les saisies manuelles de la régie sont modifiables ici");
@@ -175,7 +179,9 @@
   // ---------- Équipe ----------
   const Equipe = {
     DEMO, esc, eur, heure, dateHeure, MOYENS, ROLES, ETATS, toast, Drawer, Son, versEmail, identifiant,
-    sb: null, role: null, nom: null, dons: [], reglages: {}, connu: new Set(), _demo: null,
+    sb: null, role: null, nom: null, dons: [], reglages: {}, affectations: [],
+    // Tables attribuées au compte connecté (affectation des tables, page admin).
+    mesTables() { return this.affectations.filter((a) => a.user_id === this._uid).map((a) => a.table_num).sort((x, y) => x - y); }, connu: new Set(), _demo: null,
     async rpc(nom, args = {}) {
       try {
         if (DEMO) { this._demo.charger(); const r = this._demo.rpc[nom](args); this._demo.sauver(); await this.recharger(); return { data: r }; }
@@ -201,12 +207,15 @@
     },
     async recharger() {
       let dons, reglages;
-      if (DEMO) { dons = this._demo.db.dons.map((d) => ({ ...d })); reglages = { ...this._demo.db.reglages }; }
+      let affectations = [];
+      if (DEMO) { dons = this._demo.db.dons.map((d) => ({ ...d })); reglages = { ...this._demo.db.reglages }; affectations = (this._demo.db.affectations || []).map((a) => ({ ...a }));
+        this._uid = ((this._demo.db.comptes || []).find((c) => c.role === this.role) || {}).user_id || null; }   // démo : le compte fictif du rôle choisi
       else {
-        const [a, b] = await Promise.all([this.sb.from("dons").select("*").order("cree_le"), this.sb.from("reglages").select("*").single()]);
+        const [a, b, c] = await Promise.all([this.sb.from("dons").select("*").order("cree_le"), this.sb.from("reglages").select("*").single(), this.sb.from("affectations").select("table_num, user_id")]);
         if (a.error || b.error) { this.statut("off"); return; }
-        dons = a.data; reglages = b.data;
+        dons = a.data; reglages = b.data; affectations = c.error ? [] : c.data;   // table absente tant que le schéma n'est pas relancé
       }
+      this.affectations = affectations;
       const nouveaux = this.connu.size ? dons.filter((d) => !this.connu.has(d.id)) : [];
       dons.forEach((d) => this.connu.add(d.id));
       this.dons = dons; this.reglages = reglages;
@@ -291,6 +300,7 @@
         this.sb.channel("equipe")
           .on("postgres_changes", { event: "*", schema: "public", table: "dons" }, () => this.planifier())
           .on("postgres_changes", { event: "*", schema: "public", table: "reglages" }, () => this.planifier())
+          .on("postgres_changes", { event: "*", schema: "public", table: "affectations" }, () => this.planifier())
           .subscribe((s) => { this.statut(s === "SUBSCRIBED" ? "live" : "off"); if (s === "SUBSCRIBED") this.recharger(); });
         setInterval(() => this.recharger(), (C.RELECTURE_SECONDES || 30) * 1000);
         addEventListener("online", () => this.recharger());

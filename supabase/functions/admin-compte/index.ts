@@ -42,7 +42,7 @@ Deno.serve(async (req) => {
   if (b.action === "mot_de_passe") {
     const uid = String(b.user_id ?? ""), mdp = String(b.mot_de_passe ?? "");
     if (!/^[0-9a-f-]{36}$/i.test(uid)) return json({ erreur: "Compte invalide" }, 400);
-    if (mdp.length < 8) return json({ erreur: "Mot de passe : 8 caractères minimum" }, 400);
+    if (mdp.length < 6) return json({ erreur: "Mot de passe : 6 caractères minimum" }, 400);
     const { data: u, error: eU } = await db.auth.admin.updateUserById(uid, { password: mdp });
     if (eU) return json({ erreur: "Changement impossible : " + eU.message }, 500);
     await db.from("historique").insert({ qui: prof?.nom ?? "admin", action: "mot_de_passe_change", apres: { email: u?.user?.email ?? uid } });
@@ -66,7 +66,7 @@ Deno.serve(async (req) => {
   const email = saisi.includes("@") ? saisi : `${saisi}@${DOMAINE_IDENTIFIANT}`, nom = String(b.nom ?? "").trim(), role = String(b.role ?? "");
   const mdp = String(b.mot_de_passe ?? "");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return json({ erreur: "Adresse e-mail invalide" }, 400);
-  if (mdp.length < 8) return json({ erreur: "Mot de passe : 8 caractères minimum" }, 400);
+  if (mdp.length < 6) return json({ erreur: "Mot de passe : 6 caractères minimum" }, 400);
   if (!nom || nom.length > 80) return json({ erreur: "Nom obligatoire" }, 400);
   if (!ROLES.includes(role)) return json({ erreur: "Rôle invalide" }, 400);
 

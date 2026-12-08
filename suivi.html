@@ -16,6 +16,7 @@
 .seg button[aria-pressed=true]{background:#fff;color:var(--blue);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .filters input{max-width:280px}
 .filters select{width:auto}
+.mest{margin:0 0 12px;padding:10px 14px;border-radius:12px;background:var(--soft);color:var(--blue);font-size:14px}.mest.vide{background:var(--warnbg);color:var(--warn)}
 .plat .ph{display:flex;align-items:center;gap:10px;margin:0;padding:12px 16px;background:#fafbfd;border-bottom:1px solid var(--line);font:800 18px Outfit,sans-serif}
 .plat .ph small{font:600 13px Inter,sans-serif;color:var(--mute);margin-left:auto}
 .plat .row .t{width:auto;min-width:58px;display:grid;line-height:1.2}
@@ -109,13 +110,16 @@ body:has(.alertes:not(:empty)) .toasts{bottom:calc(16px + min(33vh, var(--hA, 0p
 
   function filtrer() {
     const q = f.q.trim().toLowerCase();
-    return E.dons.filter((d) => {
+    return visibles().filter((d) => {
       if (!VUES[f.vue][1](d)) return false;
       if (f.moyen && (f.moyen === "promesse" ? d.nature !== "promesse" : d.moyen !== f.moyen)) return false;
       if (q && ![d.prenom, d.nom, d.raison_sociale, d.reference, d.email, d.telephone, d.numero_formulaire].some((v) => String(v || "").toLowerCase().includes(q))) return false;
       return true;
     });
   }
+  // Restriction des tables (réglage admin) : un bénévole ne voit que les tables qui lui sont attribuées.
+  const restreint = () => E.role === "benevole" && !!(E.reglages || {}).restriction_tables;
+  const visibles = () => { if (!restreint()) return E.dons; const t = new Set(E.mesTables()); return E.dons.filter((d) => t.has(d.table_num)); };
   const nomDe = (d) => d.raison_sociale || [d.prenom, d.nom].filter(Boolean).join(" ") || "Sans nom";
   const tags = (d) => [
     d.nature === "promesse" ? `<span class="tag promesse">Promesse${d.date_promesse ? " · " + new Date(d.date_promesse + "T12:00").toLocaleDateString("fr-FR") : ""}</span>` : "",
@@ -160,7 +164,7 @@ body:has(.alertes:not(:empty)) .toasts{bottom:calc(16px + min(33vh, var(--hA, 0p
         <input id="q" type="search" placeholder="Nom, référence, téléphone…" aria-label="Rechercher">
         <button class="btn tri" id="triMt" type="button" aria-pressed="false" title="Classer toutes les demandes par montant, du plus grand au plus petit">↓ Classer par montant</button>
         <button class="btn" id="toutOuv" type="button">Tout ouvrir</button><button class="btn" id="toutRed" type="button">Tout réduire</button>
-        <div class="sum" id="sum"></div></div><div id="liste"></div>`;
+        <div class="sum" id="sum"></div></div><div id="mesT" class="mest" hidden></div><div id="liste"></div>`;
       c.querySelector("#triMt").onclick = () => { parMontant = !parMontant; localStorage.setItem("suivi-tri-montant", parMontant ? "1" : ""); rendu(); };
       c.querySelector("#toutOuv").onclick = () => { ouvertes = null; memo(); rendu(); };
       c.querySelector("#toutRed").onclick = () => { ouvertes = []; memo(); rendu(); };
@@ -175,9 +179,11 @@ body:has(.alertes:not(:empty)) .toasts{bottom:calc(16px + min(33vh, var(--hA, 0p
     const parTable = new Map();
     liste.forEach((d) => { const k = d.table_num ?? "∅"; if (!parTable.has(k)) parTable.set(k, []); parTable.get(k).push(d); });
     const cles = [...parTable.keys()].sort((a, b) => (a === "∅") - (b === "∅") || a - b);
-    c.querySelectorAll("#vue [data-n]").forEach((b) => { const k = b.dataset.n; b.textContent = k === "tous" ? "" : "· " + E.dons.filter(VUES[k][1]).length; });
-    const enCours = E.dons.filter((d) => aTraiter(d) || d.statut === "valide_benevole");
+    c.querySelectorAll("#vue [data-n]").forEach((b) => { const k = b.dataset.n; b.textContent = k === "tous" ? "" : "· " + visibles().filter(VUES[k][1]).length; });
+    const enCours = visibles().filter((d) => aTraiter(d) || d.statut === "valide_benevole");
     document.getElementById("sum").innerHTML = `<span class="pill">${eur(enCours.reduce((a, d) => a + +d.montant_eur, 0))} en cours de traitement</span>`;
+    const mt = document.getElementById("mesT"); mt.hidden = !restreint();
+    if (restreint()) { const t = E.mesTables(); mt.innerHTML = t.length ? `📍 Vos tables : <b>${t.map((n) => "Table " + n).join(", ")}</b>` : `📍 Aucune table ne vous est attribuée pour l'instant : demandez à l'administrateur.`; mt.classList.toggle("vide", !t.length); }
     const neufs = new Set(nouveaux.map((d) => d.id));
     const tb = document.getElementById("triMt"); tb.setAttribute("aria-pressed", String(parMontant)); tb.classList.toggle("primary", parMontant);
     document.getElementById("toutOuv").style.display = document.getElementById("toutRed").style.display = parMontant ? "none" : "";

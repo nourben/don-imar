@@ -29,6 +29,12 @@ create table if not exists public.profils (
   nom     text not null,
   role    text not null check (role in ('benevole','responsable','regie','admin'))
 );
+-- Affectation des tables : un bénévole (compte) par table, un bénévole peut avoir plusieurs tables.
+create table if not exists public.affectations (
+  table_num int primary key check (table_num between 1 and 200),
+  user_id   uuid not null references auth.users(id) on delete cascade,
+  le        timestamptz not null default now()
+);
 
 -- ---------- Dons et promesses ----------
 create table if not exists public.dons (
@@ -91,6 +97,7 @@ alter table public.reglages add column if not exists son_ecran boolean not null 
 -- Objectif 2026 ramené à 250 000 € (réglable ensuite depuis l'admin) : on ne touche qu'à l'ancienne valeur par défaut.
 alter table public.reglages alter column objectif_eur set default 250000;
 update public.reglages set objectif_eur = 250000 where id and objectif_eur = 700000;
+alter table public.reglages add column if not exists restriction_tables boolean not null default false;  -- bénévole : ne voit que ses tables
 alter table public.reglages add column if not exists seuil_alerte_cb numeric(12,2) not null default 1000;  -- alerte rouge aux responsables (carte en ligne)
 alter table public.dons add column if not exists newsletter boolean not null default false;
 alter table public.dons add column if not exists newsletter_le timestamptz;
@@ -145,6 +152,7 @@ alter table public.dons       enable row level security;
 alter table public.paiements  enable row level security;
 alter table public.historique enable row level security;
 alter table public.emails     enable row level security;
+alter table public.affectations enable row level security;
 revoke all on public.reglages, public.profils, public.dons, public.paiements, public.historique, public.emails
   from anon, authenticated;
 
@@ -159,6 +167,9 @@ $$ select nom from profils where user_id = auth.uid() $$;
 -- Lecture pour les bénévoles connectés (tous rôles).
 grant select on public.dons, public.paiements, public.reglages, public.historique to authenticated;
 grant select on public.profils to authenticated;
+grant select on public.affectations to authenticated;
+drop policy if exists lire_affectations on public.affectations;
+create policy lire_affectations on public.affectations for select to authenticated using (mon_role() is not null);
 drop policy if exists lire_dons on public.dons;
 create policy lire_dons      on public.dons       for select to authenticated using (mon_role() is not null);
 drop policy if exists lire_paiements on public.paiements;
@@ -178,6 +189,9 @@ do $$ begin
     end if;
     if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'reglages') then
       alter publication supabase_realtime add table public.reglages;
+    end if;
+    if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'affectations') then
+      alter publication supabase_realtime add table public.affectations;
     end if;
   end if;
 end $$;
@@ -423,10 +437,13 @@ begin
   update reglages set
     mode_promesses = coalesce((p->>'mode_promesses')::boolean, mode_promesses),
     objectif_eur   = case when (p->>'objectif_eur')::numeric between 1 and 100000000 then (p->>'objectif_eur')::numeric else objectif_eur end,
-    nb_tables      = coalesce((p->>'nb_tables')::int, nb_tables),
+    nb_tables      = case when (p->>'nb_tables')::int between 1 and 200 then (p->>'nb_tables')::int else nb_tables end,
+    restriction_tables = coalesce((p->>'restriction_tables')::boolean, restriction_tables),
     son_ecran      = coalesce((p->>'son_ecran')::boolean, son_ecran),
     seuil_alerte_cb = greatest(0, coalesce((p->>'seuil_alerte_cb')::numeric, seuil_alerte_cb))
    where id;  -- WHERE obligatoire : Supabase refuse les UPDATE/DELETE sans WHERE (pg_safeupdate)
+  -- Moins de tables : les affectations des tables disparues sont retirées (l'admin a confirmé avant).
+  if p ? 'nb_tables' then delete from affectations where table_num > (select nb_tables from reglages); end if;
   insert into historique (qui, action, apres) values (qui, 'reglages', p);
 end $$;
 
@@ -608,6 +625,30 @@ end $$;
 
 revoke all on function public.admin_comptes(), public.admin_definir_role(uuid,text,text) from public, anon;
 grant execute on function public.admin_comptes(), public.admin_definir_role(uuid,text,text) to authenticated;
+
+-- Affecter une table à un compte (p_user_id null = table libre). Admin uniquement.
+create or replace function public.admin_affecter(p_table int, p_user_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare v_qui text := _exiger(array['admin']);
+begin
+  if p_table is null or p_table < 1 or p_table > (select nb_tables from reglages) then raise exception 'Numéro de table invalide' using errcode = '22023'; end if;
+  if p_user_id is null then
+    delete from affectations where table_num = p_table;
+  else
+    if not exists (select 1 from profils where user_id = p_user_id) then raise exception 'Ce compte n''a pas de rôle' using errcode = '22023'; end if;
+    insert into affectations (table_num, user_id) values (p_table, p_user_id)
+    on conflict (table_num) do update set user_id = excluded.user_id, le = now();
+  end if;
+  insert into historique (qui, action, apres) values (v_qui, 'affectation_table', jsonb_build_object('table', p_table, 'user_id', p_user_id));
+end $$;
+revoke all on function public.admin_affecter(int,uuid) from public, anon;
+grant execute on function public.admin_affecter(int,uuid) to authenticated;
+
+-- Nombre de tables pour le formulaire public (la table reglages n'est pas lisible sans compte).
+create or replace function public.nb_tables() returns int
+language sql stable security definer set search_path = public as
+$$ select coalesce((select nb_tables from reglages), 15) $$;
+grant execute on function public.nb_tables() to anon, authenticated;
 
 -- ---------- Mode démo (page admin) ----------
 -- Lu par toutes les pages, même sans être connecté : true = démonstration (données fictives,
