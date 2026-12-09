@@ -91,7 +91,7 @@ body:has(.alertes:not(:empty)) .toasts{bottom:calc(16px + min(33vh, var(--hA, 0p
 (() => {
   const E = Equipe, { esc, eur, heure, dateHeure, MOYENS, ETATS } = E;
   const f = { vue: null, moyen: "", q: "" };
-  let parMontant = localStorage.getItem("suivi-tri-montant") === "1";   // bouton « Classer par montant » (mémorisé sur l'appareil)   // vue par défaut selon le rôle (voir rendu)
+  let parMontant = localStorage.getItem("suivi-tri-montant") === "1";   // bouton « Classer les tables par montant » (mémorisé sur l'appareil)   // vue par défaut selon le rôle (voir rendu)
   let ouvert = null, statutOuvert = null;
   // Tables ouvertes, mémorisées sur l'appareil : chaque bénévole garde SES tables ouvertes.
   // null = aucun choix (tout est ouvert). Dès qu'un choix est fait, une nouvelle table arrive réduite.
@@ -162,8 +162,8 @@ body:has(.alertes:not(:empty)) .toasts{bottom:calc(16px + min(33vh, var(--hA, 0p
         <div class="seg" id="vue">${Object.entries(VUES).map(([k, [t]]) => `<button data-v="${k}" aria-pressed="${k === f.vue}">${t} <b data-n="${k}"></b></button>`).join("")}</div>
         <select id="moyen" aria-label="Moyen de paiement"><option value="">Tous les moyens</option><option value="especes">Espèces</option><option value="cheque">Chèque</option><option value="virement">Virement</option><option value="carte">Carte</option><option value="promesse">Promesses</option></select>
         <input id="q" type="search" placeholder="Nom, référence, téléphone…" aria-label="Rechercher">
-        <button class="btn tri" id="triMt" type="button" aria-pressed="false" title="Classer toutes les demandes par montant, du plus grand au plus petit">↓ Classer par montant</button>
         <button class="btn" id="toutOuv" type="button">Tout ouvrir</button><button class="btn" id="toutRed" type="button">Tout réduire</button>
+        <button class="btn tri" id="triMt" type="button" aria-pressed="false" title="Classer les tables de la plus grosse à la plus petite (total des dons affichés)">↓ Classer les tables par montant</button>
         <div class="sum" id="sum"></div></div><div id="mesT" class="mest" hidden></div><div id="liste"></div>`;
       c.querySelector("#triMt").onclick = () => { parMontant = !parMontant; localStorage.setItem("suivi-tri-montant", parMontant ? "1" : ""); rendu(); };
       c.querySelector("#toutOuv").onclick = () => { ouvertes = null; memo(); rendu(); };
@@ -178,7 +178,9 @@ body:has(.alertes:not(:empty)) .toasts{bottom:calc(16px + min(33vh, var(--hA, 0p
     const liste = filtrer();
     const parTable = new Map();
     liste.forEach((d) => { const k = d.table_num ?? "∅"; if (!parTable.has(k)) parTable.set(k, []); parTable.get(k).push(d); });
-    const cles = [...parTable.keys()].sort((a, b) => (a === "∅") - (b === "∅") || a - b);
+    const totalT = (k) => parTable.get(k).reduce((a, d) => a + +d.montant_eur, 0);
+    // « Classer les tables par montant » : tables de la plus grosse à la plus petite (sinon par numéro). « Sans table » toujours à la fin.
+    const cles = [...parTable.keys()].sort((a, b) => (a === "∅") - (b === "∅") || (parMontant ? totalT(b) - totalT(a) : 0) || a - b);
     c.querySelectorAll("#vue [data-n]").forEach((b) => { const k = b.dataset.n; b.textContent = k === "tous" ? "" : "· " + visibles().filter(VUES[k][1]).length; });
     const enCours = visibles().filter((d) => aTraiter(d) || d.statut === "valide_benevole");
     document.getElementById("sum").innerHTML = `<span class="pill">${eur(enCours.reduce((a, d) => a + +d.montant_eur, 0))} en cours de traitement</span>`;
@@ -186,12 +188,7 @@ body:has(.alertes:not(:empty)) .toasts{bottom:calc(16px + min(33vh, var(--hA, 0p
     if (restreint()) { const t = E.mesTables(); mt.innerHTML = t.length ? `📍 Vos tables : <b>${t.map((n) => "Table " + n).join(", ")}</b>` : `📍 Aucune table ne vous est attribuée pour l'instant : demandez à l'administrateur.`; mt.classList.toggle("vide", !t.length); }
     const neufs = new Set(nouveaux.map((d) => d.id));
     const tb = document.getElementById("triMt"); tb.setAttribute("aria-pressed", String(parMontant)); tb.classList.toggle("primary", parMontant);
-    document.getElementById("toutOuv").style.display = document.getElementById("toutRed").style.display = parMontant ? "none" : "";
     const ligne = (d, avecTable) => `<button type="button" class="row ${esc(d.statut)}${neufs.has(d.id) ? " flash" : ""}" data-id="${d.id}"><span class="t">${avecTable ? `<b class="tn">${d.table_num ? "T" + esc(d.table_num) : "—"}</b>` : ""}${heure(d.cree_le)}</span><span class="n">${esc(nomDe(d))}</span><span class="amt">${eur(d.montant_eur)}</span><span class="tags">${tags(d)}</span>${d.statut === "annule" ? `<span class="motif">🗑 ${esc(d.annule_par || "")}${d.annule_le ? " · " + dateHeure(d.annule_le) : ""}${d.motif_annulation ? " · " + esc(d.motif_annulation) : ""}</span>` : ""}</button>`;
-    if (liste.length && parMontant) {
-      const tri = [...liste].sort((a, b) => b.montant_eur - a.montant_eur || a.cree_le.localeCompare(b.cree_le));
-      document.getElementById("liste").innerHTML = `<section class="card tbl plat"><h2 class="ph">Classées par montant <small>${tri.length} · ${eur(tri.reduce((a, d) => a + +d.montant_eur, 0))}</small></h2><div class="rows">${tri.map((d) => ligne(d, true)).join("")}</div></section>`;
-    } else
     document.getElementById("liste").innerHTML = !liste.length ? `<div class="card empty">Aucune demande ${f.vue === "tous" ? "pour ces filtres" : "dans « " + VUES[f.vue][0] + " » pour l'instant"}.</div>` :
       `<div class="tables">${cles.some(estReduite) && cles.some((k) => !estReduite(k)) ? '<div class="sep">Tables réduites</div>' : ""}${cles.map((k) => { const ds = parTable.get(k).sort((a, b) => a.cree_le.localeCompare(b.cree_le));
         const red = estReduite(k), nbNeufs = ds.filter((d) => neufs.has(d.id)).length;
