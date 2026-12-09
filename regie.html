@@ -60,7 +60,7 @@ td .amt{font-size:17px}
   const E = Equipe, { esc, eur, dateHeure, MOYENS, ETATS } = E;
   const VALIDES = ["valide_final", "saisie_regie", "affiche"];
   let onglet = "dons";
-  // Pagination : 10 lignes par page dès 11 dons (une page par onglet).
+  // Pagination : 10 lignes par page dès 11 dons (une page par onglet). Attribut data-pg : data-page est sur <body>, un clic n'importe où vidait la liste.
   const PAR_PAGE = 10; const pages = { dons: 1, promesses: 1 };
   const nomDe = (d) => d.raison_sociale || [d.prenom, d.nom].filter(Boolean).join(" ") || "—";
   const localNow = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); };
@@ -134,7 +134,7 @@ td .amt{font-size:17px}
     // Saisie manuelle : clic sur la ligne = fenêtre de correction.
     const ouvrirLigne = (e) => { if (e.target.closest(".chk, a, button, input")) return; const tr = e.target.closest("tr.modif"); if (tr) corriger(+tr.dataset.id); };
     c.querySelector("#liste").addEventListener("click", ouvrirLigne);
-    c.querySelector("#liste").addEventListener("click", (e) => { const b = e.target.closest("[data-page]"); if (!b || b.disabled) return; pages[onglet] = +b.dataset.page; rendu(); c.querySelector("#ong").scrollIntoView({ block: "nearest", behavior: "smooth" }); });
+    c.querySelector("#liste").addEventListener("click", (e) => { const b = e.target.closest("button[data-pg]"); if (!b || b.disabled) return; pages[onglet] = +b.dataset.pg; rendu(); c.querySelector("#ong").scrollIntoView({ block: "nearest", behavior: "smooth" }); });
     c.querySelector("#liste").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("tr.modif")) corriger(+e.target.dataset.id); });
     c.querySelector("#liste").onchange = async (e) => { const k = e.target.closest(".chk"); if (!k) return; if ((await E.rpc("afficher_camembert", { p_id: +k.dataset.id, p_oui: k.checked })).error) k.checked = !k.checked; };
   }
@@ -213,14 +213,14 @@ td .amt{font-size:17px}
     const pg = pages[onglet], liste = tous.slice((pg - 1) * PAR_PAGE, pg * PAR_PAGE);
     const nums = [...new Set([1, pg - 1, pg, pg + 1, nbPages])].filter((n) => n >= 1 && n <= nbPages).sort((a, b) => a - b);
     const pager = nbPages < 2 ? "" : `<nav class="pager" aria-label="Pages"><span class="muted">${(pg - 1) * PAR_PAGE + 1}–${(pg - 1) * PAR_PAGE + liste.length} sur ${tous.length}</span><span class="sp"></span>`
-      + `<button class="btn" type="button" data-page="${pg - 1}"${pg === 1 ? " disabled" : ""}>‹ Précédent</button>`
-      + nums.map((n, i) => (i && n - nums[i - 1] > 1 ? '<span class="muted">…</span>' : "") + `<button class="btn pnum" type="button" data-page="${n}"${n === pg ? ' aria-current="page"' : ""}>${n}</button>`).join("")
-      + `<button class="btn" type="button" data-page="${pg + 1}"${pg === nbPages ? " disabled" : ""}>Suivant ›</button></nav>`;
+      + `<button class="btn" type="button" data-pg="${pg - 1}"${pg === 1 ? " disabled" : ""}>‹ Précédent</button>`
+      + nums.map((n, i) => (i && n - nums[i - 1] > 1 ? '<span class="muted">…</span>' : "") + `<button class="btn pnum" type="button" data-pg="${n}"${n === pg ? ' aria-current="page"' : ""}>${n}</button>`).join("")
+      + `<button class="btn" type="button" data-pg="${pg + 1}"${pg === nbPages ? " disabled" : ""}>Suivant ›</button></nav>`;
     c.querySelector("#toutAff").hidden = c.querySelector("#rienAff").hidden = onglet !== "dons";
     c.querySelector("#liste").innerHTML = !liste.length ? `<div class="card empty">${onglet === "dons" ? "Aucun don validé pour l'instant." : "Aucune promesse pour l'instant."}</div>` :
       `<table><thead><tr><th class="r">Montant</th><th>Donateur</th><th>Table</th><th>${onglet === "dons" ? "Validé le" : "Virement prévu"}</th><th>Moyen</th><th>Validé par</th>${onglet === "dons" ? '<th class="r">Affiché</th>' : "<th>Statut</th>"}</tr></thead><tbody>` +
       liste.map((d) => `<tr class="${neufs.has(d.id) ? "flash" : ""}${d.canal === "manuel" ? " modif" : ""}" data-id="${d.id}"${d.canal === "manuel" ? ' tabindex="0" title="Cliquer pour corriger cette saisie"' : ""}><td class="r"><span class="amt">${eur(d.montant_eur)}</span></td><td>${esc(nomDe(d))}<div class="muted" style="font-size:12px">${esc(d.reference)}${d.numero_formulaire ? " · form. " + esc(d.numero_formulaire) : ""}${d.canal === "manuel" ? " · saisie régie ✏️" : ""}</div></td>
-        <td>${esc(d.table_num ?? "—")}</td><td>${onglet === "dons" ? dateHeure(d.valide_le) : d.date_promesse ? new Date(d.date_promesse + "T12:00").toLocaleDateString("fr-FR") : "—"}</td>
+        <td>${d.table_num ? E.htmlTable(d.table_num) : "—"}</td><td>${onglet === "dons" ? dateHeure(d.valide_le) : d.date_promesse ? new Date(d.date_promesse + "T12:00").toLocaleDateString("fr-FR") : "—"}</td>
         <td>${d.moyen ? `<span class="tag ${esc(d.moyen)}">${MOYENS[d.moyen]}</span>` : "—"}</td><td>${esc(d.valide_par || "—")}</td>
         ${onglet === "dons" ? `<td class="r"><input type="checkbox" class="chk" data-id="${d.id}" aria-label="Afficher ${esc(eur(d.montant_eur))} sur le grand écran"${d.statut === "affiche" ? " checked" : ""}></td>` : `<td><span class="tag etat-${esc(d.statut)}">${ETATS[d.statut]}</span></td>`}</tr>`).join("") + `</tbody></table>` + pager;
   }

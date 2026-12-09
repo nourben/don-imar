@@ -147,7 +147,7 @@ body:has(.alertes:not(:empty)) .toasts{bottom:calc(16px + min(33vh, var(--hA, 0p
       && (alertesPretes || new Date(d.valide_le || d.cree_le).getTime() > limite));
     let neuf = false;
     cibles.forEach((d) => { if (box.querySelector(`[data-id="${d.id}"]`)) return; neuf = true;
-      box.insertAdjacentHTML("afterbegin", `<div class="alerte" data-id="${d.id}"><div><b>💳 ${eur(d.montant_eur)} payés en ligne${d.moyen === "paypal" ? " (PayPal)" : " (carte)"}</b>${esc(nomDe(d))}${d.table_num ? " · table " + esc(d.table_num) : ""} · ${heure(d.valide_le || d.cree_le)} · ${esc(d.reference)}</div><button type="button" data-fermer="${d.id}" aria-label="Fermer l'alerte" title="Fermer">×</button></div>`); });
+      box.insertAdjacentHTML("afterbegin", `<div class="alerte" data-id="${d.id}"><div><b>💳 ${eur(d.montant_eur)} payés en ligne${d.moyen === "paypal" ? " (PayPal)" : " (carte)"}</b>${esc(nomDe(d))}${d.table_num ? " · " + esc(E.libTable(d.table_num)) : ""} · ${heure(d.valide_le || d.cree_le)} · ${esc(d.reference)}</div><button type="button" data-fermer="${d.id}" aria-label="Fermer l'alerte" title="Fermer">×</button></div>`); });
     if (neuf && alertesPretes) E.Son.jouer();
     alertesPretes = true; majH();
     function majH() { document.documentElement.style.setProperty("--hA", box.scrollHeight + "px"); }
@@ -186,14 +186,14 @@ body:has(.alertes:not(:empty)) .toasts{bottom:calc(16px + min(33vh, var(--hA, 0p
     const enCours = visibles().filter((d) => aTraiter(d) || d.statut === "valide_benevole");
     document.getElementById("sum").innerHTML = `<span class="pill">${eur(enCours.reduce((a, d) => a + +d.montant_eur, 0))} en cours de traitement</span>`;
     const mt = document.getElementById("mesT"); mt.hidden = !restreint();
-    if (restreint()) { const t = E.mesTables(); mt.innerHTML = t.length ? `📍 Vos tables : <b>${t.map((n) => "Table " + n).join(", ")}</b>` : `📍 Aucune table ne vous est attribuée pour l'instant : demandez à l'administrateur.`; mt.classList.toggle("vide", !t.length); }
+    if (restreint()) { const t = E.mesTables(); mt.innerHTML = t.length ? `📍 Vos tables : <b>${t.map((n) => esc(E.libTable(n))).join(", ")}</b>` : `📍 Aucune table ne vous est attribuée pour l'instant : demandez à l'administrateur.`; mt.classList.toggle("vide", !t.length); }
     const neufs = new Set(nouveaux.map((d) => d.id));
     const tb = document.getElementById("triMt"); tb.setAttribute("aria-pressed", String(parMontant)); tb.classList.toggle("primary", parMontant);
     const ligne = (d, avecTable) => `<button type="button" class="row ${esc(d.statut)}${neufs.has(d.id) ? " flash" : ""}" data-id="${d.id}"><span class="t">${avecTable ? `<b class="tn">${d.table_num ? "T" + esc(d.table_num) : "—"}</b>` : ""}${heure(d.cree_le)}</span><span class="n">${esc(nomDe(d))}</span><span class="amt">${eur(d.montant_eur)}</span><span class="tags">${tags(d)}</span>${d.statut === "annule" ? `<span class="motif">🗑 ${esc(d.annule_par || "")}${d.annule_le ? " · " + dateHeure(d.annule_le) : ""}${d.motif_annulation ? " · " + esc(d.motif_annulation) : ""}</span>` : ""}</button>`;
     document.getElementById("liste").innerHTML = !liste.length ? `<div class="card empty">Aucune demande ${f.vue === "tous" ? "pour ces filtres" : "dans « " + VUES[f.vue][0] + " » pour l'instant"}.</div>` :
       `<div class="tables">${cles.some(estReduite) && cles.some((k) => !estReduite(k)) ? '<div class="sep">Tables réduites</div>' : ""}${cles.map((k) => { const ds = parTable.get(k).sort((a, b) => a.cree_le.localeCompare(b.cree_le));
         const red = estReduite(k), nbNeufs = ds.filter((d) => neufs.has(d.id)).length;
-        return `<section class="card tbl${red ? " reduite" : ""}" data-k="${k}"><h2><button type="button" class="th" aria-expanded="${!red}">${k === "∅" ? "Sans table" : "Table " + k}${nbNeufs ? `<span class="neuf">+${nbNeufs}</span>` : ""}<small>${ds.length} · ${eur(ds.reduce((a, d) => a + +d.montant_eur, 0))}</small></button></h2><div class="rows">` +
+        return `<section class="card tbl${red ? " reduite" : ""}" data-k="${k}"><h2><button type="button" class="th" aria-expanded="${!red}">${E.htmlTable(k)}${nbNeufs ? `<span class="neuf">+${nbNeufs}</span>` : ""}<small>${ds.length} · ${eur(ds.reduce((a, d) => a + +d.montant_eur, 0))}</small></button></h2><div class="rows">` +
           ds.map((d) => ligne(d, false)).join("") + `</div></section>`; }).join("")}</div>`;
     // Panneau ouvert : on ne le redessine que si le don a changé de statut ailleurs (validé par quelqu'un d'autre…).
     if (ouvert && E.Drawer.ouvert()) { const d = E.dons.find((x) => x.id === ouvert); if (d && d.statut !== statutOuvert) detail(ouvert); }
@@ -214,7 +214,7 @@ body:has(.alertes:not(:empty)) .toasts{bottom:calc(16px + min(33vh, var(--hA, 0p
     const suppr = d.statut === "annule" ? `<div class="suppr"><b>🗑 Don supprimé</b><div>Par <b>${esc(d.annule_par || "—")}</b>${d.annule_le ? " le " + dateHeure(d.annule_le) : ""}</div><div>Motif : ${esc(d.motif_annulation || "—")}</div></div>` : "";
     const corps = suppr + `<div class="hero"><div class="big">${eur(d.montant_eur)}</div><div class="tg">${tags(d)}</div></div>
       ${rib}
-      <div class="bloc"><b>Détails</b><dl class="kv"><dt>Table</dt><dd>${esc(d.table_num ?? "—")}</dd><dt>Arrivé à</dt><dd>${dateHeure(d.cree_le)}</dd>
+      <div class="bloc"><b>Détails</b><dl class="kv"><dt>Table</dt><dd>${esc(E.libTable(d.table_num))}</dd><dt>Arrivé à</dt><dd>${dateHeure(d.cree_le)}</dd>
       ${d.raison_sociale ? `<dt>Structure</dt><dd>${esc(d.raison_sociale)}${d.siret ? " · " + esc(d.siret) : ""}</dd>` : ""}
       <dt>Donateur</dt><dd>${esc([d.prenom, d.nom].filter(Boolean).join(" ") || "—")}</dd>
       <dt>Téléphone</dt><dd>${d.telephone ? `<a href="tel:${esc(d.telephone.replace(/\s/g, ""))}">${esc(d.telephone)}</a>` : "—"}</dd>

@@ -147,6 +147,8 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 .tblmsg{color:var(--err);font-size:13px;text-align:right;margin:-2px 0 8px;display:none}.tblmsg.on{display:block}
 .tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:10px;margin:16px 0 8px}
 .tgrid button{min-height:64px;border:2px solid var(--line);background:var(--card);border-radius:14px;font:800 22px Outfit,sans-serif;color:var(--ink);cursor:pointer}
+.tgrid button small{display:block;font:600 11px Inter,sans-serif;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px;margin-top:2px;opacity:.85}
+.tblbtn small{font:500 13px Inter,sans-serif;color:var(--mute);max-width:140px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tgrid button[aria-pressed=true]{border-color:var(--olive);background:var(--olive);color:#fff}
 .recapbox .tblrow{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)}
 .recapbox .tblrow b{font-size:20px}
@@ -186,7 +188,7 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 </section>
 
 <section class="card" aria-labelledby="h-amt">
-<div class="h2row"><h2 id="h-amt">Votre don</h2><button type="button" class="tblbtn" id="tblBtn" aria-haspopup="dialog">Table <b id="tblVal">—</b></button></div>
+<div class="h2row"><h2 id="h-amt">Votre don</h2><button type="button" class="tblbtn" id="tblBtn" aria-haspopup="dialog">Table <b id="tblVal">—</b><small id="tblNom" hidden></small></button></div>
 <div class="tblmsg" id="tblMsg">Choisissez votre numéro de table.</div>
 <p class="sub" id="amtSub"></p>
 <div class="custom main"><input id="other" inputmode="numeric" placeholder="Montant" aria-label="Montant de votre don en euros"><em>€</em></div>
@@ -312,7 +314,7 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 <script src="assets/config.js"></script>
 <script src="assets/dateheure.js"></script>
 <script>
-const APP_VERSION="20261209000658";
+const APP_VERSION="20261209194240";
 {
 const TYPES={
  perso:{rate:.66,label:"Particulier",sub:"Grâce à la réduction d'impôt de 66 %, votre don vous coûte trois fois moins.",
@@ -337,6 +339,10 @@ const PAYS=[
 const $=id=>document.getElementById(id);
 const eur=n=>new Intl.NumberFormat("fr-FR",{maximumFractionDigits:0}).format(Math.round(n))+" €";
 let NB_TABLES=+localStorage.getItem("nb-tables")||15; // réglé dans l'admin (reglages.nb_tables), relu au chargement
+let NOMS_TABLES=(()=>{try{return JSON.parse(localStorage.getItem("noms-tables")||"{}")||{}}catch(e){return {}}})(); // nom facultatif de chaque table
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const nomT=n=>n==null?"":String(NOMS_TABLES[n]||"");
+const libT=n=>n==null?"—":`${n}${nomT(n)?" · "+nomT(n):""}`; // numéro toujours affiché, nom à côté
 const CFG=window.CONFIG||{};
 let BASE=!!(CFG.SUPABASE_URL&&CFG.SUPABASE_ANON_KEY); // sans base (ou mode démo de l'admin) : simulation, rien n'est enregistré
 const EN_LIGNE=!!CFG.PAIEMENT_EN_LIGNE;                  // false = mode manuel : carte sur le terminal d'un bénévole
@@ -372,14 +378,14 @@ function render(){
  document.querySelectorAll(".pay").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.k===st.pay)));
  $("realBox").hidden=!showReal();
  $("modeBtn").hidden=!showReal();if(!showReal()){$("netBox").classList.remove("on");$("modeBtn").setAttribute("aria-expanded","false")}
- $("tblVal").textContent=$("barTbl").textContent=st.table??"—";
+ $("tblVal").textContent=st.table??"—";$("tblNom").textContent=nomT(st.table);$("tblNom").hidden=!nomT(st.table);$("barTbl").textContent=libT(st.table);
  $("realCost").textContent=eur(real);$("gross").textContent=eur(a);
  $("barAmt").textContent=a?eur(a):"—";
  $("barReal").textContent=!a?"Indiquez un montant":tax?`Coût réel après impôt : ${eur(real)}`:T().rate===0?"Don d'association":"Merci pour votre générosité";
  const p=PAYS.find(x=>x.k===st.pay);
  $("payHint").textContent=p?p.h:"";$("payHint").classList.toggle("on",!!p);
 }
-const grilleTables=()=>{$("tgrid").innerHTML=Array.from({length:NB_TABLES},(_,i)=>`<button type="button" data-n="${i+1}" aria-pressed="false" aria-label="Table ${i+1}">${i+1}</button>`).join("");if(st.table>NB_TABLES){st.table=null;render()}};
+const grilleTables=()=>{$("tgrid").innerHTML=Array.from({length:NB_TABLES},(_,i)=>`<button type="button" data-n="${i+1}" aria-pressed="false" aria-label="Table ${i+1}${nomT(i+1)?" : "+esc(nomT(i+1)):""}">${i+1}${nomT(i+1)?`<small>${esc(nomT(i+1))}</small>`:""}</button>`).join("");if(st.table>NB_TABLES){st.table=null;render()}};
 grilleTables();
 $("tblBtn").addEventListener("click",()=>{document.querySelectorAll("#tgrid button").forEach(b=>b.setAttribute("aria-pressed",String(+b.dataset.n===st.table)));openOv($("tblOv"))});
 $("tgrid").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;st.table=+b.dataset.n;$("tblMsg").classList.remove("on");$("tblBtn").removeAttribute("aria-invalid");render();closeOv($("tblOv"),false)});
@@ -437,7 +443,10 @@ async function viderFile(){
 }
 addEventListener("online",viderFile);setInterval(viderFile,20000);viderFile();
 // Mode démo activé depuis la page admin : le formulaire simule, rien n'est enregistré.
-if(BASE)appel("nb_tables",{}).then(n=>{n=+n;if(n>=1&&n<=200&&n!==NB_TABLES){NB_TABLES=n;localStorage.setItem("nb-tables",n);grilleTables()}}).catch(()=>{});
+// Nombre de tables et noms (RPC tables_publiques ; repli sur nb_tables si la base n'est pas encore à jour).
+if(BASE)appel("tables_publiques",{}).then(t=>{const n=+t.nb,noms=t.noms&&typeof t.noms==="object"?t.noms:{};
+  if(n>=1&&n<=200){NB_TABLES=n;localStorage.setItem("nb-tables",n)}NOMS_TABLES=noms;localStorage.setItem("noms-tables",JSON.stringify(noms));grilleTables();render()})
+ .catch(()=>appel("nb_tables",{}).then(n=>{n=+n;if(n>=1&&n<=200&&n!==NB_TABLES){NB_TABLES=n;localStorage.setItem("nb-tables",n);grilleTables()}}).catch(()=>{}));
 if(BASE)appel("mode_demo",{}).then(d=>{if(d===true){BASE=false;$("demoBan").hidden=false}}).catch(()=>{});
 const uuid=()=>crypto.randomUUID?crypto.randomUUID():"10000000-1000-4000-8000-100000000000".replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16));
 function charge(){const o=isOrg(),v=id=>$(id).value.trim(),recu=$("recu").checked;
@@ -479,7 +488,7 @@ async function submit(e){
  $("attente").hidden=!enAttente;
  promCtx=null;
  if(!ref)ref="transmise dès le retour du réseau";
- const rows=[["Référence",ref],["Table",String(st.table)],["Donateur",isOrg()?`${name} (${T().label})`:contact]];
+ const rows=[["Référence",ref],["Table",libT(st.table)],["Donateur",isOrg()?`${name} (${T().label})`:contact]];
  if(isOrg())rows.push(["Contact",contact]);
  rows.push(["E-mail",$("mail").value.trim()]);
  if($("recu").checked)rows.push(["Reçu fiscal",hasTax()?`envoyé par e-mail après le gala · coût réel ${eur(st.amount*(1-T().rate))}`:"envoyé par e-mail après le gala"]);
@@ -577,7 +586,7 @@ $("auTerminal").addEventListener("click",async()=>{const ctx=lirePaiement();if(!
  try{await appel("passer_au_terminal",{p_client_id:ctx.d.client_id})}catch(e){}
  localStorage.removeItem(PCLE);$("auTerminal").disabled=false;
  const ov=$("payOv");ov.querySelectorAll(".nm").forEach(x=>x.textContent=ctx.nom||"");
- ov.querySelector(".m4").textContent=`Un bénévole va venir à votre table${ctx.d.table?" ("+ctx.d.table+")":""} avec un terminal de paiement pour votre don de ${eur(ctx.montant)}.`;ov.querySelector(".rl").textContent="";
+ ov.querySelector(".m4").textContent=`Un bénévole va venir à votre table${ctx.d.table?" ("+libT(ctx.d.table)+")":""} avec un terminal de paiement pour votre don de ${eur(ctx.montant)}.`;ov.querySelector(".rl").textContent="";
  const dl=ov.querySelector(".recap");dl.textContent="";[["Référence",ctx.ref],["Paiement","Carte bancaire (terminal)"]].forEach(([k,v])=>{const dt=document.createElement("dt");dt.textContent=k;const dd=document.createElement("dd");dd.textContent=v;dl.append(dt,dd)});go(4)});
 document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>closeOv(b.closest(".ov"),true)));
 document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;const ov=document.querySelector(".ov.on");if(!ov)return;

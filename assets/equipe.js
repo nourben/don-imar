@@ -149,9 +149,9 @@
     contenu: (v) => `<div class="mgrid">${Object.keys(MOYENS).map((k) => `<button type="button" data-val="${k}" class="${k === v ? "sel" : ""}">${iconeMoyen(k, 40)}<span>${MOYENS[k]}</span></button>`).join("")}</div>${v ? '<button type="button" class="mclear" data-val="">Retirer le moyen de paiement</button>' : ""}` });
   // Table : même grille de numéros que sur la page de don (nombre de tables réglé dans l'admin).
   const choixTable = (input) => selecteur(input, { classe: "tables", label: "Numéro de table",
-    affichage: (v) => v ? `<span class="tnum">${esc(v)}</span><b>Table ${esc(v)}</b><small>Changer</small>` : `<span class="mplus">＋</span><b>Choisir la table</b>`,
+    affichage: (v) => v ? `<span class="tnum">${esc(v)}</span><b>${esc(Equipe.libTable(v))}</b><small>Changer</small>` : `<span class="mplus">＋</span><b>Choisir la table</b>`,
     contenu: (v) => { const n = Math.max(+Equipe.reglages?.nb_tables || 15, +v || 0);
-      return `<div class="tpop-t">Numéro de table</div><div class="tgrid2">${Array.from({ length: n }, (_, i) => `<button type="button" data-val="${i + 1}" class="${String(i + 1) === String(v) ? "sel" : ""}">${i + 1}</button>`).join("")}</div>${v ? '<button type="button" class="mclear" data-val="">Sans table</button>' : ""}`; } });
+      return `<div class="tpop-t">Numéro de table</div><div class="tgrid2">${Array.from({ length: n }, (_, i) => `<button type="button" data-val="${i + 1}" class="${String(i + 1) === String(v) ? "sel" : ""}"${Equipe.nomTable(i + 1) ? ` title="${esc(Equipe.libTable(i + 1))}"` : ""}>${i + 1}${Equipe.nomTable(i + 1) ? `<small>${esc(Equipe.nomTable(i + 1))}</small>` : ""}</button>`).join("")}</div>${v ? '<button type="button" class="mclear" data-val="">Sans table</button>' : ""}`; } });
   // Sélecteur à deux choix (Don / Promesse) : boutons [data-v] dans un .bascule ; input caché = valeur.
   function bascule(conteneur, input) {
     const maj = () => conteneur.querySelectorAll("[data-v]").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.v === input.value)));
@@ -169,7 +169,7 @@
     const noms = ["Benali", "Martin", "Haddad", "Diallo", "Bernard", "Cherif", "Petit", "Mansour", "Robert", "Kaci"];
     const pick = (a) => a[Math.floor(Math.random() * a.length)];
     let id = 0; const now = Date.now();
-    const db = { dons: [], reglages: { objectif_eur: 250000, mode_promesses: false, nb_tables: 15, son_ecran: true, seuil_alerte_cb: 1000 }, historique: [] };
+    const db = { dons: [], reglages: { objectif_eur: 250000, mode_promesses: false, nb_tables: 15, son_ecran: true, seuil_alerte_cb: 1000, noms_tables: { 1: "Les Oliviers", 5: "Jasmin", 9: "Famille Haddad" } }, historique: [] };
     const fabrique = (minutesAvant, extra = {}) => {
       const nature = Math.random() < 0.18 ? "promesse" : "don";
       const moyen = nature === "promesse" ? "virement" : pick(["especes", "especes", "cheque", "cheque", "carte", "virement"]);
@@ -207,7 +207,9 @@
         if (p_oui) { if (!["valide_final", "saisie_regie"].includes(d.statut) || d.nature !== "don") throw new Error("Seuls les dons validés en final ou saisis par la régie peuvent être affichés"); Object.assign(d, { statut: "affiche", affiche_le: new Date().toISOString() }); }
         else { if (d.statut !== "affiche") return; Object.assign(d, { statut: d.canal === "manuel" ? "saisie_regie" : "valide_final", affiche_le: null }); }
         histo(p_id, "camembert", { affiche: p_oui }); },
-      regler({ p }) { exiger(["regie", "responsable"]); Object.assign(db.reglages, p);
+      regler({ p }) { exiger(["regie", "responsable"]);
+        if (p.noms_tables) p = { ...p, noms_tables: Object.fromEntries(Object.entries(p.noms_tables).map(([k, v]) => [k, String(v).trim().slice(0, 40)]).filter(([k, v]) => /^[1-9][0-9]{0,2}$/.test(k) && v)) };
+        Object.assign(db.reglages, p);
         if ("nb_tables" in p) db.affectations = (db.affectations || []).filter((a) => a.table_num <= +p.nb_tables); histo(null, "reglages", p); },
       admin_affecter({ p_table, p_user_id }) { if (Equipe.role !== "admin") throw new Error("Accès refusé"); if (!(p_table >= 1 && p_table <= db.reglages.nb_tables)) throw new Error("Numéro de table invalide");
         db.affectations = (db.affectations || []).filter((a) => a.table_num !== p_table); if (p_user_id) db.affectations.push({ table_num: p_table, user_id: p_user_id }); histo(null, "affectation_table", { p_table, p_user_id }); },
@@ -258,6 +260,10 @@
     DEMO, esc, eur, heure, dateHeure, MOYENS, ROLES, ETATS, toast, Drawer, Son, versEmail, identifiant, choixMoyen, choixTable, iconeMoyen, bascule, htmlBascule,
     sb: null, role: null, nom: null, dons: [], reglages: {}, affectations: [],
     // Tables attribuées au compte connecté (affectation des tables, page admin).
+    // Tables : le numéro est toujours affiché, le nom (facultatif, réglé dans l'admin) s'ajoute à côté.
+    nomTable(n) { return n == null ? "" : String(this.reglages?.noms_tables?.[n] || ""); },
+    libTable(n) { if (n == null || n === "") return "—"; const nm = this.nomTable(n); return `Table ${n}${nm ? " · " + nm : ""}`; },
+    htmlTable(n) { if (n == null || n === "" || n === "∅") return "Sans table"; const nm = this.nomTable(n); return `<span class="tlib">Table ${esc(n)}${nm ? `<span class="tnom"> · ${esc(nm)}</span>` : ""}</span>`; },
     mesTables() { return this.affectations.filter((a) => a.user_id === this._uid).map((a) => a.table_num).sort((x, y) => x - y); }, connu: new Set(), _demo: null,
     async rpc(nom, args = {}) {
       try {
@@ -299,7 +305,7 @@
       this._rendu?.({ nouveaux });
       if (nouveaux.length && this._alerte !== false) {
         Son.jouer();
-        nouveaux.forEach((d) => toast(`${d.nature === "promesse" ? "Nouvelle promesse" : "Nouveau don"} : ${eur(d.montant_eur)}${d.table_num ? " · table " + d.table_num : ""}`));
+        nouveaux.forEach((d) => toast(`${d.nature === "promesse" ? "Nouvelle promesse" : "Nouveau don"} : ${eur(d.montant_eur)}${d.table_num ? " · " + this.libTable(d.table_num) : ""}`));
       }
     },
     // Regroupe les événements rapprochés (plusieurs dons dans la même seconde) en une seule relecture.

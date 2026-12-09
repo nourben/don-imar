@@ -106,3 +106,6 @@ input:not([type=checkbox]):not([type=radio]){height:42px}
 .ligne{display:grid;gap:10px 12px}.ligne.l2{grid-template-columns:repeat(2,minmax(0,1fr))}.ligne.l3{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(max-width:700px){.ligne.l3{grid-template-columns:1fr 1fr}}@media(max-width:460px){.ligne.l2,.ligne.l3{grid-template-columns:1fr}}
 .ligne[hidden]{display:none}
+.tgrid2 button{display:grid;align-content:center;justify-items:center;line-height:1.05;padding:2px 3px;height:52px}
+.tgrid2 button small{display:block;max-width:100%;font:600 10px Inter,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.8;margin-top:2px}
+.tnom{font-weight:500;color:var(--mute)}

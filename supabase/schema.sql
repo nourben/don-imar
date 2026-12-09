@@ -94,6 +94,8 @@ create table if not exists public.paiements (
 alter table public.reglages add column if not exists mode_demo boolean not null default false;
 alter table public.reglages add column if not exists dernier_rapprochement timestamptz;
 alter table public.reglages add column if not exists son_ecran boolean not null default true;
+-- Nom facultatif des tables (ex. {"3": "Les Oliviers"}) : le numéro reste toujours affiché, le nom s'ajoute à côté.
+alter table public.reglages add column if not exists noms_tables jsonb not null default '{}'::jsonb;
 -- Objectif 2026 ramené à 250 000 € (réglable ensuite depuis l'admin) : on ne touche qu'à l'ancienne valeur par défaut.
 alter table public.reglages alter column objectif_eur set default 250000;
 update public.reglages set objectif_eur = 250000 where id and objectif_eur = 700000;
@@ -456,7 +458,12 @@ begin
     nb_tables      = case when (p->>'nb_tables')::int between 1 and 200 then (p->>'nb_tables')::int else nb_tables end,
     restriction_tables = coalesce((p->>'restriction_tables')::boolean, restriction_tables),
     son_ecran      = coalesce((p->>'son_ecran')::boolean, son_ecran),
-    seuil_alerte_cb = greatest(0, coalesce((p->>'seuil_alerte_cb')::numeric, seuil_alerte_cb))
+    seuil_alerte_cb = greatest(0, coalesce((p->>'seuil_alerte_cb')::numeric, seuil_alerte_cb)),
+    -- Noms des tables : numéros 1 à 999, noms de 40 caractères au plus, noms vides retirés.
+    noms_tables    = case when jsonb_typeof(p->'noms_tables') = 'object' then
+                       (select coalesce(jsonb_object_agg(k, left(btrim(v), 40)), '{}'::jsonb)
+                          from jsonb_each_text(p->'noms_tables') as e(k, v) where k ~ '^[1-9][0-9]{0,2}$' and btrim(v) <> '')
+                     else noms_tables end
    where id;  -- WHERE obligatoire : Supabase refuse les UPDATE/DELETE sans WHERE (pg_safeupdate)
   -- Moins de tables : les affectations des tables disparues sont retirées (l'admin a confirmé avant).
   if p ? 'nb_tables' then delete from affectations where table_num > (select nb_tables from reglages); end if;
@@ -674,6 +681,11 @@ create or replace function public.nb_tables() returns int
 language sql stable security definer set search_path = public as
 $$ select coalesce((select nb_tables from reglages), 15) $$;
 grant execute on function public.nb_tables() to anon, authenticated;
+-- Formulaire public : nombre de tables et leurs noms facultatifs.
+create or replace function public.tables_publiques() returns jsonb
+language sql stable security definer set search_path = public as
+$$ select jsonb_build_object('nb', coalesce((select nb_tables from reglages limit 1), 15), 'noms', coalesce((select noms_tables from reglages limit 1), '{}'::jsonb)) $$;
+grant execute on function public.tables_publiques() to anon, authenticated;
 
 -- ---------- Mode démo (page admin) ----------
 -- Lu par toutes les pages, même sans être connecté : true = démonstration (données fictives,

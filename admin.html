@@ -121,7 +121,7 @@
         <div class="etape" id="e3"><i>3</i><div><button class="btn rouge" id="goBtn" type="button" disabled>Tout remettre à zéro</button>
           <p class="muted" style="font-size:13px">Disponible une fois la phrase tapée.</p></div></div>
         <h3 style="margin:18px 0 6px;font:700 16px Outfit,sans-serif">Remises à zéro déjà faites</h3><div id="lots" class="muted">—</div>`)}
-      ${rub("tables", "Affectation des tables", `<div class="aff"><p class="muted">Attribuez une ou plusieurs tables à chaque bénévole : il en est responsable pendant la soirée. Une table n'a qu'un seul bénévole.</p>
+      ${rub("tables", "Affectation des tables", `<div class="aff"><p class="muted">Attribuez une ou plusieurs tables à chaque bénévole : il en est responsable pendant la soirée. Une table n'a qu'un seul bénévole. Dans la vue « Par table », vous pouvez aussi donner un nom à chaque table (facultatif) : il s'affiche à côté du numéro, partout sur le site.</p>
         <h3>1. Nombre de tables</h3>
         <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap"><div style="max-width:160px"><label class="f" for="nbTables">Tables dans la salle</label><input id="nbTables" type="number" min="1" max="200" step="1" inputmode="numeric"></div><button class="btn primary" id="nbOk" type="button">Enregistrer</button></div>
         <p class="muted" style="font-size:13px">Le formulaire de don propose les tables de 1 à ce nombre.</p>
@@ -160,7 +160,9 @@
       if ((await E.rpc("regler", { p: { restriction_tables: on } })).error) e.target.checked = !on; else E.toast(on ? "Restriction activée : chaque bénévole ne voit que ses tables" : "Restriction désactivée : tout le monde voit toutes les tables"); };
     c.querySelector("#affVue").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; vueAff = b.dataset.v; localStorage.setItem("admin-aff-vue", vueAff); afficherAff(); };
     c.querySelector("#affTous").onchange = (e) => { affTous = e.target.checked; afficherAff(); };
-    c.querySelector("#affListe").addEventListener("change", (e) => { const sel = e.target.closest("select[data-table]"); if (sel) affecter(+sel.dataset.table, sel.value || null); });
+    c.querySelector("#affListe").addEventListener("change", (e) => { const sel = e.target.closest("select[data-table]"); if (sel) affecter(+sel.dataset.table, sel.value || null);
+      const nm = e.target.closest("input[data-nom]"); if (nm) nommerTable(+nm.dataset.nom, nm.value); });
+    c.querySelector("#affListe").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("input[data-nom]")) e.target.blur(); });
     c.querySelector("#affListe").addEventListener("click", (e) => { const ch = e.target.closest(".chip"); if (ch) basculerChip(+ch.dataset.table, ch.dataset.uid); });
     const maj = () => {
       const ok = c.querySelector("#confirm").value.trim() === PHRASE && E.role === "admin";
@@ -211,7 +213,7 @@
   const moiId = () => E.DEMO ? null : E._uid;
   const nomCompte = (x) => x ? (x.nom || E.identifiant(x.email || "") || "—") : "—";
   const tablesDe = (uid) => E.affectations.filter((a) => a.user_id === uid).map((a) => a.table_num).sort((p, q) => p - q);
-  const listeTables = (t) => t.map((n) => "table " + n).join(", ");
+  const listeTables = (t) => t.map((n) => esc(E.libTable(n))).join(", ");
   // Pied de la fenêtre remplacé par une demande de confirmation (Retour = pied d'origine).
   function confirmer({ titre, texte, oui, danger = false }, action) {
     const pied = document.getElementById("dFoot"), avant = pied.innerHTML;
@@ -284,13 +286,22 @@
   async function affecter(table, uid) {
     if (E.role !== "admin") { E.toast("Réservé à l'administrateur", true); afficherAff(); return; }
     const r = await E.rpc("admin_affecter", { p_table: table, p_user_id: uid });
-    if (!r.error) { const k = listeComptes.find((c) => c.user_id === uid); E.toast(uid ? `Table ${table} → ${nomCompte(k)}` : `Table ${table} libérée`); } else afficherAff();
+    if (!r.error) { const k = listeComptes.find((c) => c.user_id === uid); E.toast(uid ? `${E.libTable(table)} → ${nomCompte(k)}` : `${E.libTable(table)} libérée`); } else afficherAff();
+  }
+  // Nom facultatif d'une table (le numéro reste toujours affiché).
+  async function nommerTable(n, nom) {
+    if (E.role !== "admin") { E.toast("Réservé à l'administrateur", true); return; }
+    nom = nom.trim().slice(0, 40); if (nom === E.nomTable(n)) return;
+    const noms = { ...(E.reglages.noms_tables || {}) }; if (nom) noms[n] = nom; else delete noms[n];
+    const r = await E.rpc("regler", { p: { noms_tables: noms } });
+    if (!r.error) E.toast(nom ? `Table ${n} : « ${nom} »` : `Table ${n} : nom retiré`);
+    document.activeElement?.blur?.(); afficherAff();
   }
   function basculerChip(table, uid) {
     const a = E.affectations.find((x) => x.table_num === table);
     if (a && a.user_id === uid) { affecter(table, null); return; }
     if (a) { const ancien = listeComptes.find((c) => c.user_id === a.user_id), nouveau = listeComptes.find((c) => c.user_id === uid);
-      E.Drawer.ouvrir(`Table ${table}`, `<p>La table ${table} est déjà attribuée à <b>${esc(nomCompte(ancien))}</b>.</p><p class="muted">La donner à <b>${esc(nomCompte(nouveau))}</b> ? (une table n'a qu'un seul bénévole)</p>`,
+      E.Drawer.ouvrir(E.libTable(table), `<p>La ${esc(E.libTable(table).replace(/^Table/, "table"))} est déjà attribuée à <b>${esc(nomCompte(ancien))}</b>.</p><p class="muted">La donner à <b>${esc(nomCompte(nouveau))}</b> ? (une table n'a qu'un seul bénévole)</p>`,
         `<button class="btn ok" id="tOui" type="button">Oui, la donner à ${esc(nomCompte(nouveau))}</button><button class="btn" id="tNon" type="button">Retour</button>`);
       document.getElementById("tNon").onclick = () => E.Drawer.fermer();
       document.getElementById("tOui").onclick = async () => { E.Drawer.fermer(); await affecter(table, uid); };
@@ -304,13 +315,14 @@
     if (!perdues.length) { go(); return; }
     E.Drawer.ouvrir("Réduire le nombre de tables", `<div class="cf danger"><b>⚠️ ${perdues.length > 1 ? "Des tables attribuées vont" : "Une table attribuée va"} disparaître</b>
       <span>En passant à ${n} tables, ${perdues.length > 1 ? "ces affectations seront retirées" : "cette affectation sera retirée"} :</span>
-      <ul style="margin:4px 0 0;padding-left:18px">${perdues.map((a) => `<li>Table ${a.table_num} : ${esc(nomCompte(listeComptes.find((c) => c.user_id === a.user_id)))}</li>`).join("")}</ul></div>`,
+      <ul style="margin:4px 0 0;padding-left:18px">${perdues.map((a) => `<li>${esc(E.libTable(a.table_num))} : ${esc(nomCompte(listeComptes.find((c) => c.user_id === a.user_id)))}</li>`).join("")}</ul></div>`,
       `<button class="btn rouge" id="nOui" type="button">Oui, passer à ${n} tables</button><button class="btn" id="nNon" type="button">Retour</button>`);
     document.getElementById("nNon").onclick = () => { E.Drawer.fermer(); document.getElementById("nbTables").value = E.reglages.nb_tables; };
     document.getElementById("nOui").onclick = async () => { E.Drawer.fermer(); await go(); };
   }
   function afficherAff() {
     const el = document.getElementById("affListe"); if (!el) return;
+    if (el.contains(document.activeElement) && document.activeElement.matches(".tnomIn")) return; // nom de table en cours de saisie : on ne redessine pas
     document.querySelectorAll("#affVue button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === vueAff)));
     if (E.role !== "admin") { el.className = "muted"; el.textContent = "Visible par l'administrateur uniquement."; return; }
     const N = +E.reglages.nb_tables || 15, parTable = new Map(E.affectations.map((a) => [a.table_num, a.user_id])), elig = eligibles();
@@ -319,11 +331,11 @@
     if (vueAff === "table") {
       el.innerHTML = `<div class="tgrid">${Array.from({ length: N }, (_, i) => i + 1).map((n) => { const u = parTable.get(n);
         const choix = elig.some((k) => k.user_id === u) || !u ? elig : [...elig, listeComptes.find((k) => k.user_id === u) || { user_id: u, nom: "compte inconnu" }];
-        return `<div class="tcase${u ? " prise" : ""}"><b>Table ${n}</b><select data-table="${n}" aria-label="Bénévole de la table ${n}"><option value="">— libre —</option>${choix.map((k) => `<option value="${esc(k.user_id)}"${k.user_id === u ? " selected" : ""}>${esc(nomCompte(k))}${affTous && k.role ? " · " + E.ROLES[k.role] : ""}</option>`).join("")}</select></div>`; }).join("")}</div>`;
+        return `<div class="tcase${u ? " prise" : ""}"><b>Table ${n}</b><input class="tnomIn" data-nom="${n}" value="${esc(E.nomTable(n))}" placeholder="Nom (facultatif)" maxlength="40" aria-label="Nom de la table ${n}"><select data-table="${n}" aria-label="Bénévole de la table ${n}"><option value="">— libre —</option>${choix.map((k) => `<option value="${esc(k.user_id)}"${k.user_id === u ? " selected" : ""}>${esc(nomCompte(k))}${affTous && k.role ? " · " + E.ROLES[k.role] : ""}</option>`).join("")}</select></div>`; }).join("")}</div>`;
     } else {
       el.innerHTML = `<div class="bliste">${elig.map((k) => { const mes = tablesDe(k.user_id);
         return `<div class="bcase"><div class="bt"><b>${esc(nomCompte(k))}</b><span>${E.ROLES[k.role]} · ${mes.length ? mes.length + " table" + (mes.length > 1 ? "s" : "") : "aucune table"}</span></div><div class="chips">${Array.from({ length: N }, (_, i) => i + 1).map((n) => { const u = parTable.get(n), cl = u === k.user_id ? "moi" : u ? "autre" : "";
-          const titre = u === k.user_id ? `Table ${n} : retirer` : u ? `Table ${n} : ${nomCompte(listeComptes.find((c) => c.user_id === u))}` : `Table ${n} : attribuer`;
+          const lt = E.libTable(n), titre = u === k.user_id ? `${lt} : retirer` : u ? `${lt} : ${nomCompte(listeComptes.find((c) => c.user_id === u))}` : `${lt} : attribuer`;
           return `<button type="button" class="chip ${cl}" data-table="${n}" data-uid="${esc(k.user_id)}" title="${esc(titre)}" aria-pressed="${u === k.user_id}">${n}</button>`; }).join("")}</div></div>`; }).join("")}</div>`;
     }
   }
