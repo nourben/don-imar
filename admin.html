@@ -46,7 +46,6 @@
 .ajout{margin:4px 0 14px}.ajout>summary{list-style:none;display:inline-flex}.ajout>summary::-webkit-details-marker{display:none}
 .ajoutf{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;padding:14px;border:1.5px dashed var(--line);border-radius:14px}
 .ajoutf .plein{grid-column:1/-1}
-#lot{margin-top:10px}.lotT{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px}.lotT th,.lotT td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}.lotT code{font-size:15px;letter-spacing:.5px}.lotT .ok{color:#1d7a46}.lotT .ko{color:#b3261e}
 @media(max-width:700px){.ajoutf{grid-template-columns:1fr}}
 .pages{display:flex;gap:10px;align-items:center;justify-content:center;margin-top:12px}
 /* Membres : ligne cliquable + bouton ⋮ */
@@ -89,8 +88,6 @@
 <script src="assets/config.js"></script>
 <script src="assets/stats.js"></script>
 <script src="assets/vendor/supabase-2.120.0.js"></script>
-<script src="assets/qrcode.js"></script>
-<script src="assets/cartes.js"></script>
 <script src="assets/equipe.js"></script>
 <script src="assets/nav.js"></script>
 <script>
@@ -164,16 +161,6 @@
             <div><label class="f" for="a_role">Rôle</label><select id="a_role">${Object.entries(E.ROLES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></div>
             <div class="plein"><button class="btn primary" type="submit">Créer le compte</button> <span class="muted" style="font-size:13px">Le compte est confirmé tout de suite : transmettez l'e-mail (ou l'identifiant) et le mot de passe à la personne. Sans e-mail, choisissez un identifiant de 3 à 30 caractères (lettres, chiffres, point, tiret) : il sert à se connecter.</span></div>
           </form></details>
-        <details class="ajout" id="lot"><summary class="btn">＋ Créer des comptes en lot (avec cartes à imprimer)</summary>
-          <form id="lotF" class="ajoutf" autocomplete="off">
-            <div><label class="f" for="l_id">Identifiant (suivi d'un numéro)</label><input id="l_id" required value="benevole" autocapitalize="none" spellcheck="false" pattern="[a-z][a-z0-9._-]{1,20}"></div>
-            <div><label class="f" for="l_nom">Nom affiché (suivi d'un numéro)</label><input id="l_nom" required value="Bénévole" maxlength="60"></div>
-            <div><label class="f" for="l_de">Du numéro</label><input id="l_de" type="number" min="1" max="999" value="1" required></div>
-            <div><label class="f" for="l_a">Au numéro</label><input id="l_a" type="number" min="1" max="999" value="15" required></div>
-            <div><label class="f" for="l_role">Rôle</label><select id="l_role">${Object.entries(E.ROLES).map(([k, v]) => `<option value="${k}"${k === "benevole" ? " selected" : ""}>${v}</option>`).join("")}</select></div>
-            <div class="plein"><button class="btn primary" type="submit">Créer les comptes</button> <span class="muted" style="font-size:13px">Mot de passe aléatoire de 6 lettres minuscules pour chacun. Les mots de passe ne sont affichés qu'ici, une seule fois : imprimez les cartes (ou enregistrez-les en PDF) avant de quitter la page.</span></div>
-          </form>
-          <div id="lotRes"></div></details>
         <div id="comptes" class="muted">—</div>`)}
     </div>`;
     // Rubriques réductibles : l'état est mémorisé sur cet appareil.
@@ -253,42 +240,9 @@
       catch (err) { E.toast(err.message, true); }
       finally { btn.disabled = false; }
     };
-    c.querySelector("#lotF").onsubmit = (e) => { e.preventDefault(); creerLot(c); };
     lots(); comptes();
   }
 
-  // ---------- Comptes en lot + cartes à imprimer ----------
-  // Mot de passe : 6 lettres minuscules (sans « l », trop proche de « 1 » à l'écrit).
-  const genMdpLettres = () => { const a = "abcdefghijkmnopqrstuvwxyz", r = crypto.getRandomValues(new Uint32Array(MDP_MIN)); return Array.from(r, (n) => a[n % a.length]).join(""); };
-  let lotCree = [];   // gardé en mémoire de la page seulement (jamais enregistré)
-  async function creerLot(c) {
-    const f = c.querySelector("#lotF"), btn = f.querySelector("[type=submit]"), res = c.querySelector("#lotRes");
-    const pre = f.querySelector("#l_id").value.trim().toLowerCase(), nomPre = f.querySelector("#l_nom").value.trim(), role = f.querySelector("#l_role").value;
-    const de = +f.querySelector("#l_de").value, a = +f.querySelector("#l_a").value;
-    if (!/^[a-z][a-z0-9._-]{1,20}$/.test(pre)) { E.toast("Identifiant : lettres minuscules, chiffres, point ou tiret", true); return; }
-    if (!(de >= 1 && a >= de && a - de < 100)) { E.toast("Numéros : de 1 à 999, au plus 100 comptes d'un coup", true); return; }
-    if (!confirm(`Créer ${a - de + 1} comptes « ${E.ROLES[role]} » : ${pre}${de} à ${pre}${a} ?`)) return;
-    btn.disabled = true; lotCree = [];
-    const lignes = [];
-    const dessiner = (fini) => { res.innerHTML = `<table class="lotT"><thead><tr><th>Identifiant</th><th>Nom</th><th>Mot de passe</th><th></th></tr></thead><tbody>${lignes.map((l) =>
-        `<tr><td><b>${esc(l.id)}</b></td><td>${esc(l.nom)}</td><td><code>${l.ok ? esc(l.mdp) : "—"}</code></td><td class="${l.ok ? "ok" : "ko"}">${l.ok ? "✓ créé" : esc(l.err || "…")}</td></tr>`).join("")}</tbody></table>`
-      + (fini ? `<p>${lotCree.length} compte(s) créé(s). <button class="btn primary" type="button" id="lotPrint">🖨 Imprimer les cartes (ou PDF)</button></p>
-        <p class="muted" style="font-size:13px">Dans la fenêtre d'impression, choisissez « Enregistrer au format PDF » pour garder un PDF. Les mots de passe disparaissent si vous quittez cette page.</p>` : `<p class="muted">Création en cours… ${lignes.filter((l) => l.ok || l.err).length} / ${a - de + 1}</p>`);
-      const p = res.querySelector("#lotPrint"); if (p) p.onclick = () => imprimerCartes(lotCree); };
-    for (let n = de; n <= a; n++) {
-      const l = { id: pre + n, nom: `${nomPre} ${n}`, mdp: genMdpLettres() }; lignes.push(l); dessiner(false);
-      try { await creerCompte({ email: l.id, mot_de_passe: l.mdp, nom: l.nom, role }); l.ok = true; lotCree.push(l); }
-      catch (err) { l.err = err.message; }
-    }
-    dessiner(true); btn.disabled = false; comptes();
-    E.toast(`${lotCree.length} compte(s) créé(s)` + (lotCree.length < lignes.length ? ` · ${lignes.length - lotCree.length} en erreur (déjà existant ?)` : ""), lotCree.length < lignes.length);
-  }
-  // Cartes : A4 paysage, 3 cartes par page (assets/cartes.js). Impression dans la page même (marche aussi sur iPhone,
-  // où une fenêtre ouverte par le site ne s'imprime pas).
-  async function imprimerCartes(liste) {
-    if (!liste.length) { E.toast("Aucun compte créé à imprimer", true); return; }
-    await Cartes.imprimer(liste, { url: new URL("suivi.html", location.href).href, logo: new URL("logo.png", location.href).href });
-  }
 
   // Mot de passe généré : 6 caractères (minimum imposé par Supabase), sans caractères ambigus (0/O, 1/l/I).
   const MDP_MIN = 6;
