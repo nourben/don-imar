@@ -324,6 +324,10 @@
       this._rendu?.({ nouveaux });
       if (nouveaux.length && this._alerte !== false) {
         Son.jouer();
+        // Vibration (Android) : nouveau don « À traiter » sur une des tables attribuées à ce compte.
+        // Ne marche pas sur iPhone (Safari ne gère pas la vibration) ni téléphone verrouillé / page fermée.
+        const mes = new Set(this.mesTables());
+        if (mes.size && nouveaux.some((d) => d.statut === "enregistre" && mes.has(d.table_num))) { try { navigator.vibrate?.([250, 120, 250, 120, 250]); } catch (e) { /* non géré */ } }
         nouveaux.forEach((d) => toast(`${d.nature === "promesse" ? "Nouvelle promesse" : "Nouveau don"} : ${eur(d.montant_eur)}${d.table_num ? " · " + this.libTable(d.table_num) : ""}`));
       }
     },
