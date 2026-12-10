@@ -32,7 +32,10 @@
 .comptes th{text-align:left;color:var(--mute);font-weight:600;font-size:12px;padding:6px 8px;border-bottom:1px solid var(--line)}
 .comptes td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
 .comptes .neuf{background:#fff6e5;color:#6b4a00;border-radius:99px;padding:1px 8px;font-size:12px;font-weight:600;margin-left:6px}
-@media(max-width:700px){.comptes thead{display:none}.comptes tr{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}.comptes td{border:0;padding:0}.comptes td:first-child,.comptes td:last-child{grid-column:1/-1}}
+/* Mobile : e-mail/identifiant + ⋮ sur la 1re ligne, puis nom et rôle, puis tables (si attribuées). */
+@media(max-width:700px){.comptes thead{display:none}.comptes tr{display:grid;grid-template-columns:1fr auto;grid-template-areas:"id menu" "nom role" "tab tab";align-items:center;gap:6px 12px;padding:12px 0;border-bottom:1px solid var(--line)}.comptes td{border:0;padding:0;min-width:0}
+.comptes .c-id{grid-area:id;overflow-wrap:anywhere}.comptes .c-menu{grid-area:menu;align-self:start}.comptes .c-nom{grid-area:nom;font-weight:600}.comptes .c-role{grid-area:role;justify-self:end}
+.comptes .c-tab{grid-area:tab;font-size:13px;color:var(--mute)}.comptes .c-tab::before{content:"Tables : "}.comptes .c-tab.vide{display:none}}
 .rub>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px}
 .rub>summary::-webkit-details-marker{display:none}
 .rub>summary::after{content:"";margin-left:auto;width:10px;height:10px;border-right:2.5px solid var(--mute);border-bottom:2.5px solid var(--mute);transform:rotate(45deg);transition:transform .2s}
@@ -436,11 +439,11 @@
     el.innerHTML = !tous.length ? '<p class="muted">Aucun compte : créez-les avec « Ajouter un compte ».</p>' :
       `<table class="comptes"><thead><tr><th>E-mail ou identifiant</th><th>Nom</th><th>Rôle</th><th>Tables</th><th></th></tr></thead><tbody>${l.map((x) => { const id = E.identifiant(x.email || ""), t = tablesDe(x.user_id);
         return `<tr data-uid="${esc(x.user_id)}" tabindex="0" title="Modifier ce membre">
-        <td>${id !== x.email ? `👤 <b>${esc(id)}</b>` : esc(x.email || "—")}<div class="muted" style="font-size:12px">${x.derniere_connexion ? "dernière connexion " + dateHeure(x.derniere_connexion) : "jamais connecté"}</div></td>
-        <td>${esc(x.nom || "—")}</td>
-        <td><span class="rl${x.role ? "" : " aucun"}">${x.role ? E.ROLES[x.role] : "sans rôle"}</span></td>
-        <td>${t.length ? t.join(", ") : '<span class="muted">—</span>'}</td>
-        <td style="text-align:right"><button class="btn kebab" type="button" aria-label="Modifier ${esc(x.nom || id)}" title="Modifier">⋮</button></td></tr>`; }).join("")}</tbody></table>` +
+        <td class="c-id">${id !== x.email ? `👤 <b>${esc(id)}</b>` : esc(x.email || "—")}<div class="muted" style="font-size:12px">${x.derniere_connexion ? "dernière connexion " + dateHeure(x.derniere_connexion) : "jamais connecté"}</div></td>
+        <td class="c-nom">${esc(x.nom || "—")}</td>
+        <td class="c-role"><span class="rl${x.role ? "" : " aucun"}">${x.role ? E.ROLES[x.role] : "sans rôle"}</span></td>
+        <td class="c-tab${t.length ? "" : " vide"}">${t.length ? t.join(", ") : '<span class="muted">—</span>'}</td>
+        <td class="c-menu" style="text-align:right"><button class="btn kebab" type="button" aria-label="Modifier ${esc(x.nom || id)}" title="Modifier">⋮</button></td></tr>`; }).join("")}</tbody></table>` +
       (nbPages > 1 ? `<nav class="pages" aria-label="Pages des comptes"><button class="btn" type="button" data-pg="${pageComptes - 1}"${pageComptes ? "" : " disabled"}>‹ Précédent</button>
         <span class="muted">Page ${pageComptes + 1} / ${nbPages} · ${tous.length} comptes</span>
         <button class="btn" type="button" data-pg="${pageComptes + 1}"${pageComptes < nbPages - 1 ? "" : " disabled"}>Suivant ›</button></nav>` : "");
