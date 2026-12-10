@@ -91,7 +91,22 @@
     // Erreur détectée par le code (appel serveur qui échoue, réponse inattendue…).
     erreur(message, detail) { erreur(message, { genre: "app", ...(detail || {}) }); },
     // Page vue (une fois par chargement, ou à chaque vue d'une application à une page).
-    vue(nom) { const k = nom || url; if (vues.has(k)) return; vues.set(k, 1); pousser("vue", nom ? { url: nom } : {}); },
+    // Une même page revue par le même appareil dans les 10 minutes (rechargement, retour sur l'onglet que le téléphone
+    // avait déchargé, préchargement du navigateur…) ne compte qu'une fois. Comptée seulement quand elle est vraiment affichée.
+    vue(nom) {
+      const k = nom || url; if (vues.has(k)) return; vues.set(k, 1);
+      const compter = () => {
+        const recentes = lire(localStorage, "st-vues") || {}, now = Date.now();
+        for (const x in recentes) if (now - recentes[x] > 10 * 6e4) delete recentes[x];
+        const deja = recentes[k]; recentes[k] = now; ecrire(localStorage, "st-vues", recentes);
+        if (deja) return;
+        let nav = ""; try { nav = performance.getEntriesByType("navigation")[0]?.type || ""; } catch (e) { /* ignoré */ }
+        pousser("vue", { ...(nom ? { url: nom } : {}), detail: { nav } });
+      };
+      if (document.visibilityState === "visible" && !document.prerendering) compter();
+      else { const f = () => { if (document.visibilityState === "visible" && !document.prerendering) { document.removeEventListener("visibilitychange", f); document.removeEventListener("prerenderingchange", f); compter(); } };
+        document.addEventListener("visibilitychange", f); document.addEventListener("prerenderingchange", f); }
+    },
   };
   // Rechargement pour une nouvelle version, sans boucle : au plus 3 essais par version, espacés de 2 minutes
   // (si le serveur renvoie encore l'ancienne page, on ne recharge pas toutes les 30 s).
