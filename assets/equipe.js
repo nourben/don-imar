@@ -429,8 +429,9 @@
         this.nom = "Démo";
       } else {
         let { data: { session } } = await this.sb.auth.getSession();
-        if (!session && !publique) { await this.connexion(racine); }
-        const [{ data: role }, { data: prof }] = session || !publique ? await Promise.all([this.sb.rpc("mon_role"), this.sb.from("profils").select("nom").maybeSingle()]) : [{ data: null }, { data: null }];
+        if (!session && !publique) { await this.connexion(racine); session = (await this.sb.auth.getSession()).data.session; }
+        // Nom du profil : filtrer sur son propre compte (la régie et l'admin peuvent lire tous les profils).
+        const [{ data: role }, { data: prof }] = session || !publique ? await Promise.all([this.sb.rpc("mon_role"), this.sb.from("profils").select("nom").eq("user_id", session?.user?.id || "00000000-0000-0000-0000-000000000000").maybeSingle()]) : [{ data: null }, { data: null }];
         this.role = role; this.nom = prof?.nom || "";
         const user = (await this.sb.auth.getSession()).data.session?.user;
         this._uid = user?.id || null;
