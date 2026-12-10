@@ -79,6 +79,8 @@
 .verrou[hidden]{display:none}
 .etatgala{display:inline-block;margin-top:8px;padding:4px 10px;border-radius:999px;font:700 13px Inter,sans-serif;background:var(--soft);color:var(--mute)}
 .etatgala.on{background:#e3f5ea;color:#1d6b3e}
+.etatgala.live{background:#fdecea;color:#8a1c12}
+.moyens{display:grid;gap:6px;margin-top:8px}.moyens div{background:var(--bg,#f4f6f3);border-radius:10px;padding:8px 12px;font-size:13px}
 .modetest{color:#8a5a00;font-weight:700}.modelive{color:#1d6b3e;font-weight:700}
 #confirm,#galaPhrase{max-width:320px;font:600 15px ui-monospace,Menlo,monospace;letter-spacing:.04em}
 #galaPhrase{max-width:none;width:100%}
@@ -96,6 +98,9 @@
   const E = Equipe, { esc, eur, dateHeure } = E;
   const PHRASE = "REMETTRE A ZERO";   // identique à reinitialiser_dons() dans supabase/schema.sql
   const PH_GALA = { on: "ACTIVER LE MODE SECURITE", off: "ARRETER LE MODE SECURITE" };   // identiques à admin_gala() dans supabase/schema.sql
+  // Module « Test live privé » : affiché pour ce seul compte (la base revérifie l'e-mail du jeton de connexion).
+  const PROPRIO = "nour.benharkat@gmail.com";
+  let proprio = false;
   const VERROU = `<p class="verrou" hidden>🔒 Verrouillé : le mode de sécurité du gala est actif</p>`;
   let csvFait = false;
 
@@ -126,6 +131,12 @@
           <div class="seg" id="payMode" role="group" aria-label="Mode des paiements"><button type="button" data-m="test" aria-pressed="false">🧪 Test (faux paiements)</button><button type="button" data-m="live" aria-pressed="false">💳 Réel</button></div>
           <p class="muted" id="payModeTxt" style="font-size:13px;margin-top:6px"></p></div>
         ${VERROU}`)}
+      <div id="priveZone" hidden>${rub("prive", "🔐 Test live privé (ton compte uniquement)", `<p class="muted" style="font-size:13px">Visible seulement par ton compte. Pendant la durée choisie, le paiement en ligne utilise la clé Mollie <b>live</b> (vrais débits) <b>pour toi seul</b>, depuis ce navigateur où tu es connecté. Pour tous les autres donateurs, le paiement en ligne est coupé : ils paient sur le terminal d'un bénévole. Le module « Paiement en ligne » n'est pas modifié et reprend tout seul à la fin.</p>
+        <span class="etatgala" id="priveEtat">Inactif</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn rouge" type="button" data-pm="30">Activer 30 min</button><button class="btn rouge" type="button" data-pm="60">Activer 1 h</button><button class="btn" type="button" id="priveOff">Désactiver</button><a class="btn" href="index.html" target="_blank" rel="noopener">Ouvrir le formulaire de don ↗</a></div>
+        <p class="muted" style="font-size:12px;margin-top:6px">Ouvre le formulaire depuis ce bouton (même navigateur) : ta connexion sert à te reconnaître. Si le paiement en ligne n'apparaît pas, recharge cette page puis le formulaire.</p>
+        <div style="margin-top:14px;border-top:1px dashed var(--line);padding-top:12px"><button class="btn" type="button" id="moyensBtn">Vérifier les moyens de paiement actifs chez Mollie</button><div id="moyensRes" class="moyens"></div></div>
+        ${VERROU}`)}</div>
       ${rub("demo", "Mode démo", `<label class="switch"><input type="checkbox" id="demoSw"><div><span class="muted" style="font-size:13px">Activé : données fictives, choix du rôle et formulaire de don simulé sur toutes les pages (sauf celle-ci). Désactivé : vraie base, connexion avec son compte, aucune mention de démo.</span></div></label>
         <p class="muted" id="demoEtat" style="font-size:13px;margin-top:8px"></p>${VERROU}`)}
       ${rub("objectif", "Objectif du gala", `<p class="muted">Montant à atteindre, affiché sur le grand écran (anneau de progression) et dans la régie.</p>
@@ -239,6 +250,30 @@
       document.getElementById("pNon").onclick = () => E.Drawer.fermer();
       document.getElementById("pOui").onclick = async () => { E.Drawer.fermer(); await go(); };
     };
+    // Test live privé (propriétaire seulement)
+    if (!E.DEMO && E.sb) E.sb.auth.getSession().then(({ data }) => {
+      proprio = (data.session?.user?.email || "").toLowerCase() === PROPRIO;
+      c.querySelector("#priveZone").hidden = !proprio; if (proprio) majPrive();
+    });
+    c.querySelectorAll("[data-pm]").forEach((b) => b.onclick = () => { const min = +b.dataset.pm;
+      E.Drawer.ouvrir("Activer le test live privé", `<div class="cf danger"><b>💳 Paiement réel pendant ${min} min</b><span>Ta carte sera vraiment débitée si tu paies (clé Mollie « live »). Pendant ce temps, personne d'autre ne peut payer en ligne : les donateurs passent par le terminal d'un bénévole.</span></div>`,
+        `<button class="btn rouge" id="pvOui" type="button">Activer ${min} min</button><button class="btn" id="pvNon" type="button">Retour</button>`);
+      document.getElementById("pvNon").onclick = () => E.Drawer.fermer();
+      document.getElementById("pvOui").onclick = async () => { E.Drawer.fermer(); const r = await E.rpc("admin_paiement_prive", { p_minutes: min });
+        if (!r.error) { E.reglages.paiement_prive_jusqua = r.data; majPrive(); E.toast(`Test live privé actif jusqu'à ${heure(r.data)}`); } };
+    });
+    c.querySelector("#priveOff").onclick = async () => { const r = await E.rpc("admin_paiement_prive", { p_minutes: 0 });
+      if (!r.error) { E.reglages.paiement_prive_jusqua = null; majPrive(); E.toast("Test live privé désactivé : réglages normaux rétablis"); } };
+    c.querySelector("#moyensBtn").onclick = async (e) => { const b = e.target, z = c.querySelector("#moyensRes"); b.disabled = true; z.innerHTML = `<div>Interrogation de Mollie…</div>`;
+      try { const { data, error } = await E.sb.functions.invoke("don", { body: { action: "moyens" } }); if (error) throw error;
+        z.innerHTML = ["test", "live"].map((m) => { const l = data?.[m], t = m === "live" ? "💳 Clé live" : "🧪 Clé test";
+          if (!Array.isArray(l)) return `<div><b>${t}</b> : ${esc(l?.erreur || "réponse illisible")}</div>`;
+          const a = (id) => l.some((x) => x.id === id) ? "✅" : "❌";
+          return `<div><b>${t}</b> : carte ${a("creditcard")} (Google Pay inclus si activé) · Apple Pay ${a("applepay")} · PayPal ${a("paypal")}<br><span class="muted">Actifs : ${esc(l.map((x) => x.nom).join(", ") || "aucun")}</span></div>`; }).join("")
+          + `<div class="muted">❌ = pas activé (ou pas encore validé) pour ce profil dans le tableau de bord Mollie. Apple Pay ne s'affiche ensuite que sur Safari / appareil Apple avec une carte dans Wallet.</div>`;
+      } catch (err) { z.innerHTML = `<div>Vérification impossible (fonction « don » pas encore redéployée ?) : ${esc(err.message || err)}</div>`; }
+      b.disabled = false; };
+    setInterval(() => { if (proprio) majPrive(); }, 20000);
     // Mode de sécurité du gala : confirmation dans une fenêtre, avec une phrase à recopier.
     c.querySelector("#galaSw").onchange = (e) => { const on = e.target.checked; e.target.checked = !on; ouvrirGala(on); };
     const sw = c.querySelector("#demoSw");
@@ -475,6 +510,16 @@
       <button class="btn" type="button" data-pa="h" data-i="${i}" title="Monter"${i ? "" : " disabled"}>↑</button><button class="btn" type="button" data-pa="b" data-i="${i}" title="Descendre"${i < projEd.length - 1 ? "" : " disabled"}>↓</button><button class="btn" type="button" data-pa="x" data-i="${i}" title="Retirer" aria-label="Retirer ${E.esc(p)}">✕</button></div>`).join("");
     document.getElementById("projEtat").textContent = projSale ? "Modifications non enregistrées" : "";
   }
+  const heure = (v) => new Date(v).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  function majPrive() {
+    const c = document.getElementById("contenu"), el = c && c.querySelector("#priveEtat"); if (!el) return;
+    const fin = E.reglages.paiement_prive_jusqua, on = !!fin && new Date(fin).getTime() > Date.now(), gala = !!E.reglages.gala_demarre;
+    el.classList.toggle("live", on);
+    el.textContent = on ? `🔴 Actif jusqu'à ${heure(fin)} : paiement réel pour toi seul, coupé pour les autres` : "Inactif : paiement en ligne selon le module « Paiement en ligne »";
+    c.querySelectorAll("[data-pm]").forEach((b) => { b.disabled = gala; });
+    c.querySelector("#priveOff").disabled = !on;
+    c.querySelector("#r_prive .verrou").hidden = !gala;
+  }
   function rendu({ role } = {}) {
     const c = document.getElementById("contenu"); if (!c.dataset.ok) squelette(c);
     const dons = E.dons.filter((d) => d.nature === "don" && !["annule", "attente_paiement"].includes(d.statut)), prom = E.dons.filter((d) => d.nature === "promesse" && d.statut !== "annule");
@@ -499,6 +544,7 @@
     c.querySelector("#payModeTxt").innerHTML = mode === "live" ? `<span class="modelive">Réel</span> : clé Mollie « live », les cartes sont vraiment débitées.` : `<span class="modetest">Test</span> : clé Mollie « test », aucun débit ; le donateur voit « mode test actif » avant la page de paiement.`;
     const sw = c.querySelector("#demoSw"); sw.checked = !!E.reglages.mode_demo; sw.disabled = E.role !== "admin" || E.DEMO || gala;
     c.querySelector("#demoEtat").textContent = E.DEMO ? "Aucune base configurée : le site est forcément en démo." : E.reglages.mode_demo ? "Actuellement : démonstration." : "Actuellement : vraie base.";
+    if (proprio) majPrive();
     c._maj(); if (role) { lots(); comptes(); }
   }
 

@@ -124,6 +124,9 @@ alter table public.reglages add column if not exists paiement_en_ligne boolean n
 alter table public.reglages add column if not exists paiement_mode text not null default 'test';
 alter table public.reglages drop constraint if exists reglages_paiement_mode_check;
 alter table public.reglages add constraint reglages_paiement_mode_check check (paiement_mode in ('test','live'));
+-- Test live privé (module visible du seul compte propriétaire) : jusqu'à cette heure, le paiement en ligne
+-- passe en clé LIVE pour ce compte uniquement, et il est coupé pour tous les autres donateurs.
+alter table public.reglages add column if not exists paiement_prive_jusqua timestamptz;
 -- Mode gala : le gala a réellement démarré (paiement réel forcé, démo et remise à zéro verrouillées).
 alter table public.reglages add column if not exists gala_demarre boolean not null default false;
 alter table public.reglages add column if not exists gala_demarre_le timestamptz;
@@ -839,13 +842,40 @@ begin
   return v_res;
 end $$;
 
+-- ---------- Test live privé (réservé au compte propriétaire, Nour) ----------
+-- Le propriétaire est reconnu par l'e-mail de son jeton de connexion (en plus du rôle admin pour les réglages).
+create or replace function public._proprio() returns boolean
+language sql stable set search_path = public as
+$$ select lower(coalesce(auth.email(), '')) = 'nour.benharkat@gmail.com' $$;
+
+-- p_minutes > 0 : active pour cette durée (240 min maximum) ; 0 ou null : désactive.
+create or replace function public.admin_paiement_prive(p_minutes int) returns timestamptz
+language plpgsql security definer set search_path = public as $$
+declare v_qui text := _exiger(array['admin']); v_fin timestamptz;
+begin
+  if mon_role() <> 'admin' or not _proprio() then raise exception 'Réservé au compte propriétaire' using errcode = '42501'; end if;
+  if coalesce(p_minutes, 0) > 0 then
+    if (select gala_demarre from reglages limit 1) then raise exception 'Test live privé verrouillé : mode de sécurité du gala actif' using errcode = '42501'; end if;
+    v_fin := now() + make_interval(mins => least(p_minutes, 240));
+  end if;
+  update reglages set paiement_prive_jusqua = v_fin where id;
+  insert into historique (qui, action, apres) values (v_qui, 'paiement_prive', jsonb_build_object('jusqua', v_fin));
+  return v_fin;
+end $$;
+revoke all on function public._proprio(), public.admin_paiement_prive(int) from public, anon;
+grant execute on function public._proprio() to authenticated;
+grant execute on function public.admin_paiement_prive(int) to authenticated;
+
 -- Formulaire public : tables (nombre, noms) et paiement en ligne (actif, mode). Aucune donnée personnelle.
+-- Test live privé actif : paiement en ligne coupé pour tout le monde, sauf pour le propriétaire (en clé live).
 create or replace function public.config_publique() returns jsonb
 language sql stable security definer set search_path = public as
 $$ select jsonb_build_object('nb', coalesce(r.nb_tables, 15), 'noms', coalesce(r.noms_tables, '{}'::jsonb),
-                             'paiement_en_ligne', r.paiement_en_ligne, 'paiement_mode', r.paiement_mode,
+                             'paiement_en_ligne', case when p.prive then p.moi else r.paiement_en_ligne end,
+                             'paiement_mode',     case when p.prive then 'live' else r.paiement_mode end,
+                             'paiement_prive',    p.prive and p.moi,
                              'projets', coalesce(r.projets, '[]'::jsonb))
-     from reglages r limit 1 $$;
+     from reglages r, lateral (select coalesce(r.paiement_prive_jusqua > now(), false) as prive, _proprio() as moi) p limit 1 $$;
 
 revoke all on function public.admin_paiement(jsonb), public.admin_gala(boolean,text) from public, anon;
 grant execute on function public.admin_paiement(jsonb), public.admin_gala(boolean,text) to authenticated;

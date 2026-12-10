@@ -110,7 +110,7 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 .sheet{background:var(--card);width:100%;max-width:480px;border-radius:22px 22px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom));max-height:92vh;overflow-y:auto;animation:up .25s ease-out}
 @media(min-width:600px){.ov{align-items:center}.sheet{border-radius:22px}}
 @keyframes up{from{transform:translateY(40px);opacity:0}}
-.testban{display:grid;gap:2px;background:#fff4d6;border:1.5px dashed #e0a800;color:#6b4700;font-size:13px;border-radius:12px;padding:10px 12px;margin:0 0 12px}.testban b{font-size:14px}.testban[hidden]{display:none}
+.testban{display:grid;gap:2px;background:#fff4d6;border:1.5px dashed #e0a800;color:#6b4700;font-size:13px;border-radius:12px;padding:10px 12px;margin:0 0 12px}.testban b{font-size:14px}.testban[hidden]{display:none}.priveban{background:#fdecea;border-color:#d93025;color:#7a1d16}
 .demo{background:#fff4d6;color:#7a5200;font-size:12px;font-weight:600;border-radius:8px;padding:6px 10px;text-align:center;margin-bottom:14px}
 .ph{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
 .ph b{font:700 16px Outfit,sans-serif}.ph span{font-size:13px;color:var(--mute)}
@@ -282,6 +282,7 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 <div class="step" id="s2">
 <h3 id="payTitle" class="c2t">Comment souhaitez-vous payer ?</h3>
 <div class="testban" id="testBan" hidden role="note"><b>🧪 Mode test actif</b>Paiement fictif : aucune somme ne sera débitée. La page suivante est une page de test Mollie.</div>
+<div class="testban priveban" id="priveBan" hidden role="note"><b>🔐 Test live privé</b>Paiement RÉEL (clé live) : votre carte sera vraiment débitée. Les autres donateurs ne peuvent pas payer en ligne pendant ce test.</div>
 <dl class="recap" id="c2recap"></dl>
 <p class="indispo" id="cIndispo" hidden role="alert"><b>Le paiement en ligne est indisponible pour le moment.</b> Votre don n'a pas été enregistré. Vous pouvez payer sur le terminal d'un bénévole ou choisir un autre moyen de paiement.</p>
 <button class="choix" type="button" id="cEnLigne"><span class="ch-t"><b>Payer en ligne maintenant</b><small>Page de paiement sécurisée (Mollie)</small></span>
@@ -343,7 +344,7 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 <script src="assets/stats.js"></script>
 <script src="assets/dateheure.js"></script>
 <script>
-const APP_VERSION="20261210182421";
+const APP_VERSION="20261210210750";
 {
 const TYPES={
  perso:{rate:.66,label:"Particulier",sub:"Grâce à la réduction d'impôt de 66 %, votre don vous coûte trois fois moins.",
@@ -376,7 +377,7 @@ const CFG=window.CONFIG||{};
 let BASE=!!(CFG.SUPABASE_URL&&CFG.SUPABASE_ANON_KEY); // sans base (ou mode démo de l'admin) : simulation, rien n'est enregistré
 // Paiement en ligne : activé / test / réel depuis la page admin (RPC config_publique). Désactivé = un bénévole vient avec le terminal.
 // Sans base : on suit la base démo de ce navigateur (réglée dans l'admin en démo).
-let EN_LIGNE=false,MODE_PAIEMENT="test";
+let EN_LIGNE=false,MODE_PAIEMENT="test",PRIVE=false; // PRIVE : test live privé du propriétaire (bandeau « paiement réel »)
 try{const r=BASE?JSON.parse(localStorage.getItem("paiement")||"{}"):(JSON.parse(localStorage.getItem("demo-db")||"{}").db||{}).reglages||{};EN_LIGNE=!!(r.paiement_en_ligne);MODE_PAIEMENT=r.paiement_mode==="live"?"live":"test"}catch(e){}
 const PROM=/[?&]promesse\b/.test(location.search); // index.html?promesse : page des promesses de don
 // Page promesse : 1er lien du pied de page = la promesse (page en cours), et les pages légales sont ouvertes avec ?promesse
@@ -397,7 +398,7 @@ const CARTE={off:{s:"Sur le terminal d'un bénévole",h:"Après validation, un b
  on:{s:"En ligne ou sur le terminal d'un bénévole",h:"Après validation, vous choisissez : payer en ligne par carte bancaire ou sur le terminal d'un bénévole."}};
 function appliquerPaiement(){Object.assign(PAYS.find(x=>x.k==="carte"),CARTE[EN_LIGNE?"on":"off"]);
  $("pays").innerHTML=PAYS.map(p=>`<button type="button" class="pay" data-k="${p.k}" aria-pressed="${p.k===st.pay}"><svg viewBox="0 0 24 24">${p.i}</svg><div><b>${p.t}</b><span>${p.s}</span></div></button>`).join("");
- $("testBan").hidden=MODE_PAIEMENT!=="test";if(!EN_LIGNE)st.mode=null}
+ $("testBan").hidden=MODE_PAIEMENT!=="test";$("priveBan").hidden=!PRIVE;if(!EN_LIGNE)st.mode=null}
 appliquerPaiement();
 
 function netHint(){const r=T().rate;const n=+$("net").value||100;$("netHint").textContent=`Pour ${eur(n)} net, vous pouvez donner ${eur(n/(1-r))}.`}
@@ -459,11 +460,17 @@ const FILE="dons-a-envoyer";
 const lireFile=()=>{try{return JSON.parse(localStorage.getItem(FILE)||"[]")}catch(e){return[]}};
 const ecrireFile=l=>{try{localStorage.setItem(FILE,JSON.stringify(l))}catch(e){}};
 class Refus extends Error{} // la base a refusé le don (donnée invalide) : inutile de réessayer
+// Session de l'équipe ouverte dans ce navigateur (page admin) : son jeton, s'il est encore valable, est joint à la config
+// et au paiement en ligne. Sert au « test live privé » : le serveur reconnaît le compte propriétaire. Sans session : rien.
+function jetonSession(){try{const u=new URL(CFG.SUPABASE_URL),k="sb-"+u.hostname.split(".")[0]+"-auth-token";
+ const s=JSON.parse(localStorage.getItem(k)||"null"),t=s&&(s.access_token||(s.currentSession||{}).access_token);if(!t)return null;
+ const exp=JSON.parse(atob(t.split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))).exp;return exp*1000>Date.now()+60000?t:null}catch(e){return null}}
+const avecJeton=(h,oui)=>{const t=oui&&jetonSession();return t?{...h,Authorization:"Bearer "+t}:h};
 async function appel(fn,args){
  const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),12000);
  try{
   const r=await fetch(CFG.SUPABASE_URL.replace(/\/$/,"")+"/rest/v1/rpc/"+fn,{method:"POST",signal:ctl.signal,
-   headers:{"Content-Type":"application/json",apikey:CFG.SUPABASE_ANON_KEY} /* clé publishable : en-tête apikey seulement (ce n'est pas un JWT) */,body:JSON.stringify(args)});
+   headers:avecJeton({"Content-Type":"application/json",apikey:CFG.SUPABASE_ANON_KEY},fn==="config_publique") /* clé publishable : en-tête apikey seulement (ce n'est pas un JWT) */,body:JSON.stringify(args)});
   const j=await r.json().catch(()=>null);
   if(r.ok)return j;
   window.Stats&&Stats.erreur(`Appel ${fn} : HTTP ${r.status}${j&&j.message?" · "+j.message:""}`,{genre:"serveur"});
@@ -497,9 +504,9 @@ grilleProjets();
 // Configuration publique (tables + paiement en ligne) ; repli sur les anciennes fonctions si la base n'est pas encore à jour.
 const appliquerTables=t=>{const n=+t.nb,noms=t.noms&&typeof t.noms==="object"?t.noms:{};
   if(n>=1&&n<=200){NB_TABLES=n;localStorage.setItem("nb-tables",n)}NOMS_TABLES=noms;localStorage.setItem("noms-tables",JSON.stringify(noms));grilleTables();render()};
-const lireConfig=()=>appel("config_publique",{}).then(k=>{appliquerTables(k);if(Array.isArray(k.projets)){const a=JSON.stringify(k.projets);if(a!==JSON.stringify(PROJETS)){PROJETS=k.projets;localStorage.setItem("projets",a);grilleProjets()}}const on=!!k.paiement_en_ligne,m=k.paiement_mode==="live"?"live":"test";
-  localStorage.setItem("paiement",JSON.stringify({paiement_en_ligne:on,paiement_mode:m}));
-  if(on!==EN_LIGNE||m!==MODE_PAIEMENT){EN_LIGNE=on;MODE_PAIEMENT=m;appliquerPaiement();render()}});
+const lireConfig=()=>appel("config_publique",{}).then(k=>{appliquerTables(k);if(Array.isArray(k.projets)){const a=JSON.stringify(k.projets);if(a!==JSON.stringify(PROJETS)){PROJETS=k.projets;localStorage.setItem("projets",a);grilleProjets()}}const on=!!k.paiement_en_ligne,m=k.paiement_mode==="live"?"live":"test",pv=k.paiement_prive===true;
+  if(!pv)localStorage.setItem("paiement",JSON.stringify({paiement_en_ligne:on,paiement_mode:m})); // le réglage privé n'est jamais mémorisé
+  if(on!==EN_LIGNE||m!==MODE_PAIEMENT||pv!==PRIVE){EN_LIGNE=on;MODE_PAIEMENT=m;PRIVE=pv;appliquerPaiement();render()}});
 if(BASE){lireConfig().catch(()=>appel("tables_publiques",{}).then(appliquerTables)
  .catch(()=>appel("nb_tables",{}).then(n=>{n=+n;if(n>=1&&n<=200&&n!==NB_TABLES){NB_TABLES=n;localStorage.setItem("nb-tables",n);grilleTables()}}).catch(()=>{})));
  setInterval(()=>lireConfig().catch(()=>{}),60000);} // l'admin peut activer / couper le paiement en ligne pendant la soirée
@@ -582,7 +589,7 @@ async function submit(e){
 // ko = la tentative en ligne vient d'échouer : le bouton est grisé dans CETTE fenêtre seulement.
 // En la quittant puis en revalidant, le paiement en ligne est de nouveau proposé (autant d'essais qu'on veut).
 function choixCarte(name,contact,ko=false){window.Stats&&Stats.etape("choix_paiement");
- $("cEnLigne").disabled=ko;$("cIndispo").hidden=!ko;$("cKo").hidden=!ko;$("cRetour").hidden=ko;$("testBan").hidden=ko||MODE_PAIEMENT!=="test";const ov=$("payOv"),dl=$("c2recap");dl.textContent="";$("simu").hidden=true;
+ $("cEnLigne").disabled=ko;$("cIndispo").hidden=!ko;$("cKo").hidden=!ko;$("cRetour").hidden=ko;$("testBan").hidden=ko||MODE_PAIEMENT!=="test";$("priveBan").hidden=ko||!PRIVE;const ov=$("payOv"),dl=$("c2recap");dl.textContent="";$("simu").hidden=true;
  [["Montant",eur(st.amount)],["Donateur",isOrg()?`${name} (${T().label})`:contact],["Table",String(st.table)],["E-mail",$("mail").value.trim()]].forEach(([k,v])=>{const dt=document.createElement("dt");dt.textContent=k;const dd=document.createElement("dd");dd.textContent=v;dl.append(dt,dd)});
  openOv(ov);go(2)}
 $("cEnLigne").addEventListener("click",()=>{st.mode="enligne";window.Stats&&Stats.etape("en_ligne");closeOvSilencieux();submit()});
@@ -617,7 +624,7 @@ function go(n){[2,3,4,5].forEach(i=>$("s"+i).classList.toggle("on",i===n));const
 // ---------- Paiement en ligne (Mollie) ----------
 async function appelDon(d){ // fonction serveur « don » (clé publique en en-tête apikey seulement)
  const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),20000);
- try{const r=await fetch(CFG.SUPABASE_URL.replace(/\/$/,"")+"/functions/v1/don",{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json",apikey:CFG.SUPABASE_ANON_KEY},body:JSON.stringify(d)});
+ try{const r=await fetch(CFG.SUPABASE_URL.replace(/\/$/,"")+"/functions/v1/don",{method:"POST",signal:ctl.signal,headers:avecJeton({"Content-Type":"application/json",apikey:CFG.SUPABASE_ANON_KEY},true),body:JSON.stringify(d)});
   const j=await r.json().catch(()=>null);
   if(r.ok&&j&&j.reference)return j;
   if(r.status===400&&j&&j.erreur&&!/json|champs/.test(j.erreur))throw new Refus(j.erreur.replace(/^.*?: /,""));

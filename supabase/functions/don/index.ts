@@ -57,6 +57,26 @@ async function creerPaiement(o: { ref: string; montant: number; reference: strin
 
 const UUID = /^[0-9a-f-]{36}$/i;
 
+// ---- Test live privé : seul le compte propriétaire peut payer en ligne (clé live), les autres passent au terminal. ----
+const PROPRIO = "nour.benharkat@gmail.com";
+async function estProprio(req: Request): Promise<boolean> {
+  const jeton = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+  if (!jeton || !jeton.startsWith("eyJ")) return false;   // pas de session (clé publique seule)
+  const { data } = await db.auth.getUser(jeton);
+  return (data?.user?.email ?? "").toLowerCase() === PROPRIO;
+}
+// Moyens de paiement actifs chez Mollie pour chaque clé (diagnostic dans la page admin, propriétaire seulement).
+async function moyensMollie() {
+  const res: Record<string, unknown> = {};
+  for (const m of ["test", "live"] as Mode[]) {
+    try {
+      const r = await mollie("/methods?includeWallets=applepay&resource=payments&locale=fr_FR&amount%5Bvalue%5D=20.00&amount%5Bcurrency%5D=EUR", {}, m);
+      res[m] = (r._embedded?.methods ?? []).map((x: { id: string; description: string }) => ({ id: x.id, nom: x.description }));
+    } catch (e) { res[m] = { erreur: String((e as Error).message ?? e).slice(0, 300) }; }
+  }
+  return res;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: entetes(req) });
   if (req.method !== "POST") return json(req, { erreur: "méthode" }, 405);
@@ -64,12 +84,18 @@ Deno.serve(async (req) => {
   if (origin && !siteAutorise(origin)) return json(req, { erreur: "site non autorisé" }, 403);
   let d: Record<string, unknown>;
   try { d = await req.json(); } catch { return json(req, { erreur: "json" }, 400); }
+  if (d.action === "moyens") {
+    if (!(await estProprio(req))) return json(req, { erreur: "Réservé au compte propriétaire" }, 403);
+    return json(req, await moyensMollie());
+  }
   if (!UUID.test(String(d.client_id))) return json(req, { erreur: "champs" }, 400);
   // Paiement en ligne activé dans la page admin ? (sinon le don part au terminal d'un bénévole)
-  const { data: rg } = await db.from("reglages").select("paiement_en_ligne, paiement_mode").limit(1).maybeSingle();
-  const mode: Mode = rg?.paiement_mode === "live" ? "live" : "test";
+  const { data: rg } = await db.from("reglages").select("paiement_en_ligne, paiement_mode, paiement_prive_jusqua").limit(1).maybeSingle();
   const demande = d.nature !== "promesse" && (d.moyen === "carte" || d.moyen === "paypal") && d.en_ligne === true;
-  const enLigne = rg?.paiement_en_ligne === true && demande;
+  // Test live privé actif : clé live, et paiement en ligne accepté uniquement pour le compte propriétaire connecté.
+  const prive = !!rg?.paiement_prive_jusqua && new Date(rg.paiement_prive_jusqua).getTime() > Date.now();
+  const mode: Mode = prive || rg?.paiement_mode === "live" ? "live" : "test";
+  const enLigne = demande && (prive ? await estProprio(req) : rg?.paiement_en_ligne === true);
   // Paiement en ligne coupé entre-temps dans l'admin : rien n'est enregistré, le donateur choisit un autre moyen.
   if (demande && !enLigne) return json(req, { indisponible: true });
 
