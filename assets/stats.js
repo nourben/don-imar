@@ -45,7 +45,7 @@
   }
   function pousser(type, extra = {}) {
     toucher();
-    file.push({ type, visiteur: vis.id, session: ses.id, parcours, page, url, appareil, navigateur: nav + " · " + os, provenance: provenance || null, ...extra });
+    file.push({ type, visiteur: vis.id, session: ses.id, parcours, page, url, site: location.hostname || "local", appareil, navigateur: nav + " · " + os, provenance: provenance || null, ...extra });
     if (!minuterie) minuterie = setTimeout(envoyer, 1500);
   }
   addEventListener("pagehide", () => envoyer(true));

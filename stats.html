@@ -48,6 +48,7 @@ table.t td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowr
 table.t th.n{text-align:right}
 .jauge{height:8px;border-radius:4px;background:var(--blue);min-width:2px}
 .jauge.p{background:#c27a00}
+.site{display:inline-block;border-radius:99px;padding:1px 9px;font:600 12px Inter,sans-serif;background:#eef1f5;color:#3d4650}.site.github{background:#ece9f6;color:#4b3a8f}.site.cloudflare{background:#fff0e3;color:#9a4a00}
 .lb{display:grid;gap:8px}.lbl{display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-size:14px}.lbl .n{font-variant-numeric:tabular-nums;white-space:nowrap}.lbj{grid-column:1/-1;background:var(--soft);border-radius:4px}
 .tri3{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}
 .tri3 h3{font:700 15px Inter,sans-serif;margin:0 0 6px}
@@ -68,6 +69,10 @@ table.t th.n{text-align:right}
 .occ div{border-left:3px solid var(--line);padding-left:8px}
 .vide{color:var(--mute);padding:18px 0;text-align:center}
 .tableau{overflow-x:auto}
+.yaxe{position:sticky;left:0;flex:none;width:40px;margin-right:-40px;z-index:2;background:linear-gradient(90deg,#fff 75%,transparent)}
+.defile .graph{flex:none}
+.yaxe span{position:absolute;right:6px;font:11px Inter,sans-serif;color:var(--mute)}
+.defile{display:flex;align-items:flex-start;overflow-x:auto;overscroll-behavior-x:contain;padding-top:70px;margin-top:-70px;scrollbar-width:thin}
 @media(max-width:640px){.et{grid-template-columns:1fr}.et .v{text-align:left}}
 </style>
 </head>
@@ -119,7 +124,7 @@ table.t th.n{text-align:right}
       const jour = Math.floor(r() * 3), h = r() < 0.7 ? 19 + Math.floor(r() * 4) : 9 + Math.floor(r() * 10);
       let t = fin - jour * 864e5 - (new Date(fin).getHours() - h) * 3600e3 - Math.floor(r() * 3600e3); if (t > fin) t -= 864e5;
       const [ap, nv] = choix(app), v = "v" + Math.floor(r() * 190), s = "s" + i, pc = "p" + i, page = r() < 0.78 ? "don" : "promesse";
-      const base = { visiteur: v, session: s, parcours: pc, page, url: page === "don" ? "index.html" : "index.html?promesse", appareil: ap, navigateur: nv, provenance: choix(prov) };
+      const base = { visiteur: v, session: s, parcours: pc, page, url: page === "don" ? "index.html" : "index.html?promesse", appareil: ap, navigateur: nv, provenance: choix(prov), site: r() < 0.7 ? "gala-imar.pages.dev" : "nourben.github.io" };
       const ev = (type, extra, dt = 0) => out.push({ ...base, type, le: new Date(t + dt).toISOString(), etape: null, detail: null, ...extra });
       ev("vue", {});
       const et = ETAPES[page].slice(1), garde = [0.82, 0.9, 0.86, 0.8, 0.85, 0.9];
@@ -128,38 +133,45 @@ table.t th.n{text-align:right}
       if (r() < 0.02) ev("erreur", { etape: "js", detail: { message: "TypeError: Cannot read properties of null (reading 'value')", fichier: "index.html", ligne: 412, colonne: 18, action: "saisie input#datev", etape: "table", en_ligne: true, ecran: "768×1024", genre: "js" } }, 90000);
     }
     for (let i = 0; i < 60; i++) { const pg = choix(["suivi", "regie", "ecran", "admin"]), t = fin - Math.floor(r() * 3 * 864e5);
-      out.push({ type: "vue", le: new Date(t).toISOString(), visiteur: "e" + (i % 9), session: "es" + i, parcours: "ep" + i, page: pg, url: pg + ".html", appareil: pg === "ecran" ? "ordinateur" : choix(["mobile", "tablette"]), navigateur: "Chrome · Android", provenance: null }); }
+      out.push({ type: "vue", le: new Date(t).toISOString(), visiteur: "e" + (i % 9), session: "es" + i, parcours: "ep" + i, page: pg, url: pg + ".html", appareil: pg === "ecran" ? "ordinateur" : choix(["mobile", "tablette"]), navigateur: "Chrome · Android", provenance: null, site: "nourben.github.io" }); }
     return out.concat(l).sort((a, b) => a.le < b.le ? -1 : 1);
   }
 
   // ---------- Graphique en barres (empilées), avec infobulle ----------
-  function buckets() {
+  function buckets(pasForce) {
     const d0 = debutPeriode(), fin = Date.now();
     let debut = d0 ? d0.getTime() : Math.min(fin - 864e5, ...evts.map((e) => +new Date(e.le)), ...E.dons.map((d) => +new Date(d.cree_le)));
-    const pas = grain === "heure" ? 3600e3 : grain === "jour" ? 864e5 : fin - debut <= 3 * 864e5 ? 3600e3 : 864e5, dd = new Date(debut);
-    if (pas === 3600e3) dd.setMinutes(0, 0, 0); else dd.setHours(0, 0, 0, 0);
+    const pas = pasForce || (grain === "heure" ? 3600e3 : grain === "jour" ? 864e5 : fin - debut <= 3 * 864e5 ? 3600e3 : 864e5), dd = new Date(debut);
+    if (pas === 300e3) dd.setMinutes(Math.floor(dd.getMinutes() / 5) * 5, 0, 0); else if (pas === 3600e3) dd.setMinutes(0, 0, 0); else dd.setHours(0, 0, 0, 0);
     const l = []; for (let t = dd.getTime(); t <= fin; t += pas) l.push(t);
     return { l, pas, index: (t) => { const i = Math.floor((t - l[0]) / pas); return i >= 0 && i < l.length ? i : -1; } };
   }
+  const hm = (d) => d.getHours() + ":" + String(d.getMinutes()).padStart(2, "0");
   const libBucket = (t, pas, court) => { const d = new Date(t);
+    if (pas === 300e3) return court ? (d.getHours() === 0 && !d.getMinutes() ? d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : d.getHours() + " h")
+      : d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }) + ", " + hm(d) + " – " + hm(new Date(t + pas));
     if (pas === 3600e3) return court ? (d.getHours() === 0 ? d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : d.getHours() + " h") : d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }) + ", " + d.getHours() + " h – " + (d.getHours() + 1) % 24 + " h";
     return d.toLocaleDateString("fr-FR", court ? { day: "numeric", month: "short" } : { weekday: "long", day: "numeric", month: "long" }); };
-  function barres(el, { b, series, fmt, vide }) {
-    const n = b.l.length, W = 960, H = 220, G = 44, B = 22, T = 8, lw = (W - G) / n;
+  function barres(el, { b, series, fmt, vide, defile }) {
+    const n = b.l.length, W = defile ? Math.max(960, 44 + n * 10) : 960, H = 220, G = 44, B = 22, T = 8, lw = (W - G) / n;
     const totaux = b.l.map((_, i) => series.reduce((a, s) => a + s.v[i], 0)), max = Math.max(...totaux);
     if (!max) { el.innerHTML = `<p class="vide">${vide}</p>`; return; }
     const pasY = (() => { const brut = max / 4, p = Math.pow(10, Math.floor(Math.log10(brut))), m = brut / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; })();
     const top = Math.ceil(max / pasY) * pasY, y = (v) => T + (H - T - B) * (1 - v / top), bw = Math.max(1, Math.min(28, lw - 2));
-    let s = "";
-    for (let v = 0; v <= top + 1e-9; v += pasY) s += `<line class="grille" x1="${G}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/><text class="axe" x="${G - 6}" y="${y(v) + 4}" text-anchor="end">${fmt(v, true)}</text>`;
-    const tous = Math.max(1, Math.ceil(n / 12));
+    let s = "", yaxe = "";
+    for (let v = 0; v <= top + 1e-9; v += pasY) { s += `<line class="grille" x1="${G}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/>` + (defile ? "" : `<text class="axe" x="${G - 6}" y="${y(v) + 4}" text-anchor="end">${fmt(v, true)}</text>`);
+      yaxe += `<span style="top:${y(v) - 7}px">${fmt(v, true)}</span>`; }
+    const tous = defile ? 12 : Math.max(1, Math.ceil(n / 12));
     b.l.forEach((t, i) => { const x = G + i * lw + (lw - bw) / 2;
-      if (i % tous === 0) s += `<text class="axe" x="${x + bw / 2}" y="${H - 6}" text-anchor="middle">${esc(libBucket(t, b.pas, true))}</text>`;
+      if (defile ? new Date(t).getMinutes() === 0 : i % tous === 0) s += `<text class="axe" x="${x + bw / 2}" y="${H - 6}" text-anchor="middle">${esc(libBucket(t, b.pas, true))}</text>`;
       let base = y(0); const pleines = series.filter((se) => se.v[i] > 0);
       pleines.forEach((se, k) => { const h = y(0) - y(se.v[i]), haut = k === pleines.length - 1, gap = k ? 2 : 0, yy = base - h + gap, hh = Math.max(1, h - gap), r = haut ? Math.min(4, bw / 2, hh) : 0;
         s += `<path fill="${se.c}" d="M${x},${yy + hh}V${yy + r}${r ? `Q${x},${yy} ${x + r},${yy}` : ""}H${x + bw - r}${r ? `Q${x + bw},${yy} ${x + bw},${yy + r}` : ""}V${yy + hh}Z"/>`; base -= h; });
       s += `<rect class="zone" data-i="${i}" x="${G + i * lw}" y="${T}" width="${lw}" height="${H - T - B}"/>`; });
-    el.innerHTML = `<div class="graph"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Graphique">${s}</svg><div class="bulle" hidden></div></div>`;
+    const graph = `<div class="graph"${defile ? ` style="width:${W}px"` : ""}><svg viewBox="0 0 ${W} ${H}"${defile ? ` width="${W}" height="${H}"` : ""} role="img" aria-label="Graphique">${s}</svg><div class="bulle" hidden></div></div>`;
+    const avant = el.querySelector(".defile"), gauche = avant ? avant.scrollLeft : null, auBout = avant ? avant.scrollLeft + avant.clientWidth >= avant.scrollWidth - 20 : true;
+    el.innerHTML = defile ? `<div class="defile"><div class="yaxe" style="height:${H}px">${yaxe}</div>${graph}</div><p class="muted" style="font-size:12px;margin:4px 0 0">↔ Faites défiler vers la gauche pour remonter dans le temps.</p>` : graph;
+    if (defile) { const d = el.querySelector(".defile"); d.scrollLeft = auBout ? d.scrollWidth : gauche; }
     const svg = el.querySelector("svg"), bulle = el.querySelector(".bulle");
     svg.addEventListener("pointermove", (e) => { const z = e.target.closest(".zone"); if (!z) { bulle.hidden = true; return; } const i = +z.dataset.i;
       bulle.innerHTML = `<b>${esc(libBucket(b.l[i], b.pas))}</b><br>` + series.map((se) => `<i style="background:${se.c}"></i>${esc(se.nom)} : ${fmt(se.v[i])}${se.extra ? " " + se.extra(i) : ""}`).join("<br>");
@@ -169,6 +181,8 @@ table.t th.n{text-align:right}
   }
 
   // ---------- Calculs ----------
+  // Site visité : GitHub Pages (version équipe) ou Cloudflare (version publique).
+  const siteLib = (h) => !h ? "Inconnu" : /github\.io$/.test(h) ? "GitHub" : /pages\.dev$/.test(h) ? "Cloudflare" : /^(localhost|127\.0\.0\.1|local)$/.test(h) ? "Local (tests)" : h;
   const grouper = (l, f) => { const m = new Map(); l.forEach((x) => { const k = f(x); if (!m.has(k)) m.set(k, []); m.get(k).push(x); }); return m; };
   function listeBarres(paires, total, classe = "") {
     if (!paires.length) return `<p class="vide">Pas encore de données</p>`;
@@ -205,20 +219,23 @@ table.t th.n{text-align:right}
         <div><label class="f">Graphiques</label><div class="seg" id="grain"><button type="button" data-g="auto">Auto</button><button type="button" data-g="heure">Par heure</button><button type="button" data-g="jour">Par jour</button></div></div>
         <button class="btn" id="maj" type="button">Actualiser</button></div>
         <div class="g"><button class="btn" id="toutOuv" type="button">Tout ouvrir</button><button class="btn" id="toutRed" type="button">Tout réduire</button></div></div>
-      ${rub("cles", "Chiffres clés", `<div class="kpis" id="kpis"></div>`)}
+      ${rub("cles", "Chiffres clés", `<div class="kpis" id="kpis"></div>
+        <h3 style="font:700 16px Outfit,sans-serif;margin:18px 0 6px">Est-ce que ça convertit ?</h3>
+        <p class="muted" style="font-size:13px;margin:0 0 8px">Visiteurs venus sur le formulaire de don ou de promesse, et ce qu'ils ont envoyé (un visiteur = un appareil ; une tablette partagée compte pour un seul visiteur).</p>
+        <div class="kpis" id="kpisConv"></div><div class="tableau" id="tConv" style="margin-top:10px"></div>`)}
       ${rub("frise", "Dons et promesses heure par heure", `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between">
           <div class="legende"><span><i style="background:${COUL.don}"></i>Dons</span><span><i style="background:${COUL.promesse}"></i>Promesses</span></div>
           <div class="seg" id="mesure"><button type="button" data-m="montant">Montant</button><button type="button" data-m="nombre">Nombre</button></div></div>
         <div id="gFrise"></div><div class="tot" id="totFrise"></div>
         <p class="muted" style="font-size:13px">Dons et promesses enregistrés (supprimés exclus), par heure de saisie (en « Auto » : par jour si la période dépasse 3 jours).</p>`)}
-      ${rub("visites", "Visites heure par heure", `<div class="legende"><span><i style="background:var(--blue)"></i>Visites commencées</span></div><div id="gVisites"></div>`)}
+      ${rub("visites", "Visites par tranche de 5 minutes", `<div class="legende"><span><i style="background:var(--blue)"></i>Visites commencées</span></div><div id="gVisites"></div>`)}
       ${rub("pages", "Pages visitées", `<div class="tableau" id="tPages"></div>`)}
-      ${rub("public", "Appareils, navigateurs et provenance", `<div class="tri3"><div><h3>Appareils</h3><div id="lApp"></div></div><div><h3>Navigateurs</h3><div id="lNav"></div></div><div><h3>Provenance</h3><div id="lProv"></div></div></div>`)}
+      ${rub("public", "Appareils, navigateurs, provenance et site", `<div class="tri3"><div><h3>Appareils</h3><div id="lApp"></div></div><div><h3>Navigateurs</h3><div id="lNav"></div></div><div><h3>Provenance</h3><div id="lProv"></div></div><div><h3>Site visité</h3><div id="lSite"></div></div></div>`)}
       ${rub("entonnoir", "Formulaires : où les visiteurs s'arrêtent", `<div class="cote"><div><h3>Faire un don</h3><div id="fDon"></div></div><div><h3>Promesse de don</h3><div id="fProm"></div></div></div>`)}
       ${rub("enligne", "Paiement en ligne", `<div class="kpis" id="kpisPay"></div>`)}
       ${rub("erreurs", "Erreurs détectées", `<p class="muted" style="font-size:13px">Erreurs du site (bug, réseau, serveur, paiement…), avec la page, la dernière action de la personne et l'étape du formulaire. Cliquez sur une ligne pour le détail.</p><div class="tableau" id="tErr"></div>`)}
-      <div class="card" id="zoneVider" hidden><h2 style="margin-bottom:6px">Vider les statistiques</h2><p class="muted">Efface toutes les statistiques de fréquentation (pas les dons). Utile après les tests, avant le gala. Tapez <b>VIDER LES STATS</b> :</p>
-        <div style="display:flex;gap:10px;flex-wrap:wrap"><input id="vConf" autocomplete="off" spellcheck="false" style="max-width:260px"><button class="btn rouge" id="vBtn" type="button" disabled>Vider</button></div></div>
+      <div class="card" id="zoneVider" hidden><h2 style="margin-bottom:6px">Vider les statistiques</h2><p class="muted">Efface toutes les statistiques de fréquentation (pas les dons). Utile après les tests, avant le gala.</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><label for="vConf">Tapez <b>VIDER LES STATS</b> :</label><input id="vConf" autocomplete="off" spellcheck="false" style="max-width:260px"><button class="btn rouge" id="vBtn" type="button" disabled>Vider</button></div></div>
     </div>`;
     const memo = () => localStorage.setItem("stats-ouverts", JSON.stringify([...c.querySelectorAll(".rub[open]")].map((d) => d.dataset.rub)));
     c.querySelectorAll(".rub").forEach((d) => d.addEventListener("toggle", memo));
@@ -268,21 +285,37 @@ table.t th.n{text-align:right}
       ["Durée moyenne", durees.length ? duree(durees.reduce((a, x) => a + x, 0) / durees.length) : "—", "visites de plus d'une action"], ["Taux de rebond", pct(rebonds, sessions.size), "une page vue, aucune action"],
       ["Formulaires remplis", nf(envoyes), "sur " + nf(arrivees) + " parcours · " + pct(envoyes, arrivees)], ["Erreurs", nf(nErr), nErr ? "voir « Erreurs détectées »" : "aucune"]];
     c.querySelector("#kpis").innerHTML = k.map(([t, v, s]) => `<div class="kpi"><small>${t}</small><b>${v}</b><span>${s}</span></div>`).join("");
+    // Conversion par visiteur : 0, 1 ou plusieurs dons / promesses envoyés, par site (Cloudflare / GitHub).
+    const parVis = new Map();
+    pf.forEach((e) => { let v = parVis.get(e.visiteur); if (!v) parVis.set(e.visiteur, v = { site: siteLib(e.site), dons: new Set(), prom: new Set() });
+      if (e.etape === "envoye") (e.page === "promesse" ? v.prom : v.dons).add(e.parcours); });
+    const lignesConv = [...grouper([...parVis.values()], (v) => v.site).entries()].map(([site, l]) => { const n = (v) => v.dons.size + v.prom.size;
+      return { site, vis: l.length, zero: l.filter((v) => !n(v)).length, un: l.filter((v) => n(v) === 1).length, plus: l.filter((v) => n(v) > 1).length,
+        dons: l.reduce((a, v) => a + v.dons.size, 0), prom: l.reduce((a, v) => a + v.prom.size, 0) }; }).sort((a, b2) => b2.vis - a.vis);
+    const tot = lignesConv.reduce((a, x) => ({ vis: a.vis + x.vis, zero: a.zero + x.zero, un: a.un + x.un, plus: a.plus + x.plus, dons: a.dons + x.dons, prom: a.prom + x.prom }), { vis: 0, zero: 0, un: 0, plus: 0, dons: 0, prom: 0 });
+    const conv = (x) => x.un + x.plus;
+    c.querySelector("#kpisConv").innerHTML = [["Visiteurs qui ont donné", pct(conv(tot), tot.vis), `${nf(conv(tot))} sur ${nf(tot.vis)} visiteurs`],
+      ...lignesConv.filter((x) => ["Cloudflare", "GitHub"].includes(x.site)).map((x) => [`Conversion ${x.site}`, pct(conv(x), x.vis), `${nf(conv(x))} sur ${nf(x.vis)} visiteurs`]),
+      ["Envois par visiteur donateur", conv(tot) ? ((tot.dons + tot.prom) / conv(tot)).toFixed(1).replace(".", ",") : "—", `${nf(tot.dons)} dons · ${nf(tot.prom)} promesses`]]
+      .map(([t, v, s2]) => `<div class="kpi"><small>${t}</small><b>${v}</b><span>${s2}</span></div>`).join("");
+    c.querySelector("#tConv").innerHTML = lignesConv.length ? `<table class="t"><thead><tr><th>Site</th><th class="n">Visiteurs</th><th class="n">Aucun envoi</th><th class="n">1 envoi</th><th class="n">2 et plus</th><th class="n">Dons</th><th class="n">Promesses</th><th class="n">Conversion</th></tr></thead><tbody>${
+      [...lignesConv, ...(lignesConv.length > 1 ? [{ ...tot, site: "Total" }] : [])].map((x) => `<tr${x.site === "Total" ? ' style="font-weight:700"' : ""}><td>${x.site === "Total" ? "Total" : `<span class="site ${esc(x.site.toLowerCase())}">${esc(x.site)}</span>`}</td><td class="n">${nf(x.vis)}</td><td class="n">${nf(x.zero)}</td><td class="n">${nf(x.un)}</td><td class="n">${nf(x.plus)}</td><td class="n">${nf(x.dons)}</td><td class="n">${nf(x.prom)}</td><td class="n"><b>${pct(conv(x), x.vis)}</b></td></tr>`).join("")}</tbody></table>` : "";
     c.querySelector("#res_cles").textContent = `${nf(visiteurs)} visiteurs · ${nf(vues.length)} pages vues`;
-    const vv = b.l.map(() => 0); for (const l of sessions.values()) { const i = b.index(+new Date(l[0].le)); if (i >= 0) vv[i]++; }
-    barres(c.querySelector("#gVisites"), { b, fmt: (v) => nf(v), vide: "Aucune visite sur la période.", series: [{ nom: "Visites", c: "#014b94", v: vv }] });
+    const b5 = buckets(300e3), vv = b5.l.map(() => 0); for (const l of sessions.values()) { const i = b5.index(+new Date(l[0].le)); if (i >= 0) vv[i]++; }
+    barres(c.querySelector("#gVisites"), { b: b5, defile: true, fmt: (v) => nf(v), vide: "Aucune visite sur la période.", series: [{ nom: "Visites", c: "#014b94", v: vv }] });
     c.querySelector("#res_visites").textContent = `${nf(sessions.size)} visites`;
 
     // Pages
-    const parUrl = [...grouper(vues, (e) => e.url || e.page).entries()].map(([u, l]) => ({ u, page: l[0].page, vues: l.length, vis: new Set(l.map((e) => e.visiteur)).size })).sort((a, b2) => b2.vues - a.vues);
+    const parUrl = [...grouper(vues, (e) => siteLib(e.site) + "|" + (e.url || e.page)).entries()].map(([k2, l]) => ({ u: l[0].url || l[0].page, site: siteLib(l[0].site), page: l[0].page, vues: l.length, vis: new Set(l.map((e) => e.visiteur)).size })).sort((a, b2) => b2.vues - a.vues);
     const maxV = Math.max(1, ...parUrl.map((p) => p.vues));
-    c.querySelector("#tPages").innerHTML = parUrl.length ? `<table class="t"><thead><tr><th>Page</th><th>Adresse</th><th></th><th class="n">Vues</th><th class="n">Visiteurs</th></tr></thead><tbody>${parUrl.map((p) => `<tr><td>${esc(PAGES[p.page] || p.page)}</td><td class="muted">${esc(p.u)}</td><td style="width:30%"><div class="jauge" style="width:${(p.vues / maxV) * 100}%"></div></td><td class="n">${nf(p.vues)}</td><td class="n">${nf(p.vis)}</td></tr>`).join("")}</tbody></table>` : `<p class="vide">Pas encore de données</p>`;
+    c.querySelector("#tPages").innerHTML = parUrl.length ? `<table class="t"><thead><tr><th>Page</th><th>Site</th><th>Adresse</th><th></th><th class="n">Vues</th><th class="n">Visiteurs</th></tr></thead><tbody>${parUrl.map((p) => `<tr><td>${esc(PAGES[p.page] || p.page)}</td><td><span class="site ${esc(p.site.toLowerCase())}">${esc(p.site)}</span></td><td class="muted">${esc(p.u)}</td><td style="width:30%"><div class="jauge" style="width:${(p.vues / maxV) * 100}%"></div></td><td class="n">${nf(p.vues)}</td><td class="n">${nf(p.vis)}</td></tr>`).join("")}</tbody></table>` : `<p class="vide">Pas encore de données</p>`;
     c.querySelector("#res_pages").textContent = `${parUrl.length} page${parUrl.length > 1 ? "s" : ""}`;
 
     // Appareils / navigateurs / provenance (par visite)
     const premiers = [...sessions.values()].map((l) => l[0]), tri = (f) => [...grouper(premiers, f).entries()].map(([k2, l]) => [k2, l.length]).sort((a, b2) => b2[1] - a[1]);
     c.querySelector("#lApp").innerHTML = listeBarres(tri((e) => ({ mobile: "Téléphone", tablette: "Tablette", ordinateur: "Ordinateur" }[e.appareil] || "Inconnu")), premiers.length);
     c.querySelector("#lNav").innerHTML = listeBarres(tri((e) => e.navigateur || "Inconnu").slice(0, 8), premiers.length);
+    c.querySelector("#lSite").innerHTML = listeBarres(tri((e) => siteLib(e.site)), premiers.length);
     c.querySelector("#lProv").innerHTML = listeBarres(tri((e) => e.provenance === "qr" ? "QR code" : e.provenance || "Accès direct").slice(0, 8), premiers.length);
 
     // Entonnoirs

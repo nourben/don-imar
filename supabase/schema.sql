@@ -835,6 +835,7 @@ create table if not exists public.evenements (
   navigateur text,
   provenance text
 );
+alter table public.evenements add column if not exists site text;   -- site visité : nourben.github.io, gala-imar.pages.dev…
 create index if not exists evenements_le_idx on public.evenements (le);
 create index if not exists evenements_session_idx on public.evenements (session, le);
 alter table public.evenements enable row level security;     -- aucune politique : accès uniquement par les fonctions ci-dessous
@@ -851,9 +852,9 @@ begin
     if (select count(*) from evenements where session = left(e->>'session',40) and le > now() - interval '1 hour') >= 600 then return; end if;
     v_det := case when jsonb_typeof(e->'detail') = 'object' and length((e->'detail')::text) <= 2000 then e->'detail'
                   when e ? 'detail' then jsonb_build_object('tronque', left((e->'detail')::text, 1500)) end;
-    insert into evenements (visiteur, session, parcours, type, page, url, etape, detail, appareil, navigateur, provenance)
+    insert into evenements (visiteur, session, parcours, type, page, url, etape, detail, appareil, navigateur, provenance, site)
     values (left(e->>'visiteur',40), left(e->>'session',40), left(e->>'parcours',40), e->>'type', left(coalesce(e->>'page','?'),40),
-            left(e->>'url',200), left(e->>'etape',60), v_det, left(e->>'appareil',20), left(e->>'navigateur',30), left(e->>'provenance',100));
+            left(e->>'url',200), left(e->>'etape',60), v_det, left(e->>'appareil',20), left(e->>'navigateur',30), left(e->>'provenance',100), left(e->>'site',100));
   end loop;
 end $$;
 revoke all on function public.suivre(jsonb) from public;
@@ -865,7 +866,7 @@ language plpgsql stable security definer set search_path = public as $$
 begin
   perform _exiger(array['responsable','regie']);
   return coalesce((select jsonb_agg(to_jsonb(x) order by x.le) from (
-    select le, visiteur, session, parcours, type, page, url, etape, detail, appareil, navigateur, provenance
+    select le, visiteur, session, parcours, type, page, url, etape, detail, appareil, navigateur, provenance, site
       from evenements where le >= coalesce(p_depuis, '-infinity') order by le desc limit 50000) x), '[]'::jsonb);
 end $$;
 revoke all on function public.stats_evenements(timestamptz) from public, anon;
