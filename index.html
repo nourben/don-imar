@@ -158,7 +158,10 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 .recapbox .tblrow b{font-size:20px}
 .recuwrap{margin-top:14px}
 .nlwrap{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
-.nlmention{font-size:12px;line-height:1.45;color:var(--mute);margin:4px 0 0}.nlmention a{color:inherit}
+.nlmention a{color:inherit}
+/* Newsletter en plus discret que les autres interrupteurs */
+.nlwrap .switch{gap:10px;padding:2px 0}.nlwrap .switch input{width:38px;height:22px}.nlwrap .switch input::after{width:16px;height:16px}.nlwrap .switch input:checked::after{transform:translateX(16px)}
+.nlwrap .switch b{font-size:14px}.nlwrap .switch span{font-size:12px}
 .prombox{margin-top:18px;display:grid;gap:10px;text-align:left}
 .prombtn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:50px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:600 15px Inter,sans-serif;cursor:pointer;padding:0 14px}
 .prombtn svg{width:20px;height:20px;color:var(--olive);flex:none}
@@ -245,8 +248,7 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 <div class="field"><label for="ville">Ville <i>*</i></label><input id="ville" autocomplete="off"><div class="msg">Indiquez la ville.</div></div>
 </div>
 </div>
-<div class="nlwrap"><label class="switch"><input type="checkbox" id="newsletter"><div><b>Je souhaite recevoir la newsletter d'IMAR-ONG</b><span>Nouvelles de nos actions et appels à dons, par e-mail. Facultatif, sans effet sur votre don.</span></div></label>
-<p class="nlmention">En cochant cette case, vous acceptez qu'IMAR-ONG utilise votre adresse e-mail pour vous envoyer sa newsletter. Vous pouvez vous désinscrire à tout moment grâce au lien présent dans chaque envoi, ou en nous écrivant. Votre adresse n'est jamais vendue ni cédée. <a href="confidentialite.html#newsletter" target="_blank" rel="noopener">En savoir plus</a></p></div>
+<div class="nlwrap"><label class="switch"><input type="checkbox" id="newsletter"><div><b>Recevoir la newsletter d'IMAR-ONG</b><span class="nlmention">Facultatif, par e-mail, désinscription à tout moment. <a href="confidentialite.html#newsletter" target="_blank" rel="noopener">En savoir plus</a></span></div></label></div>
 </section>
 <p class="legal" id="legal"></p>
 <div class="recapbox" aria-live="polite"><div><span>Montant de votre don</span><b id="barAmt">—</b></div><small id="barReal">Indiquez un montant</small><div class="tblrow"><span>Votre table</span><b id="barTbl">—</b></div></div>
@@ -328,7 +330,7 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 <script src="assets/stats.js"></script>
 <script src="assets/dateheure.js"></script>
 <script>
-const APP_VERSION="20261210090556";
+const APP_VERSION="20261210090920";
 {
 const TYPES={
  perso:{rate:.66,label:"Particulier",sub:"Grâce à la réduction d'impôt de 66 %, votre don vous coûte trois fois moins.",
