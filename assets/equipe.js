@@ -169,7 +169,7 @@
     const noms = ["Benali", "Martin", "Haddad", "Diallo", "Bernard", "Cherif", "Petit", "Mansour", "Robert", "Kaci"];
     const pick = (a) => a[Math.floor(Math.random() * a.length)];
     let id = 0; const now = Date.now();
-    const db = { dons: [], reglages: { objectif_eur: 250000, mode_promesses: false, nb_tables: 15, son_ecran: true, seuil_alerte_cb: 1000, noms_tables: { 1: "Les Oliviers", 5: "Jasmin", 9: "Famille Haddad" } }, historique: [] };
+    const db = { dons: [], reglages: { objectif_eur: 250000, mode_promesses: false, nb_tables: 15, son_ecran: true, seuil_alerte_cb: 1000, paiement_en_ligne: false, paiement_mode: "test", gala_demarre: false, gala_demarre_le: null, paillettes: true, noms_tables: { 1: "Les Oliviers", 5: "Jasmin", 9: "Famille Haddad" } }, historique: [] };
     const fabrique = (minutesAvant, extra = {}) => {
       const nature = Math.random() < 0.18 ? "promesse" : "don";
       const moyen = nature === "promesse" ? "virement" : pick(["especes", "especes", "cheque", "cheque", "carte", "virement"]);
@@ -213,7 +213,18 @@
         if ("nb_tables" in p) db.affectations = (db.affectations || []).filter((a) => a.table_num <= +p.nb_tables); histo(null, "reglages", p); },
       admin_affecter({ p_table, p_user_id }) { if (Equipe.role !== "admin") throw new Error("Accès refusé"); if (!(p_table >= 1 && p_table <= db.reglages.nb_tables)) throw new Error("Numéro de table invalide");
         db.affectations = (db.affectations || []).filter((a) => a.table_num !== p_table); if (p_user_id) db.affectations.push({ table_num: p_table, user_id: p_user_id }); histo(null, "affectation_table", { p_table, p_user_id }); },
-      admin_mode_demo({ p_oui }) { if (Equipe.role !== "admin") throw new Error("Accès refusé"); db.reglages.mode_demo = p_oui; },
+      admin_mode_demo({ p_oui }) { if (Equipe.role !== "admin") throw new Error("Accès refusé"); if (p_oui && db.reglages.gala_demarre) throw new Error("Verrouillé : le gala est démarré"); db.reglages.mode_demo = p_oui; },
+      admin_paiement({ p }) { if (Equipe.role !== "admin") throw new Error("Accès refusé");
+        if ("mode" in p && !["test", "live"].includes(p.mode)) throw new Error("Mode de paiement invalide");
+        if (p.mode === "test" && db.reglages.gala_demarre) throw new Error("Verrouillé : le gala est démarré, le paiement est forcément en mode réel");
+        if ("actif" in p) db.reglages.paiement_en_ligne = !!p.actif; if ("mode" in p) db.reglages.paiement_mode = p.mode; histo(null, "paiement", p); },
+      admin_gala({ p_oui, p_confirmation }) { if (Equipe.role !== "admin") throw new Error("Accès refusé");
+        if (p_oui) { if (p_confirmation !== "DEMARRER LE GALA") throw new Error("Phrase de confirmation incorrecte"); if (db.reglages.gala_demarre) return;
+          db.archives.push({ lot: "demo-" + Date.now(), le: new Date().toISOString(), par: "Démo (Admin)", dons: db.dons.length });
+          db.dons.length = 0; db.historique.length = 0;
+          Object.assign(db.reglages, { gala_demarre: true, gala_demarre_le: new Date().toISOString(), paiement_mode: "live", mode_demo: false, mode_promesses: false }); }
+        else { if (p_confirmation !== "ARRETER LE GALA") throw new Error("Phrase de confirmation incorrecte"); Object.assign(db.reglages, { gala_demarre: false, gala_demarre_le: null }); }
+        histo(null, "gala", { demarre: p_oui }); },
       modifier_saisie_regie({ p_id, p }) { exiger(["regie", "responsable"]); const d = db.dons.find((x) => x.id === p_id);
         if (!d || d.canal !== "manuel") throw new Error("Seules les saisies manuelles de la régie sont modifiables ici");
         if (d.statut === "annule") throw new Error("Don supprimé : modification impossible");
@@ -229,7 +240,7 @@
           montant_eur: +p.montant, moyen: p.moyen || null, table_num: p.table ? +p.table : null, numero_formulaire: p.numero_formulaire || null, prenom: p.prenom || null, nom: p.nom || null, email: p.email || null, telephone: p.telephone || null,
           adresse: p.adresse || null, commentaire: p.commentaire || null, statut: "saisie_regie", date_promesse: p.date_promesse || null };
         db.dons.push(d); histo(d.id, "saisie_manuelle", p); return d.reference; },
-      reinitialiser_dons({ p_confirmation }) { if (Equipe.role !== "admin") throw new Error("Accès refusé"); if (p_confirmation !== "REMETTRE A ZERO") throw new Error("Phrase de confirmation incorrecte");
+      reinitialiser_dons({ p_confirmation }) { if (Equipe.role !== "admin") throw new Error("Accès refusé"); if (db.reglages.gala_demarre) throw new Error("Remise à zéro verrouillée : le gala est démarré"); if (p_confirmation !== "REMETTRE A ZERO") throw new Error("Phrase de confirmation incorrecte");
         const res = { lot: "demo-" + Date.now(), dons: db.dons.length, paiements: 0, emails: 0, historique: db.historique.length };
         db.archives.push({ lot: res.lot, le: new Date().toISOString(), par: "Démo (Admin)", dons: db.dons.length });
         db.dons.length = 0; db.historique.length = 0; db.reglages.mode_promesses = false; histo(null, "remise_a_zero", res); return res; },
@@ -239,7 +250,7 @@
       archives_resume() { if (Equipe.role !== "admin") throw new Error("Accès refusé"); return db.archives.slice().reverse(); },
       camembert() { const r = db.reglages; const sel = db.dons.filter((d) => d.statut !== "annule" && ((d.nature === "don" && d.statut === "affiche") || (d.nature === "promesse" && r.mode_promesses)));
         const s = (n) => sel.filter((d) => d.nature === n);
-        return { objectif: r.objectif_eur, mode_promesses: r.mode_promesses, dons_total: s("don").reduce((a, d) => a + d.montant_eur, 0), dons_nb: s("don").length,
+        return { objectif: r.objectif_eur, mode_promesses: r.mode_promesses, son_ecran: r.son_ecran !== false, paillettes: r.paillettes !== false, dons_total: s("don").reduce((a, d) => a + d.montant_eur, 0), dons_nb: s("don").length,
           promesses_total: s("promesse").reduce((a, d) => a + d.montant_eur, 0), promesses_nb: s("promesse").length, tranches: sel.map((d) => ({ montant: d.montant_eur, nature: d.nature })) }; },
     };
     // Base démo partagée entre les onglets de ce navigateur (régie → grand écran, etc.).
@@ -297,7 +308,7 @@
         // Page publique sans compte : aucune donnée personnelle, seulement les réglages utiles à l'affichage.
         const { data: k, error } = await this.sb.rpc("camembert");
         if (error || !k) { this.statut("off"); return; }
-        dons = []; reglages = { objectif_eur: k.objectif, mode_promesses: k.mode_promesses, son_ecran: k.son_ecran !== false };
+        dons = []; reglages = { objectif_eur: k.objectif, mode_promesses: k.mode_promesses, son_ecran: k.son_ecran !== false, paillettes: k.paillettes !== false };
       }
       else {
         const [a, b, c] = await Promise.all([this.sb.from("dons").select("*").order("cree_le"), this.sb.from("reglages").select("*").single(), this.sb.from("affectations").select("table_num, user_id")]);
@@ -371,7 +382,7 @@
     // Filet de sécurité du paiement en ligne : si une notification Mollie s'est perdue, les pages suivi et régie
     // demandent toutes les minutes à la fonction « rapprocher » de relire les paiements en attente (un seul appareil le fait vraiment).
     rattrapagePaiements() {
-      if (SANS_BASE || DEMO || !C.PAIEMENT_EN_LIGNE || this._rTimer) return;
+      if (SANS_BASE || DEMO || this._rTimer) return;   // les pages appelantes ne lancent rien tant que personne n'est connecté ; « rapprocher » ne fait rien s'il n'y a pas de paiement en attente
       const appeler = async () => {
         try { const jeton = (await this.sb.auth.getSession()).data.session?.access_token; if (!jeton) return;
           await fetch(C.SUPABASE_URL.replace(/\/$/, "") + "/functions/v1/rapprocher", { method: "POST",

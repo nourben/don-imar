@@ -1,5 +1,5 @@
 // Filet de sécurité : relit chez Mollie les paiements encore « en attente » (si un webhook s'est perdu).
-// Fichier AUTONOME (nom exact « rapprocher »). Verify JWT : désactivé (le contrôle est fait ici). Pas de secret propre.
+// Fichier AUTONOME (nom exact « rapprocher »). Verify JWT : désactivé (le contrôle est fait ici). Secrets : MOLLIE_API_KEY_TEST, MOLLIE_API_KEY_LIVE.
 // Deux appelants, aucun réglage à faire :
 //  1. le donateur qui revient sur la page de don après avoir payé : { reference, client_id } → vérifie SON paiement ;
 //  2. les pages suivi et régie ouvertes par l'équipe (connectée) : toutes les minutes → vérifie tous les paiements en attente (48 h),
@@ -14,10 +14,19 @@ const CLE_SECRETE = (() => {
 const db = createClient(Deno.env.get("SUPABASE_URL")!, CLE_SECRETE, { auth: { persistSession: false } });
 type Statut = "PENDING" | "PAID" | "FAILED" | "EXPIRED";
 
-// ---- Mollie (secret MOLLIE_API_KEY : test_… pour les essais, live_… le jour J) ----
-async function mollie(path: string, init: RequestInit = {}) {
+// ---- Mollie : deux secrets, MOLLIE_API_KEY_TEST (test_…) et MOLLIE_API_KEY_LIVE (live_…). ----
+// Le mode (test = faux paiements, live = réel) se choisit dans la page admin (reglages.paiement_mode).
+// Ancien secret unique MOLLIE_API_KEY : encore accepté s'il correspond au mode.
+type Mode = "test" | "live";
+function cleMollie(mode: Mode): string {
+  const k = (Deno.env.get(mode === "live" ? "MOLLIE_API_KEY_LIVE" : "MOLLIE_API_KEY_TEST") ?? "").trim()
+    || (Deno.env.get("MOLLIE_API_KEY") ?? "").trim();
+  if (!k.startsWith(mode + "_")) throw new Error(`Clé Mollie ${mode} absente (secret MOLLIE_API_KEY_${mode.toUpperCase()})`);
+  return k;
+}
+async function mollie(path: string, init: RequestInit = {}, mode: Mode = "test") {
   const r = await fetch("https://api.mollie.com/v2" + path, { ...init,
-    headers: { Authorization: `Bearer ${Deno.env.get("MOLLIE_API_KEY")}`, "Content-Type": "application/json", ...(init.headers ?? {}) } });
+    headers: { Authorization: `Bearer ${cleMollie(mode)}`, "Content-Type": "application/json", ...(init.headers ?? {}) } });
   const b = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(`Mollie ${r.status}: ${JSON.stringify(b)}`);
   return b;
@@ -27,13 +36,13 @@ const statutMollie = (s: string): Statut => s === "paid" ? "PAID" : s === "expir
 
 // Source de vérité : on relit toujours le paiement chez le prestataire, puis on l'écrit en base.
 async function synchroniser(id: string): Promise<Statut> {
-  const pm = await mollie(`/payments/${encodeURIComponent(id)}`);
+  // Le paiement est relu avec la clé du mode dans lequel il a été créé (test ou live).
+  const { data: pa } = await db.from("paiements").select("don_id, mode").eq("checkout_id", id).maybeSingle();
+  const mode: Mode = pa?.mode === "live" ? "live" : "test";
+  const pm = await mollie(`/payments/${encodeURIComponent(id)}`, {}, mode);
   const statut = statutMollie(pm.status);
   // Le donateur a choisi PayPal sur la page Mollie : on l'indique sur le don (moyen « paypal » au lieu de « carte »).
-  if (statut === "PAID" && pm.method === "paypal") {
-    const { data: pa } = await db.from("paiements").select("don_id").eq("checkout_id", id).maybeSingle();
-    if (pa?.don_id) await db.from("dons").update({ moyen: "paypal" }).eq("id", pa.don_id).eq("moyen", "carte");
-  }
+  if (statut === "PAID" && pm.method === "paypal" && pa?.don_id) await db.from("dons").update({ moyen: "paypal" }).eq("id", pa.don_id).eq("moyen", "carte");
   const { error } = await db.rpc("paiement_confirme", { p_checkout_id: id, p_statut: statut });
   if (error) throw error;
   return statut;

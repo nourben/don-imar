@@ -72,6 +72,7 @@ td .amt{font-size:17px}
       <div class="card" style="margin-bottom:14px;display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center">
         <label class="switch"><input type="checkbox" id="modeProm"><div><b>Mode promesses de dons</b><span>Affiche les promesses sur le grand écran</span></div></label>
         <label class="switch"><input type="checkbox" id="sonEcran"><div><b>Son du grand écran</b><span>Fanfare à chaque don affiché (un son de test joue à l'activation)</span></div></label>
+        <label class="switch"><input type="checkbox" id="paillettes"><div><b>Animation paillettes</b><span>Pluie de paillettes sur le grand écran à chaque don affiché</span></div></label>
         <a class="btn" href="ecran.html" target="_blank" rel="noopener" style="margin-left:auto">Ouvrir le grand écran ↗</a>
       </div>
       <details class="card manuel" id="manuel"><summary>Saisie manuelle <span>mode dégradé · un don papier, une enveloppe…</span></summary>
@@ -126,6 +127,7 @@ td .amt{font-size:17px}
       if (!r.error) { E.toast(`Enregistré : ${r.data}`); fm.reset(); setTimeout(() => { fm.le.value = localNow(); }, 0); mt.focus(); }
     };
     c.querySelector("#sonEcran").onchange = async (e) => { const on = e.target.checked; if ((await E.rpc("regler", { p: { son_ecran: on } })).error) e.target.checked = !on; else E.toast(on ? "Son du grand écran activé" : "Son du grand écran coupé"); };
+    c.querySelector("#paillettes").onchange = async (e) => { const on = e.target.checked; if ((await E.rpc("regler", { p: { paillettes: on } })).error) e.target.checked = !on; else E.toast(on ? "Paillettes activées" : "Paillettes coupées"); };
     c.querySelector("#modeProm").onchange = async (e) => { const on = e.target.checked; if ((await E.rpc("regler", { p: { mode_promesses: on } })).error) e.target.checked = !on; else E.toast(on ? "Mode promesses activé" : "Mode promesses désactivé"); };
     c.querySelector("#ong").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; onglet = b.dataset.o; pages[onglet] = 1; c.querySelectorAll("#ong button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); rendu(); };
     const tous = async (oui) => { for (const d of E.dons.filter((d) => d.nature === "don" && (oui ? ["valide_final", "saisie_regie"].includes(d.statut) : d.statut === "affiche"))) await E.rpc("afficher_camembert", { p_id: d.id, p_oui: oui }); };
@@ -206,6 +208,7 @@ td .amt{font-size:17px}
     ].map(([t, v, s]) => `<div class="card kpi"><small>${t}</small><b>${v}</b><span>${s}</span></div>`).join("");
     c.querySelector("#modeProm").checked = !!E.reglages.mode_promesses;
     c.querySelector("#sonEcran").checked = E.reglages.son_ecran !== false;
+    c.querySelector("#paillettes").checked = E.reglages.paillettes !== false;
     const neufs = new Set(nouveaux.map((d) => d.id));
     const tous = onglet === "dons" ? valides : promesses;
     const nbPages = Math.max(1, Math.ceil(tous.length / PAR_PAGE));

@@ -55,9 +55,9 @@
 /* Affectation des tables */
 .aff h3{font:700 16px Outfit,sans-serif;margin:16px 0 6px}.aff h3:first-of-type{margin-top:4px}
 .affbar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:10px}
-.affbar .seg{display:inline-flex;background:var(--soft);border-radius:12px;padding:3px;gap:2px}
-.affbar .seg button{border:0;background:transparent;border-radius:9px;min-height:36px;padding:0 12px;font:600 14px Inter,sans-serif;cursor:pointer;color:var(--ink)}
-.affbar .seg button[aria-pressed=true]{background:#fff;color:var(--blue);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.seg{display:inline-flex;background:var(--soft);border-radius:12px;padding:3px;gap:2px}
+.seg button{border:0;background:transparent;border-radius:9px;min-height:36px;padding:0 12px;font:600 14px Inter,sans-serif;cursor:pointer;color:var(--ink)}
+.seg button[aria-pressed=true]{background:#fff;color:var(--blue);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .affbar label{display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer}.affbar input[type=checkbox]{width:18px;height:18px;min-height:0}
 .tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
 .tcase{border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;display:grid;gap:6px}
@@ -70,7 +70,14 @@
 .chip{min-width:40px;min-height:36px;border-radius:10px;border:1.5px solid var(--line);background:#fff;font:700 14px Inter,sans-serif;cursor:pointer;color:var(--ink)}
 .chip.moi{background:var(--blue);border-color:var(--blue);color:#fff}
 .chip.autre{background:#eef1f5;color:#8a958e;border-style:dashed}
-#confirm{max-width:320px;font:600 15px ui-monospace,Menlo,monospace;letter-spacing:.04em}
+.seg button[disabled]{cursor:not-allowed;opacity:.55}
+.verrou{display:flex;gap:6px;align-items:center;margin:10px 0 0;padding:8px 12px;border-radius:10px;background:#fff6e0;border:1px solid #f0d58a;color:#5c3d00;font:600 13px Inter,sans-serif}
+.verrou[hidden]{display:none}
+.etatgala{display:inline-block;margin-top:8px;padding:4px 10px;border-radius:999px;font:700 13px Inter,sans-serif;background:var(--soft);color:var(--mute)}
+.etatgala.on{background:#e3f5ea;color:#1d6b3e}
+.modetest{color:#8a5a00;font-weight:700}.modelive{color:#1d6b3e;font-weight:700}
+#confirm,#galaPhrase{max-width:320px;font:600 15px ui-monospace,Menlo,monospace;letter-spacing:.04em}
+#galaPhrase{max-width:none;width:100%}
 </style>
 </head>
 <body data-page="admin">
@@ -83,6 +90,8 @@
 (() => {
   const E = Equipe, { esc, eur, dateHeure } = E;
   const PHRASE = "REMETTRE A ZERO";   // identique à reinitialiser_dons() dans supabase/schema.sql
+  const PH_GALA = { on: "DEMARRER LE GALA", off: "ARRETER LE GALA" };   // identiques à admin_gala() dans supabase/schema.sql
+  const VERROU = `<p class="verrou" hidden>🔒 Verrouillé : le gala est démarré</p>`;
   let csvFait = false;
 
   // Sauvegarde CSV de tous les dons et promesses (point-virgule + BOM : s'ouvre directement dans Excel).
@@ -105,8 +114,15 @@
     c.innerHTML = `<div class="admin">
       <div class="reserve" id="reserve" hidden>Les actions de cette page sont réservées à l'administrateur. Vous pouvez la consulter, mais les boutons ne fonctionneront pas avec votre compte.</div>
       <div class="rubbar"><button class="btn" id="toutOuv" type="button">Tout ouvrir</button><button class="btn" id="toutRed" type="button">Tout réduire</button></div>
+      ${rub("gala", "Gala démarré", `<label class="switch"><input type="checkbox" id="galaSw"><div><b>Le gala a commencé</b><br><span class="muted" style="font-size:13px">À activer au vrai démarrage du gala. Les dons de test sont archivés puis effacés, le paiement en ligne passe en mode réel, le mode démo est coupé. Ensuite le mode démo, le mode test du paiement et la remise à zéro sont verrouillés.</span></div></label>
+        <span class="etatgala" id="galaEtat">Gala pas encore démarré</span>`)}
+      ${rub("paiement", "Paiement en ligne", `<label class="switch"><input type="checkbox" id="payEnLigne"><div><b>Paiement en ligne (Mollie)</b><br><span class="muted" style="font-size:13px">Activé : au moment de payer par carte, le donateur choisit entre payer en ligne (carte, PayPal, Apple Pay, Google Pay) ou sur le terminal d'un bénévole. Désactivé : le formulaire ne parle pas de paiement en ligne, un bénévole vient avec le terminal.</span></div></label>
+        <div style="margin-top:14px"><label class="f">Mode des paiements</label>
+          <div class="seg" id="payMode" role="group" aria-label="Mode des paiements"><button type="button" data-m="test" aria-pressed="false">🧪 Test (faux paiements)</button><button type="button" data-m="live" aria-pressed="false">💳 Réel</button></div>
+          <p class="muted" id="payModeTxt" style="font-size:13px;margin-top:6px"></p></div>
+        ${VERROU}`)}
       ${rub("demo", "Mode démo", `<label class="switch"><input type="checkbox" id="demoSw"><div><b>Pages en démonstration</b><br><span class="muted" style="font-size:13px">Activé : données fictives, choix du rôle et formulaire de don simulé sur toutes les pages (sauf celle-ci). Désactivé : vraie base, connexion avec son compte, aucune mention de démo.</span></div></label>
-        <p class="muted" id="demoEtat" style="font-size:13px;margin-top:8px"></p>`)}
+        <p class="muted" id="demoEtat" style="font-size:13px;margin-top:8px"></p>${VERROU}`)}
       ${rub("objectif", "Objectif du gala", `<p class="muted">Montant à atteindre, affiché sur le grand écran (anneau de progression) et dans la régie.</p>
         <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:8px"><div style="max-width:220px"><label class="f" for="objEur">Objectif (€)</label><input id="objEur" type="number" min="1" step="1000" inputmode="numeric"></div><button class="btn primary" id="objOk" type="button">Enregistrer</button></div>`)}
       ${rub("alertes", "Alertes paiement en ligne", `<p class="muted">Quand un don payé en ligne (carte ou PayPal) atteint ce montant, une alerte rouge reste affichée sur la page de suivi des responsables jusqu'à ce qu'ils la ferment.</p>
@@ -114,7 +130,7 @@
       ${rub("sauvegarde", "Sauvegarde et export", `<p class="muted">Télécharge un fichier CSV (s'ouvre dans Excel) avec tous les dons et promesses actuels, annulés compris. À faire quand vous voulez : avant la remise à zéro, pendant et après le gala.</p>
         <div class="chiffres" id="chiffres"></div>
         <button class="btn primary" id="csvBtn" type="button">Télécharger le CSV</button> <span class="muted" id="csvNom"></span>`)}
-      ${rub("raz", "Remise à zéro avant le gala", `<p class="muted">À faire le matin du gala, après les tests : efface tous les dons et toutes les promesses pour repartir de 0 €. Les comptes et les réglages restent en place. Une copie est gardée automatiquement dans la base (table « archives »).</p>
+      ${rub("raz", "Remise à zéro", `${VERROU.replace("</p>", " : la remise à zéro est bloquée.</p>")}<p class="muted">À faire le matin du gala, après les tests : efface tous les dons et toutes les promesses pour repartir de 0 €. Les comptes et les réglages restent en place. Une copie est gardée automatiquement dans la base (table « archives »).</p>
         <div class="etape" id="e1"><i>1</i><div><b>Sauvegarde CSV (facultatif)</b><p class="muted" id="e1t">Facultatif : utile seulement si de vrais dons ont déjà été saisis (une copie est de toute façon gardée dans la table « archives »).</p></div></div>
         <div class="etape" id="e2"><i>2</i><div><b>Confirmer</b><p class="muted">Tapez exactement <span class="phrase">${PHRASE}</span> ci-dessous.</p>
           <input id="confirm" autocomplete="off" spellcheck="false" autocapitalize="characters" aria-label="Phrase de confirmation"></div></div>
@@ -165,7 +181,8 @@
     c.querySelector("#affListe").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("input[data-nom]")) e.target.blur(); });
     c.querySelector("#affListe").addEventListener("click", (e) => { const ch = e.target.closest(".chip"); if (ch) basculerChip(+ch.dataset.table, ch.dataset.uid); });
     const maj = () => {
-      const ok = c.querySelector("#confirm").value.trim() === PHRASE && E.role === "admin";
+      const gala = !!E.reglages.gala_demarre; c.querySelector("#confirm").disabled = gala;
+      const ok = !gala && c.querySelector("#confirm").value.trim() === PHRASE && E.role === "admin";
       c.querySelector("#goBtn").disabled = !ok;
       c.querySelector("#e1").classList.toggle("fait", csvFait);
       c.querySelector("#e1t").textContent = csvFait ? "✓ " + csvFait : "Facultatif : utile seulement si de vrais dons ont déjà été saisis (une copie est de toute façon gardée dans la table « archives »).";
@@ -187,6 +204,21 @@
     c.querySelector("#seuilOk").onclick = async () => { const v = +c.querySelector("#seuilCb").value;
       if (!(v >= 0)) { E.toast("Montant invalide", true); return; }
       if (!(await E.rpc("regler", { p: { seuil_alerte_cb: v } })).error) { E.toast("Seuil enregistré : " + E.eur(v)); } };
+    // Paiement en ligne : interrupteur + mode test / réel (le passage en réel est confirmé).
+    c.querySelector("#payEnLigne").onchange = async (e) => { const on = e.target.checked;
+      if ((await E.rpc("admin_paiement", { p: { actif: on } })).error) e.target.checked = !on;
+      else E.toast(on ? "Paiement en ligne activé" : "Paiement en ligne désactivé : un bénévole passe avec le terminal"); };
+    c.querySelector("#payMode").onclick = (e) => { const b = e.target.closest("button[data-m]"); if (!b || b.disabled) return; const m = b.dataset.m;
+      if (m === (E.reglages.paiement_mode || "test")) return;
+      const go = async () => { if (!(await E.rpc("admin_paiement", { p: { mode: m } })).error) { E.reglages.paiement_mode = m; rendu(); E.toast(m === "live" ? "Paiements en mode réel" : "Paiements en mode test (faux paiements)"); } };
+      if (m === "test") { go(); return; }
+      E.Drawer.ouvrir("Passer en paiement réel", `<div class="cf danger"><b>💳 Les cartes seront vraiment débitées</b><span>Les paiements en ligne utiliseront la clé « live » de Mollie. À faire quand le compte Mollie de l'association est validé.</span></div>`,
+        `<button class="btn rouge" id="pOui" type="button">Oui, passer en réel</button><button class="btn" id="pNon" type="button">Retour</button>`);
+      document.getElementById("pNon").onclick = () => E.Drawer.fermer();
+      document.getElementById("pOui").onclick = async () => { E.Drawer.fermer(); await go(); };
+    };
+    // Gala démarré : confirmation dans une fenêtre, avec une phrase à recopier.
+    c.querySelector("#galaSw").onchange = (e) => { const on = e.target.checked; e.target.checked = !on; ouvrirGala(on); };
     const sw = c.querySelector("#demoSw");
     sw.onchange = async () => { const on = sw.checked; const r = await E.rpc("admin_mode_demo", { p_oui: on });
       if (r.error) sw.checked = !on; else E.toast(on ? "Mode démo activé sur toutes les pages" : "Mode démo désactivé : les pages utilisent la vraie base"); };
@@ -297,6 +329,28 @@
     if (!r.error) E.toast(nom ? `Table ${n} : « ${nom} »` : `Table ${n} : nom retiré`);
     document.activeElement?.blur?.(); afficherAff();
   }
+  function ouvrirGala(on) {
+    const r = E.reglages, phrase = on ? PH_GALA.on : PH_GALA.off, n = E.dons.length;
+    const points = on ? [
+      n ? `<li>Les <b>${n} ligne${n > 1 ? "s" : ""}</b> actuelle${n > 1 ? "s" : ""} (dons et promesses de test) ${n > 1 ? "seront archivées puis effacées" : "sera archivée puis effacée"} : le compteur repart de 0 €.</li>` : `<li>Aucun don enregistré pour l'instant : rien à effacer.</li>`,
+      (r.paiement_mode || "test") === "test" ? `<li>Le paiement en ligne est en <b>mode test</b> : il va être <b>forcé en mode réel</b> (vrais débits).</li>` : `<li>Le paiement en ligne est déjà en mode réel.</li>`,
+      r.mode_demo ? `<li>Le <b>mode démo</b> est actif : il va être <b>désactivé</b>.</li>` : "",
+      `<li>Le paiement en ligne reste ${r.paiement_en_ligne ? "activé" : "désactivé"} (modifiable pendant le gala).</li>`,
+      `<li>Verrouillés jusqu'à l'arrêt du gala : mode démo, mode test du paiement, remise à zéro.</li>`].join("")
+      : `<li>Le mode démo, le mode test du paiement et la remise à zéro redeviennent disponibles.</li><li>Les dons ne sont pas effacés, le paiement reste en mode réel.</li>`;
+    E.Drawer.ouvrir(on ? "Démarrer le gala" : "Arrêter le mode gala", `<div class="cf ${on ? "danger" : ""}"><b>${on ? "⚠️ Vous démarrez réellement le gala" : "Vous quittez le mode gala"}</b><ul style="margin:4px 0 0;padding-left:18px;display:grid;gap:4px">${points}</ul></div>
+      <p style="margin-top:14px">Pour confirmer que vous avez bien compris, tapez <span class="phrase">${phrase}</span> :</p>
+      <input id="galaPhrase" autocomplete="off" spellcheck="false" autocapitalize="characters" aria-label="Phrase de confirmation">`,
+      `<button class="btn ${on ? "rouge" : "ok"}" id="gOui" type="button" disabled>${on ? "Démarrer le gala" : "Arrêter le mode gala"}</button><button class="btn" id="gNon" type="button">Annuler</button>`);
+    const inp = document.getElementById("galaPhrase"), oui = document.getElementById("gOui");
+    inp.oninput = () => { oui.disabled = inp.value.trim().toUpperCase() !== phrase; };
+    inp.focus();
+    document.getElementById("gNon").onclick = () => E.Drawer.fermer();
+    oui.onclick = async () => { oui.disabled = true;
+      const res = await E.rpc("admin_gala", { p_oui: on, p_confirmation: phrase });
+      if (res.error) { oui.disabled = false; return; }
+      E.Drawer.fermer(); E.toast(on ? "Gala démarré : paiement en mode réel, compteur à 0 €" : "Mode gala arrêté"); lots(); };
+  }
   function basculerChip(table, uid) {
     const a = E.affectations.find((x) => x.table_num === table);
     if (a && a.user_id === uid) { affecter(table, null); return; }
@@ -405,7 +459,15 @@
     c.querySelector("#affTous").checked = affTous;
     if (listeComptes.length) afficherComptes(); else afficherAff();
     const se = c.querySelector("#seuilCb"); if (document.activeElement !== se) se.value = +(E.reglages.seuil_alerte_cb ?? 1000);
-    const sw = c.querySelector("#demoSw"); sw.checked = !!E.reglages.mode_demo; sw.disabled = E.role !== "admin" || E.DEMO;
+    const r = E.reglages, gala = !!r.gala_demarre, admin = E.role === "admin", mode = r.paiement_mode || "test";
+    c.querySelectorAll(".verrou").forEach((v) => { v.hidden = !gala; });
+    const gs = c.querySelector("#galaSw"); gs.checked = gala; gs.disabled = !admin;
+    const ge = c.querySelector("#galaEtat"); ge.classList.toggle("on", gala);
+    ge.textContent = gala ? "🎉 Gala démarré" + (r.gala_demarre_le ? " le " + dateHeure(r.gala_demarre_le) : "") : "Gala pas encore démarré";
+    const pe = c.querySelector("#payEnLigne"); pe.checked = !!r.paiement_en_ligne; pe.disabled = !admin;
+    c.querySelectorAll("#payMode button").forEach((b) => { b.setAttribute("aria-pressed", String(b.dataset.m === mode)); b.disabled = !admin || (gala && b.dataset.m === "test"); });
+    c.querySelector("#payModeTxt").innerHTML = mode === "live" ? `<span class="modelive">Réel</span> : clé Mollie « live », les cartes sont vraiment débitées.` : `<span class="modetest">Test</span> : clé Mollie « test », aucun débit ; le donateur voit « mode test actif » avant la page de paiement.`;
+    const sw = c.querySelector("#demoSw"); sw.checked = !!E.reglages.mode_demo; sw.disabled = E.role !== "admin" || E.DEMO || gala;
     c.querySelector("#demoEtat").textContent = E.DEMO ? "Aucune base configurée : le site est forcément en démo." : E.reglages.mode_demo ? "Actuellement : démonstration." : "Actuellement : vraie base.";
     c._maj(); if (role) { lots(); comptes(); }
   }

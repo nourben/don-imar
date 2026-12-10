@@ -110,10 +110,11 @@ body.projection .ecran{min-height:calc(100vh - 50px)}
       affiche = de + (vers - de) * e; $("cTot").textContent = eur(affiche); if (k < 1) anim = requestAnimationFrame(pas); };
     anim = requestAnimationFrame(pas);
   }
+  let paillettes = true;
   function feter(gain) {
     E.Son.jouer();
     const b = $("bulle"); b.textContent = "+ " + eur(gain); b.classList.remove("on"); void b.offsetWidth; b.classList.add("on");
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (paillettes === false || matchMedia("(prefers-reduced-motion: reduce)").matches) return;   // paillettes coupées depuis la régie
     const box = document.createElement("div"); box.className = "confettis";
     const couleurs = ["#ffffff", "#1fa9d6", "#d98a00", "#ffd166", "#9ad9ef"];
     for (let i = 0; i < 90; i++) {
@@ -161,6 +162,7 @@ body.projection .ecran{min-height:calc(100vh - 50px)}
     const son = (E.reglages || {}).son_ecran !== false;
     if (son !== E.Son.actif) { E.Son.actif = son; if (son && precedent !== null) E.Son.jouer(); }
     let k; try { k = await E.camembert(); } catch (e) { console.error(e); E.statut("off"); return; }
+    paillettes = k.paillettes !== false && (E.reglages || {}).paillettes !== false;
     const obj = +k.objectif || 1, dons = +k.dons_total, prom = k.mode_promesses ? +k.promesses_total : 0;
     const echelle = Math.max(obj, dons + prom), T = 2 * Math.PI;
     const aD = (dons / echelle) * T, aP = (prom / echelle) * T, g = (a) => (a > GAP * 2 ? GAP : 0);

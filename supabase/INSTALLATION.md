@@ -25,10 +25,17 @@ paiement_confirme et passer_au_terminal (paiement en ligne Mollie), admin_affect
 
 ## Paiement en ligne : Mollie (carte bancaire, Apple Pay, Google Pay, PayPal)
 
-Le formulaire propose une option « Carte bancaire ». À la validation, une fenêtre demande : payer en ligne
-(page Mollie : carte, PayPal, Apple Pay, Google Pay) ou sur le
-terminal d'un bénévole (`PAIEMENT_EN_LIGNE: true` dans `assets/config.js`). Tant que Mollie n'est pas
-prêt, le don bascule tout seul sur le terminal : rien n'est perdu.
+Tout se règle dans la page admin, module « Paiement en ligne » :
+
+- **Interrupteur** (désactivé par défaut) : désactivé, le formulaire ne parle pas de paiement en ligne,
+  un bénévole vient avec le terminal. Activé, l'option « Carte bancaire » ouvre à la validation une fenêtre :
+  payer en ligne (page Mollie : carte, PayPal, Apple Pay, Google Pay) ou sur le terminal d'un bénévole.
+- **Mode Test / Réel** : en Test, la fonction utilise la clé `MOLLIE_API_KEY_TEST` et le donateur voit
+  « Mode test actif : paiement fictif » avant la page Mollie. En Réel, elle utilise `MOLLIE_API_KEY_LIVE`.
+- Module « **Gala démarré** » : force le mode Réel, coupe le mode démo, archive puis efface les dons de test.
+  Pendant le gala, le mode test, le mode démo et la remise à zéro sont verrouillés.
+
+Si Mollie n'est pas prêt, le don bascule tout seul sur le terminal : rien n'est perdu.
 
 Chaque fonction est un fichier **autonome** : Edge Functions › Deploy a new function › Via Editor,
 nom exact, coller le fichier, Deploy. Rien d'autre à copier.
@@ -43,7 +50,8 @@ Secrets (Edge Functions › Secrets, à saisir dans Supabase, jamais dans un cha
 
 | Nom | Valeur | À quoi ça sert |
 |---|---|---|
-| MOLLIE_API_KEY | `test_…` pour les essais, `live_…` le jour J | créer et relire les paiements Mollie |
+| MOLLIE_API_KEY_TEST | la clé `test_…` du profil Mollie | paiements en mode Test (admin) |
+| MOLLIE_API_KEY_LIVE | la clé `live_…` du profil Mollie | paiements en mode Réel (admin, forcé quand le gala est démarré) |
 | SITES_AUTORISES | `https://nourben.github.io,https://gala-imar.pages.dev` | les sites qui ont le droit d'appeler « don » ; le donateur revient sur celui d'où il vient |
 
 Côté Mollie (tableau de bord, sur ordinateur, profil du site) : activer les moyens de paiement **Cartes**,
@@ -51,6 +59,9 @@ Côté Mollie (tableau de bord, sur ordinateur, profil du site) : activer les mo
 Apple Pay et Google Pay s'affichent sur la page de paiement Mollie quand le téléphone les propose
 (iPhone/Safari pour Apple Pay, Android/Chrome pour Google Pay). Aucune vérification de domaine à faire :
 le paiement se passe sur la page Mollie, pas sur notre site.
+
+L'ancien secret `MOLLIE_API_KEY` (une seule clé) n'est plus nécessaire : il peut être supprimé une fois les
+deux secrets ci-dessus posés (il sert encore de secours s'ils manquent).
 
 Retour après paiement : sur la page de don du site d'origine, avec `?paiement=REF` ; la page fait
 vérifier le paiement par « rapprocher » puis affiche le merci, ou propose de réessayer / de payer au terminal.

@@ -111,6 +111,18 @@ alter table public.profils add constraint profils_role_check check (role in ('be
 alter table public.paiements add column if not exists fournisseur text not null default 'mollie';
 alter table public.paiements alter column fournisseur set default 'mollie';
 alter table public.paiements drop constraint if exists paiements_fournisseur_check;
+-- Mode Mollie du paiement (test ou live) : on le relit plus tard avec la clé du même mode.
+alter table public.paiements add column if not exists mode text not null default 'test';
+-- Paiement en ligne piloté depuis l'admin : désactivé par défaut ; mode test (faux paiements) ou live (réel).
+alter table public.reglages add column if not exists paiement_en_ligne boolean not null default false;
+alter table public.reglages add column if not exists paiement_mode text not null default 'test';
+alter table public.reglages drop constraint if exists reglages_paiement_mode_check;
+alter table public.reglages add constraint reglages_paiement_mode_check check (paiement_mode in ('test','live'));
+-- Mode gala : le gala a réellement démarré (paiement réel forcé, démo et remise à zéro verrouillées).
+alter table public.reglages add column if not exists gala_demarre boolean not null default false;
+alter table public.reglages add column if not exists gala_demarre_le timestamptz;
+-- Grand écran : animation avec paillettes (interrupteur dans la régie).
+alter table public.reglages add column if not exists paillettes boolean not null default true;
 alter table public.dons drop constraint if exists dons_moyen_check;
 alter table public.dons add constraint dons_moyen_check check (moyen in ('carte','cheque','especes','virement','paypal'));
 drop function if exists public.rapprocher_saisie(bigint,bigint,text);
@@ -458,6 +470,7 @@ begin
     nb_tables      = case when (p->>'nb_tables')::int between 1 and 200 then (p->>'nb_tables')::int else nb_tables end,
     restriction_tables = coalesce((p->>'restriction_tables')::boolean, restriction_tables),
     son_ecran      = coalesce((p->>'son_ecran')::boolean, son_ecran),
+    paillettes     = coalesce((p->>'paillettes')::boolean, paillettes),
     seuil_alerte_cb = greatest(0, coalesce((p->>'seuil_alerte_cb')::numeric, seuil_alerte_cb)),
     -- Noms des tables : numéros 1 à 999, noms de 40 caractères au plus, noms vides retirés.
     noms_tables    = case when jsonb_typeof(p->'noms_tables') = 'object' then
@@ -550,7 +563,8 @@ language sql stable security definer set search_path = public as $$
   select jsonb_build_object(
     'objectif',        r.objectif_eur,
     'mode_promesses',  r.mode_promesses,
-    'son_ecran',       r.son_ecran,                                        -- le grand écran public (sans compte) sait s'il doit jouer la fanfare
+    'son_ecran',       r.son_ecran,
+    'paillettes',      r.paillettes,                                        -- le grand écran public (sans compte) sait s'il doit jouer la fanfare
     'dons_total',      coalesce(sum(d.montant_eur) filter (where d.nature = 'don'), 0),
     'dons_nb',         count(*) filter (where d.nature = 'don'),
     'promesses_total', case when r.mode_promesses then coalesce(sum(d.montant_eur) filter (where d.nature = 'promesse'), 0) else 0 end,
@@ -563,7 +577,7 @@ language sql stable security definer set search_path = public as $$
   left join dons d on d.statut <> 'annule' and (
        (d.nature = 'don' and d.statut = 'affiche')                          -- dons passés en affichage par la régie
     or (d.nature = 'promesse' and r.mode_promesses))                       -- promesses : toutes, si le mode est actif
-  group by r.objectif_eur, r.mode_promesses, r.son_ecran
+  group by r.objectif_eur, r.mode_promesses, r.son_ecran, r.paillettes
 $$;
 revoke all on function public.camembert() from public;
 grant execute on function public.camembert() to anon, authenticated;
@@ -588,13 +602,20 @@ create or replace function public.reinitialiser_dons(p_confirmation text) return
 language plpgsql security definer set search_path = public as $$
 declare
   v_qui text := _exiger(array['admin']);
-  v_lot uuid := gen_random_uuid();
-  n_dons int; n_pay int; n_mail int; n_hist int;
 begin
   if mon_role() <> 'admin' then raise exception 'Accès refusé' using errcode = '42501'; end if;
   if p_confirmation is distinct from 'REMETTRE A ZERO' then
     raise exception 'Phrase de confirmation incorrecte' using errcode = '22023';
   end if;
+  if (select gala_demarre from reglages limit 1) then raise exception 'Remise à zéro verrouillée : le gala est démarré' using errcode = '42501'; end if;
+  return _vider_dons(v_qui);
+end $$;
+
+-- Archive puis efface tous les dons (remise à zéro, démarrage du gala). Interne : pas appelable depuis le site.
+create or replace function public._vider_dons(v_qui text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v_lot uuid := gen_random_uuid(); n_dons int; n_pay int; n_mail int; n_hist int;
+begin
   lock table dons, paiements, emails, historique in exclusive mode;
   insert into archives (lot, par, source, donnees) select v_lot, v_qui, 'dons', to_jsonb(d) from dons d;
   get diagnostics n_dons = row_count;
@@ -622,7 +643,7 @@ begin
       from archives group by lot) t), '[]'::jsonb);
 end $$;
 
-revoke all on function public.reinitialiser_dons(text), public.archives_resume() from public, anon;
+revoke all on function public.reinitialiser_dons(text), public.archives_resume(), public._vider_dons(text) from public, anon, authenticated;
 grant execute on function public.reinitialiser_dons(text), public.archives_resume() to authenticated;
 
 -- ---------- Comptes de l'équipe (page admin) ----------
@@ -699,6 +720,7 @@ create or replace function public.admin_mode_demo(p_oui boolean) returns void
 language plpgsql security definer set search_path = public as $$
 declare v_qui text := _exiger(array['admin']);
 begin
+  if p_oui and (select gala_demarre from reglages limit 1) then raise exception 'Mode démo verrouillé : le gala est démarré' using errcode = '42501'; end if;
   update reglages set mode_demo = p_oui where id;
   insert into historique (qui, action, apres) values (v_qui, 'mode_demo', jsonb_build_object('actif', p_oui));
 end $$;
@@ -706,6 +728,49 @@ end $$;
 revoke all on function public.mode_demo(), public.admin_mode_demo(boolean) from public, anon;
 grant execute on function public.mode_demo() to anon, authenticated;
 grant execute on function public.admin_mode_demo(boolean) to authenticated;
+
+-- ---------- Paiement en ligne et mode gala (page admin) ----------
+create or replace function public.admin_paiement(p jsonb) returns void
+language plpgsql security definer set search_path = public as $$
+declare v_qui text := _exiger(array['admin']); v_mode text := nullif(p->>'mode','');
+begin
+  if mon_role() <> 'admin' then raise exception 'Accès refusé' using errcode = '42501'; end if;
+  if v_mode is not null and v_mode not in ('test','live') then raise exception 'Mode invalide' using errcode = '22023'; end if;
+  if v_mode = 'test' and (select gala_demarre from reglages limit 1) then raise exception 'Mode test verrouillé : le gala est démarré (paiement réel obligatoire)' using errcode = '42501'; end if;
+  update reglages set paiement_en_ligne = coalesce((p->>'actif')::boolean, paiement_en_ligne),
+                      paiement_mode = coalesce(v_mode, paiement_mode) where id;
+  insert into historique (qui, action, apres) values (v_qui, 'paiement_en_ligne', p);
+end $$;
+
+-- Démarrer le gala : paiement en mode réel forcé, démo coupée, tous les dons précédents archivés puis effacés.
+create or replace function public.admin_gala(p_oui boolean, p_confirmation text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v_qui text := _exiger(array['admin']); v_res jsonb := '{}'::jsonb;
+begin
+  if mon_role() <> 'admin' then raise exception 'Accès refusé' using errcode = '42501'; end if;
+  if p_oui then
+    if p_confirmation is distinct from 'DEMARRER LE GALA' then raise exception 'Phrase de confirmation incorrecte' using errcode = '22023'; end if;
+    if (select gala_demarre from reglages limit 1) then return jsonb_build_object('deja', true); end if;
+    v_res := _vider_dons(v_qui);
+    update reglages set gala_demarre = true, gala_demarre_le = now(), paiement_mode = 'live', mode_demo = false where id;
+  else
+    if p_confirmation is distinct from 'ARRETER LE GALA' then raise exception 'Phrase de confirmation incorrecte' using errcode = '22023'; end if;
+    update reglages set gala_demarre = false where id;
+  end if;
+  insert into historique (qui, action, apres) values (v_qui, case when p_oui then 'gala_demarre' else 'gala_arrete' end, v_res);
+  return v_res;
+end $$;
+
+-- Formulaire public : tables (nombre, noms) et paiement en ligne (actif, mode). Aucune donnée personnelle.
+create or replace function public.config_publique() returns jsonb
+language sql stable security definer set search_path = public as
+$$ select jsonb_build_object('nb', coalesce(r.nb_tables, 15), 'noms', coalesce(r.noms_tables, '{}'::jsonb),
+                             'paiement_en_ligne', r.paiement_en_ligne, 'paiement_mode', r.paiement_mode)
+     from reglages r limit 1 $$;
+
+revoke all on function public.admin_paiement(jsonb), public.admin_gala(boolean,text) from public, anon;
+grant execute on function public.admin_paiement(jsonb), public.admin_gala(boolean,text) to authenticated;
+grant execute on function public.config_publique() to anon, authenticated;
 
 -- ---------- Rapprochement : une seule vérification globale par minute ----------
 -- Plusieurs appareils de l'équipe peuvent demander le rapprochement en même temps :
