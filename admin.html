@@ -46,6 +46,7 @@
 .ajout{margin:4px 0 14px}.ajout>summary{list-style:none;display:inline-flex}.ajout>summary::-webkit-details-marker{display:none}
 .ajoutf{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;padding:14px;border:1.5px dashed var(--line);border-radius:14px}
 .ajoutf .plein{grid-column:1/-1}
+#lot{margin-top:10px}.lotT{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px}.lotT th,.lotT td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}.lotT code{font-size:15px;letter-spacing:.5px}.lotT .ok{color:#1d7a46}.lotT .ko{color:#b3261e}
 @media(max-width:700px){.ajoutf{grid-template-columns:1fr}}
 .pages{display:flex;gap:10px;align-items:center;justify-content:center;margin-top:12px}
 /* Membres : ligne cliquable + bouton ⋮ */
@@ -88,6 +89,7 @@
 <script src="assets/config.js"></script>
 <script src="assets/stats.js"></script>
 <script src="assets/vendor/supabase-2.120.0.js"></script>
+<script src="assets/qrcode.js"></script>
 <script src="assets/equipe.js"></script>
 <script src="assets/nav.js"></script>
 <script>
@@ -161,6 +163,16 @@
             <div><label class="f" for="a_role">Rôle</label><select id="a_role">${Object.entries(E.ROLES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></div>
             <div class="plein"><button class="btn primary" type="submit">Créer le compte</button> <span class="muted" style="font-size:13px">Le compte est confirmé tout de suite : transmettez l'e-mail (ou l'identifiant) et le mot de passe à la personne. Sans e-mail, choisissez un identifiant de 3 à 30 caractères (lettres, chiffres, point, tiret) : il sert à se connecter.</span></div>
           </form></details>
+        <details class="ajout" id="lot"><summary class="btn">＋ Créer des comptes en lot (avec cartes à imprimer)</summary>
+          <form id="lotF" class="ajoutf" autocomplete="off">
+            <div><label class="f" for="l_id">Identifiant (suivi d'un numéro)</label><input id="l_id" required value="benevole" autocapitalize="none" spellcheck="false" pattern="[a-z][a-z0-9._-]{1,20}"></div>
+            <div><label class="f" for="l_nom">Nom affiché (suivi d'un numéro)</label><input id="l_nom" required value="Bénévole" maxlength="60"></div>
+            <div><label class="f" for="l_de">Du numéro</label><input id="l_de" type="number" min="1" max="999" value="1" required></div>
+            <div><label class="f" for="l_a">Au numéro</label><input id="l_a" type="number" min="1" max="999" value="15" required></div>
+            <div><label class="f" for="l_role">Rôle</label><select id="l_role">${Object.entries(E.ROLES).map(([k, v]) => `<option value="${k}"${k === "benevole" ? " selected" : ""}>${v}</option>`).join("")}</select></div>
+            <div class="plein"><button class="btn primary" type="submit">Créer les comptes</button> <span class="muted" style="font-size:13px">Mot de passe aléatoire de 6 lettres minuscules pour chacun. Les mots de passe ne sont affichés qu'ici, une seule fois : imprimez les cartes (ou enregistrez-les en PDF) avant de quitter la page.</span></div>
+          </form>
+          <div id="lotRes"></div></details>
         <div id="comptes" class="muted">—</div>`)}
     </div>`;
     // Rubriques réductibles : l'état est mémorisé sur cet appareil.
@@ -240,7 +252,77 @@
       catch (err) { E.toast(err.message, true); }
       finally { btn.disabled = false; }
     };
+    c.querySelector("#lotF").onsubmit = (e) => { e.preventDefault(); creerLot(c); };
     lots(); comptes();
+  }
+
+  // ---------- Comptes en lot + cartes à imprimer ----------
+  // Mot de passe : 6 lettres minuscules (sans « l », trop proche de « 1 » à l'écrit).
+  const genMdpLettres = () => { const a = "abcdefghijkmnopqrstuvwxyz", r = crypto.getRandomValues(new Uint32Array(MDP_MIN)); return Array.from(r, (n) => a[n % a.length]).join(""); };
+  let lotCree = [];   // gardé en mémoire de la page seulement (jamais enregistré)
+  async function creerLot(c) {
+    const f = c.querySelector("#lotF"), btn = f.querySelector("[type=submit]"), res = c.querySelector("#lotRes");
+    const pre = f.querySelector("#l_id").value.trim().toLowerCase(), nomPre = f.querySelector("#l_nom").value.trim(), role = f.querySelector("#l_role").value;
+    const de = +f.querySelector("#l_de").value, a = +f.querySelector("#l_a").value;
+    if (!/^[a-z][a-z0-9._-]{1,20}$/.test(pre)) { E.toast("Identifiant : lettres minuscules, chiffres, point ou tiret", true); return; }
+    if (!(de >= 1 && a >= de && a - de < 100)) { E.toast("Numéros : de 1 à 999, au plus 100 comptes d'un coup", true); return; }
+    if (!confirm(`Créer ${a - de + 1} comptes « ${E.ROLES[role]} » : ${pre}${de} à ${pre}${a} ?`)) return;
+    btn.disabled = true; lotCree = [];
+    const lignes = [];
+    const dessiner = (fini) => { res.innerHTML = `<table class="lotT"><thead><tr><th>Identifiant</th><th>Nom</th><th>Mot de passe</th><th></th></tr></thead><tbody>${lignes.map((l) =>
+        `<tr><td><b>${esc(l.id)}</b></td><td>${esc(l.nom)}</td><td><code>${l.ok ? esc(l.mdp) : "—"}</code></td><td class="${l.ok ? "ok" : "ko"}">${l.ok ? "✓ créé" : esc(l.err || "…")}</td></tr>`).join("")}</tbody></table>`
+      + (fini ? `<p>${lotCree.length} compte(s) créé(s). <button class="btn primary" type="button" id="lotPrint">🖨 Imprimer les cartes (ou PDF)</button></p>
+        <p class="muted" style="font-size:13px">Dans la fenêtre d'impression, choisissez « Enregistrer au format PDF » pour garder un PDF. Les mots de passe disparaissent si vous quittez cette page.</p>` : `<p class="muted">Création en cours… ${lignes.filter((l) => l.ok || l.err).length} / ${a - de + 1}</p>`);
+      const p = res.querySelector("#lotPrint"); if (p) p.onclick = () => imprimerCartes(lotCree); };
+    for (let n = de; n <= a; n++) {
+      const l = { id: pre + n, nom: `${nomPre} ${n}`, mdp: genMdpLettres() }; lignes.push(l); dessiner(false);
+      try { await creerCompte({ email: l.id, mot_de_passe: l.mdp, nom: l.nom, role }); l.ok = true; lotCree.push(l); }
+      catch (err) { l.err = err.message; }
+    }
+    dessiner(true); btn.disabled = false; comptes();
+    E.toast(`${lotCree.length} compte(s) créé(s)` + (lotCree.length < lignes.length ? ` · ${lignes.length - lotCree.length} en erreur (déjà existant ?)` : ""), lotCree.length < lignes.length);
+  }
+  // Cartes : A4 paysage, 3 cartes par page. QR code vers la page de suivi, puis identifiant et mot de passe.
+  async function imprimerCartes(liste) {
+    if (!liste.length) { E.toast("Aucun compte créé à imprimer", true); return; }
+    const w = window.open("", "_blank"); if (!w) { E.toast("Autorisez les fenêtres surgissantes pour imprimer les cartes", true); return; }
+    const url = new URL("suivi.html", location.href).href;
+    // Logo intégré à la page (data URL) : il est sûr d'être là au moment de l'impression.
+    let logo = new URL("logo.png", location.href).href;
+    try { const bl = await (await fetch(logo)).blob(); logo = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(bl); }); } catch (e) { /* lien direct */ }
+    const qr = (() => { const q = qrcode(0, "M"); q.addData(url); q.make(); return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); })();
+    const carte = (l) => `<div class="carte"><div class="bande"><div class="lg"><img src="${logo}" alt="IMAR-ONG"></div><div class="v">Soirée de solidarité Gaza · 12/12/2026</div></div>
+      <div class="corps"><div class="sur">IMAR-ONG · Équipe du gala</div><h2>${esc(l.nom)}</h2>
+      <div class="qr">${qr}</div><div class="scan">Scannez pour ouvrir le suivi des dons</div>
+      <div class="ids"><div><span>Identifiant</span><b>${esc(l.id)}</b></div><div><span>Mot de passe</span><b>${esc(l.mdp)}</b></div></div>
+      <div class="pied">Carte personnelle : ne la prêtez pas.</div></div></div>`;
+    const pages = []; for (let i = 0; i < liste.length; i += 3) pages.push(`<section class="page">${liste.slice(i, i + 3).map(carte).join("")}</section>`);
+    w.document.write(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Cartes bénévoles · IMAR-ONG</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@700;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+@page{size:A4 landscape;margin:9mm}
+*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#16201a;background:#eef2f7}
+.page{width:279mm;height:192mm;display:grid;grid-template-columns:repeat(3,1fr);gap:7mm;break-after:page;margin:0 auto}
+.page:last-child{break-after:auto}
+@media screen{.page{margin:10mm auto;background:#fff;padding:6mm;height:auto;box-shadow:0 2mm 6mm rgba(0,0,0,.1)}}
+.carte{display:flex;border:.4mm solid #d3dbe6;border-radius:5mm;overflow:hidden;background:#fff;height:190mm}
+@media screen{.carte{height:180mm}}
+.bande{width:24mm;flex:none;background:linear-gradient(180deg,#014b94,#0a63b8);color:#fff;display:flex;flex-direction:column;align-items:center;padding:7mm 0;gap:6mm}
+.lg{width:20mm;height:50mm;position:relative}.lg img{position:absolute;width:50mm;height:20mm;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-90deg);object-fit:contain}
+.bande .v{writing-mode:vertical-rl;transform:rotate(180deg);font:700 4.2mm Outfit,sans-serif;letter-spacing:.3mm;margin-top:auto;white-space:nowrap}
+.corps{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;padding:9mm 5mm 6mm}
+.sur{font-size:3mm;text-transform:uppercase;letter-spacing:.4mm;color:#5d6a62;font-weight:600}
+h2{font:800 9mm Outfit,sans-serif;color:#014b94;margin:1mm 0 0}
+.qr{width:62mm;height:62mm;padding:2.5mm;border:.4mm solid #d3dbe6;border-radius:3mm}.qr svg{width:100%;height:100%;display:block}
+.scan{font-size:3.3mm;color:#5d6a62;margin:-3mm 0 0}
+.ids{width:100%;display:grid;gap:3mm}
+.ids div{background:#eaf1fa;border-radius:3mm;padding:2.5mm 3mm;display:flex;flex-direction:column;gap:.6mm}
+.ids span{font-size:2.8mm;text-transform:uppercase;letter-spacing:.3mm;color:#5d6a62;font-weight:600}
+.ids b{font:700 7mm ui-monospace,Menlo,Consolas,monospace;letter-spacing:.4mm;color:#16201a;word-break:break-all}
+.pied{font-size:2.8mm;color:#8a958e}
+</style></head><body>${pages.join("")}<script>document.fonts.ready.then(()=>setTimeout(()=>print(),300))<\/script></body></html>`);
+    w.document.close();
   }
 
   // Mot de passe généré : 6 caractères (minimum imposé par Supabase), sans caractères ambigus (0/O, 1/l/I).

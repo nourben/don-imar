@@ -94,15 +94,16 @@ kbd{font:600 12px ui-monospace,Menlo,monospace;background:#f1f3f0;border:1px sol
         <li data-r="equipe">Sur le grand écran, les promesses ne comptent que si la régie active le « mode promesses » (couleur orange, séparée des dons).</li></ul>` },
     { id: "suivi-benevole", titre: "Page « Suivi des dons » : ce que fait le bénévole", pour: TOUS, html: `
       <p>Le suivi montre les dons par table, en temps réel (une alerte sonore et un message signalent chaque nouveau don).</p>
-      <h3>Les onglets</h3>
-      <ul><li><b>À traiter</b> : dons enregistrés qui attendent un bénévole. C'est votre liste de travail.</li>
+      <p>Un bénévole ne voit que les <b>demandes à traiter</b> : dons enregistrés qui attendent un bénévole. C'est sa liste de travail, rien d'autre.</p>
+      <h3 data-r="equipe">Les onglets (responsables, régie, admin)</h3>
+      <ul data-r="equipe"><li><b>À traiter</b> : dons enregistrés qui attendent un bénévole.</li>
         <li><b>À valider</b> : dons traités par un bénévole, en attente du responsable.</li>
         <li><b>Validés</b>, <b>Tous</b>, <b>Supprimés</b> : pour consulter.</li></ul>
       <h3>Traiter une demande</h3>
       <ol><li>Touchez la ligne du don : la fiche s'ouvre (montant, table, donateur, téléphone, e-mail, moyen de paiement, historique).</li>
         <li>Allez à la table, encaissez ou vérifiez le paiement (terminal, chèque, espèces ; pour un virement, communiquez le RIB et la référence affichés dans la fiche, bouton « Copier »).</li>
-        <li>Appuyez sur <b>« Traiter cette demande de don »</b>. Le don passe dans « À valider ».</li></ol>
-      <ul><li>Tant que le don n'est pas validé en final, vous pouvez corriger la demande (« Modifier la demande » : montant, moyen, table, coordonnées, commentaire, n° de formulaire papier).</li>
+        <li>Appuyez sur <b>« Traiter cette demande de don »</b>. Le don quitte votre liste et passe chez le responsable (« À valider »).</li></ol>
+      <ul><li>Avant de la traiter, vous pouvez corriger la demande (« Modifier la demande » : montant, moyen, table, coordonnées, commentaire, n° de bulletin papier).</li>
         <li>Vous ne pouvez ni valider en final ni supprimer un don : demandez à un responsable.</li>
         <li>Si l'administrateur a activé la <b>restriction des tables</b>, vous ne voyez que les tables qui vous sont attribuées (rappelées en haut de la page).</li>
         <li>L'encadré <b>« ⚙️ Options d'affichage »</b> (fermé par défaut, appuyez dessus pour l'ouvrir) regroupe « Tout ouvrir », « Tout réduire », « Classer les tables par montant » et la case « ⏳ Paiements en ligne en attente ». Fermé, il rappelle en une ligne les options choisies.</li>
@@ -129,7 +130,7 @@ kbd{font:600 12px ui-monospace,Menlo,monospace;background:#f1f3f0;border:1px sol
         <li>« Tout afficher sur le grand écran » / « Tout masquer » agissent sur tous les dons d'un coup. Les promesses ne se cochent pas : elles s'affichent toutes avec le mode promesses.</li>
         <li>Les paiements en ligne en attente et les dons non validés n'apparaissent pas en régie.</li></ul>
       <h3>Saisie manuelle (mode dégradé)</h3>
-      <ul><li>Pour un don papier, une enveloppe, un don reçu hors formulaire : montant (obligatoire), date et heure, don ou promesse, moyen de paiement, table, n° de formulaire, coordonnées, commentaire.</li>
+      <ul><li>Pour un don papier, une enveloppe, un don reçu hors formulaire : montant (obligatoire), date et heure, don ou promesse, moyen de paiement, table, n° de bulletin, coordonnées, commentaire.</li>
         <li>Pas de validation : statut « Saisie régie », affichable tout de suite. Le rapprochement avec les justificatifs se fait après le gala.</li>
         <li>Cliquer sur une saisie manuelle ouvre la fenêtre de correction ; le total du grand écran se met à jour seul.</li></ul>
       <p class="note warn">L'encadré rouge « Paiement en ligne en panne » s'affiche juste au-dessus de la saisie manuelle quand le problème survient. Fermez-le avec la croix.</p>` },
@@ -155,7 +156,8 @@ kbd{font:600 12px ui-monospace,Menlo,monospace;background:#f1f3f0;border:1px sol
         <li><b>Sauvegarde CSV</b> de tous les dons (s'ouvre dans Excel).</li>
         <li><b>Remise à zéro</b> : efface tous les dons et promesses (copie gardée dans la base), phrase REMETTRE A ZERO. Bloquée en mode sécurité.</li>
         <li><b>Tables</b> : nombre de tables, nom facultatif de chaque table, attribution des tables aux bénévoles (une table = un bénévole), restriction « chaque bénévole ne voit que ses tables ».</li>
-        <li><b>Comptes</b> : création (e-mail ou identifiant, mot de passe de 6 caractères minimum), rôle, nom, mot de passe, suppression.</li></ul>` },
+        <li><b>Comptes</b> : création (e-mail ou identifiant, mot de passe de 6 caractères minimum), rôle, nom, mot de passe, suppression.</li>
+        <li><b>Comptes en lot</b> : par exemple benevole1 à benevole15 (« Bénévole 1 »…), mot de passe aléatoire de 6 lettres ; puis « Imprimer les cartes » : 3 cartes par page A4 paysage avec un QR code vers le suivi, l'identifiant et le mot de passe (« Enregistrer au format PDF » pour garder un PDF). Les mots de passe ne s'affichent qu'une fois.</li></ul>` },
     { id: "faq", titre: "Questions fréquentes", pour: TOUS, html: `
       <h3>Un donateur dit avoir payé en ligne mais je ne vois pas son don</h3>
       <p>Dans le suivi, ouvrez « ⚙️ Options d'affichage », cochez « ⏳ Paiements en ligne en attente » et cherchez son nom : s'il est grisé, Mollie n'a pas encore confirmé. S'il n'y est pas, son paiement n'a pas abouti : proposez-lui le terminal ou un autre moyen.</p>

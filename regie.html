@@ -92,7 +92,7 @@ td .amt{font-size:17px}
           <div class="ligne l3">
             <div><label class="f" for="m_nom">Nom</label><input id="m_nom" name="nom"></div>
             <div><label class="f" for="m_prenom">Prénom</label><input id="m_prenom" name="prenom"></div>
-            <div><label class="f" for="m_formulaire">N° de formulaire</label><input id="m_formulaire" name="numero_formulaire"></div>
+            <div><label class="f" for="m_formulaire">N° de bulletin</label><input id="m_formulaire" name="numero_formulaire"></div>
           </div>
           <div class="ligne l3">
             <div><label class="f" for="m_email">E-mail</label><input id="m_email" name="email" type="email"></div>
@@ -160,7 +160,7 @@ td .amt{font-size:17px}
       </div>
       <div class="ligne l2" id="c_dpBox"${d.nature === "promesse" ? "" : " hidden"}><div><label class="f" for="c_date_promesse">Virement prévu le</label><input id="c_date_promesse" data-k="date_promesse" type="date" value="${esc(d.date_promesse || "")}"></div></div>
       <div class="ligne l2">
-        ${ch("numero_formulaire", "N° de formulaire", d.numero_formulaire)}
+        ${ch("numero_formulaire", "N° de bulletin", d.numero_formulaire)}
         <div><label class="f" for="c_table">Table</label><input type="hidden" id="c_table" data-k="table" value="${esc(d.table_num ?? "")}"></div>
       </div>
       <div class="ligne l2">${ch("nom", "Nom", d.nom)}${ch("prenom", "Prénom", d.prenom)}</div>

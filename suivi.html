@@ -60,7 +60,7 @@
 .row .motif{grid-column:2/4;font-size:12.5px;color:var(--err)}
 .suppr{border-radius:14px;padding:12px 14px;background:var(--errbg);border:1.5px solid #f2c2bc;color:#7a1d16;display:grid;gap:4px;font-size:14px}
 .suppr b{font:800 15px Outfit,sans-serif}
-#annulBox[hidden]{display:none}
+#annulBox[hidden],#vue[hidden],#moyen[hidden]{display:none}
 #vue button[data-v=supprimes][aria-pressed=true]{color:var(--err)}
 .seg button b{font-weight:600;color:var(--mute)}
 .sum{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
@@ -196,6 +196,11 @@ body:has(.alertes:not(:empty)) .toasts{bottom:calc(16px + min(33vh, var(--hA, 0p
         const h = e.target.closest(".th"); if (h) { basculer(h.closest(".tbl").dataset.k, [...c.querySelectorAll(".tbl")].map((t) => t.dataset.k)); rendu(); return; }
         const r = e.target.closest(".row"); if (r) detail(+r.dataset.id); };
     }
+    // Bénévole : rôle limité, il ne voit que les demandes « À traiter » (pas d'onglets ni de filtre par moyen).
+    const limite = E.role === "benevole";
+    c.querySelector("#vue").hidden = limite; c.querySelector("#moyen").hidden = limite;
+    if (limite) { f.vue = "a_traiter"; f.moyen = ""; c.querySelector("#moyen").value = ""; }
+    else if (!VUES[f.vue]) f.vue = peutValider() ? "a_valider" : "a_traiter";
     const liste = filtrer();
     const parTable = new Map();
     liste.forEach((d) => { const k = d.table_num ?? "∅"; if (!parTable.has(k)) parTable.set(k, []); parTable.get(k).push(d); });
@@ -245,7 +250,7 @@ body:has(.alertes:not(:empty)) .toasts{bottom:calc(16px + min(33vh, var(--hA, 0p
       <dt>E-mail</dt><dd>${esc(d.email || "—")}</dd>
       <dt>Newsletter</dt><dd>${d.newsletter ? "Oui" + (d.newsletter_le ? " (accord le " + dateHeure(d.newsletter_le) + ")" : "") : "Non"}</dd>
       ${d.recu_fiscal ? `<dt>Adresse</dt><dd>${esc([d.adresse, d.code_postal, d.ville].filter(Boolean).join(", ") || "—")}</dd>` : ""}
-      ${d.numero_formulaire ? `<dt>Formulaire n°</dt><dd>${esc(d.numero_formulaire)}</dd>` : ""}
+      ${d.numero_formulaire ? `<dt>Bulletin n°</dt><dd>${esc(d.numero_formulaire)}</dd>` : ""}
       ${d.commentaire ? `<dt>Commentaire</dt><dd>${esc(d.commentaire)}</dd>` : ""}
       <dt>État</dt><dd>${ETATS[d.statut]}</dd>
       ${d.benevole_le ? `<dt>Bénévole</dt><dd>${dateHeure(d.benevole_le)} · ${esc(d.benevole_par)}</dd>` : ""}
@@ -255,7 +260,7 @@ body:has(.alertes:not(:empty)) .toasts{bottom:calc(16px + min(33vh, var(--hA, 0p
       ${modifiable ? `<details><summary style="cursor:pointer;font-weight:600;color:var(--blue)">Modifier la demande</summary><form id="editF" style="display:grid;gap:10px;margin-top:10px">
         <div class="grid2">${champ("montant", "Montant (€)", d.montant_eur, "number")}
         <div><label class="f" for="e_moyen">Moyen</label><select id="e_moyen" data-k="moyen">${Object.entries(MOYENS).map(([k, v]) => `<option value="${k}"${d.moyen === k ? " selected" : ""}>${v}</option>`).join("")}</select></div>
-        ${champ("table", "Table", d.table_num, "number")}${champ("numero_formulaire", "N° formulaire papier", d.numero_formulaire)}
+        ${champ("table", "Table", d.table_num, "number")}${champ("numero_formulaire", "N° de bulletin", d.numero_formulaire)}
         ${champ("prenom", "Prénom", d.prenom)}${champ("nom", "Nom", d.nom)}${champ("telephone", "Téléphone", d.telephone, "tel")}${champ("email", "E-mail", d.email, "email")}</div>
         ${champ("adresse", "Adresse", d.adresse)}<div class="grid2">${champ("code_postal", "Code postal", d.code_postal)}${champ("ville", "Ville", d.ville)}</div>
         <div><label class="f" for="e_commentaire">Commentaire</label><textarea id="e_commentaire" data-k="commentaire">${esc(d.commentaire || "")}</textarea></div>
