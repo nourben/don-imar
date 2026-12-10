@@ -275,6 +275,7 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 <button class="choix" type="button" id="cTerminal"><span class="ch-t"><b>Payer sur le terminal d'un bénévole</b><small>Un bénévole vient à votre table avec un terminal de paiement</small></span>
 <span class="badges"><span class="bdg b-term"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M9 6.5h6M9.5 12h1M13.5 12h1M9.5 15.5h1M13.5 15.5h1"/></svg>Terminal</span></span></button>
 <div class="autres" id="cKo" hidden>
+<button class="choix choix-s" type="button" id="cRessai"><span class="ch-t"><b>Réessayer le paiement en ligne</b><small>Utile après une petite coupure réseau</small></span></button>
 <button class="choix choix-s" type="button" id="cAutre"><span class="ch-t"><b>Choisir un autre moyen de paiement</b><small>Chèque, espèces ou virement</small></span></button>
 <button class="link" type="button" id="cAnnuler">Ne pas faire de don</button>
 </div>
@@ -327,7 +328,7 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 <script src="assets/stats.js"></script>
 <script src="assets/dateheure.js"></script>
 <script>
-const APP_VERSION="20261210041914";
+const APP_VERSION="20261210043006";
 {
 const TYPES={
  perso:{rate:.66,label:"Particulier",sub:"Grâce à la réduction d'impôt de 66 %, votre don vous coûte trois fois moins.",
@@ -565,6 +566,7 @@ $("cRetour").addEventListener("click",()=>{st.mode=null;closeOv($("payOv"),false
 function autreMoyen(){st.mode=null;st.pay=null;closeOvSilencieux();render();document.querySelectorAll(".pay").forEach(b=>b.setAttribute("aria-pressed","false"));
  const z=$("pays");z.scrollIntoView({behavior:"smooth",block:"center"});$("payMsg").style.display="block";window.Stats&&Stats.etape("autre_moyen")}
 $("cAutre").addEventListener("click",autreMoyen);
+$("cRessai").addEventListener("click",()=>{window.Stats&&Stats.etape("reessai_fenetre",{n:Date.now()});st.mode="enligne";closeOvSilencieux();submit()});
 $("cAnnuler").addEventListener("click",()=>{window.Stats&&Stats.etape("abandon_volontaire");closeOv($("payOv"),true)});
 function closeOvSilencieux(){$("payOv").classList.remove("on");document.body.style.overflow=""}
 let promCtx=null;

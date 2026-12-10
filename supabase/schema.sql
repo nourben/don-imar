@@ -885,3 +885,14 @@ begin
 end $$;
 revoke all on function public.vider_stats(text) from public, anon;
 grant execute on function public.vider_stats(text) to authenticated;
+
+-- Alerte équipe : le paiement en ligne échoue côté site (Mollie injoignable, clé invalide…) plusieurs fois en 10 minutes.
+create or replace function public.alerte_paiement() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform _exiger(array['responsable','regie']);
+  return (select jsonb_build_object('nb', count(*), 'dernier', max(le)) from evenements
+           where type = 'erreur' and detail->>'genre' = 'paiement' and le > now() - interval '10 minutes');
+end $$;
+revoke all on function public.alerte_paiement() from public, anon;
+grant execute on function public.alerte_paiement() to authenticated;

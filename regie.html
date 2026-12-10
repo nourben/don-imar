@@ -76,6 +76,7 @@ td .amt{font-size:17px}
         <label class="switch"><input type="checkbox" id="paillettes"><div><b>Animation paillettes</b><span>Pluie de paillettes sur le grand écran à chaque don affiché</span></div></label>
         <a class="btn" href="ecran.html" target="_blank" rel="noopener" style="margin-left:auto">Ouvrir le grand écran ↗</a>
       </div>
+      <div id="alertePay"></div>
       <details class="card manuel" id="manuel"><summary>Saisie manuelle <span>mode dégradé · un don papier, une enveloppe…</span></summary>
         <form id="manF" novalidate>
           <div class="ligne l3">
@@ -104,6 +105,7 @@ td .amt{font-size:17px}
       <div class="tabs"><div class="seg" id="ong"><button data-o="dons" aria-pressed="true">Dons validés</button><button data-o="promesses" aria-pressed="false">Promesses</button></div><span class="sp"></span>
         <button class="btn" id="toutAff">Tout afficher sur le grand écran</button><button class="btn" id="rienAff">Tout masquer</button></div>
       <div class="tablewrap" id="liste"></div>`;
+    E.surveillerPaiement(c.querySelector("#alertePay"));
     const man = c.querySelector("#manuel");
     // Composants : date + heure, don/promesse, moyen de paiement avec icônes.
     DateHeure.monter(c.querySelector("#m_le"), { heure: true });

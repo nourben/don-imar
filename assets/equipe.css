@@ -109,3 +109,8 @@ input:not([type=checkbox]):not([type=radio]){height:42px}
 .tgrid2 button{display:grid;align-content:center;justify-items:center;line-height:1.05;padding:2px 3px;height:52px}
 .tgrid2 button small{display:block;max-width:100%;font:600 10px Inter,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.8;margin-top:2px}
 .tnom{font-weight:500;color:var(--mute)}
+
+/* Alerte « paiement en ligne en panne » (régie, suivi des responsables) */
+.alerte-pay{position:relative;background:var(--errbg);border:2px solid #e0574a;color:#7a1d16;border-radius:14px;padding:12px 44px 12px 16px;margin:0 0 14px;box-shadow:0 4px 14px rgba(179,38,30,.15)}
+.alerte-pay b{font:800 17px Outfit,sans-serif;display:block}.alerte-pay p{margin:4px 0 0;font-size:14px}.alerte-pay a{color:inherit;font-weight:700}
+.alerte-pay .x{position:absolute;top:8px;right:8px;width:32px;height:32px;border-radius:50%;border:0;background:rgba(122,29,22,.1);color:#7a1d16;font-size:20px;line-height:1;cursor:pointer}

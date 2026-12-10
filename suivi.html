@@ -166,7 +166,7 @@ body:has(.alertes:not(:empty)) .toasts{bottom:calc(16px + min(33vh, var(--hA, 0p
     if (!f.vue) f.vue = peutValider() ? "a_valider" : "a_traiter";
     if (!c.dataset.ok) {
       c.dataset.ok = 1;
-      c.innerHTML = `<div class="filters">
+      c.innerHTML = `<div id="alertePay"></div><div class="filters">
         <div class="seg" id="vue">${Object.entries(VUES).map(([k, [t]]) => `<button data-v="${k}" aria-pressed="${k === f.vue}">${t} <b data-n="${k}"></b></button>`).join("")}</div>
         <select id="moyen" aria-label="Moyen de paiement"><option value="">Tous les moyens</option><option value="especes">Espèces</option><option value="cheque">Chèque</option><option value="virement">Virement</option><option value="carte">Carte</option><option value="promesse">Promesses</option></select>
         <input id="q" type="search" placeholder="Nom, référence, téléphone…" aria-label="Rechercher">
@@ -174,6 +174,7 @@ body:has(.alertes:not(:empty)) .toasts{bottom:calc(16px + min(33vh, var(--hA, 0p
         <label class="fant" title="Dons payés par carte en ligne dont le paiement n'est pas encore validé par Mollie"><input type="checkbox" id="fantomes"> ⏳ Paiements en ligne en attente</label>
         <button class="btn tri" id="triMt" type="button" aria-pressed="false" title="Classer les tables de la plus grosse à la plus petite (total des dons affichés)">↓ Classer les tables par montant</button>
         <div class="sum" id="sum"></div></div><div id="mesT" class="mest" hidden></div><div id="liste"></div>`;
+      if (peutValider()) E.surveillerPaiement(c.querySelector("#alertePay"));   // responsables, régie, admin
       c.querySelector("#triMt").onclick = () => { parMontant = !parMontant; localStorage.setItem("suivi-tri-montant", parMontant ? "1" : ""); rendu(); };
       c.querySelector("#toutOuv").onclick = () => { ouvertes = null; memo(); rendu(); };
       c.querySelector("#toutRed").onclick = () => { ouvertes = []; memo(); rendu(); };

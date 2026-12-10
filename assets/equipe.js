@@ -381,6 +381,27 @@
       verifier(); this._vTimer = setInterval(verifier, 30000);
       document.addEventListener("visibilitychange", () => { if (!document.hidden) verifier(); });
     },
+    // Alerte « paiement en ligne en panne » : 3 échecs ou plus en 10 minutes (Mollie injoignable, clé invalide…).
+    // Encadré fermable (croix) ; il revient si de nouveaux échecs arrivent après la fermeture.
+    surveillerPaiement(el) {
+      if (!el) return; this._alerteEl = el;
+      const verifier = async () => {
+        const box = this._alerteEl; if (!box || !document.body.contains(box)) return;
+        let k = null;
+        try {
+          if (DEMO) { const l = JSON.parse(localStorage.getItem("demo-stats") || "[]").filter((e) => e.type === "erreur" && e.detail?.genre === "paiement" && Date.now() - new Date(e.le) < 10 * 6e4);
+            k = { nb: l.length, dernier: l.length ? l[l.length - 1].le : null }; }
+          else if (this.sb) { const { data, error } = await this.sb.rpc("alerte_paiement"); if (!error) k = data; }
+        } catch (e) { /* réessai à la minute suivante */ }
+        const fermee = localStorage.getItem("alerte-paiement-fermee") || "";
+        if (!k || k.nb < 3 || !k.dernier || k.dernier <= fermee) { box.innerHTML = ""; return; }
+        box.innerHTML = `<div class="alerte-pay" role="alert"><button type="button" class="x" aria-label="Fermer l'alerte">×</button>
+          <b>⚠️ Paiement en ligne en panne</b><p>${k.nb} échecs du paiement en ligne ces 10 dernières minutes (dernier à ${heure(k.dernier)}). Les donateurs ne peuvent pas payer en ligne : le site leur propose le terminal d'un bénévole ou un autre moyen de paiement.
+          ${this.role === "admin" ? `Vérifiez Mollie (clés, compte) ou coupez le paiement en ligne dans <a href="admin.html#r_paiement">l'admin</a>.` : "Prévenez l'administrateur : il peut vérifier Mollie ou couper le paiement en ligne."}</p></div>`;
+        box.querySelector(".x").onclick = () => { localStorage.setItem("alerte-paiement-fermee", k.dernier); box.innerHTML = ""; };
+      };
+      verifier(); clearInterval(this._apTimer); this._apTimer = setInterval(verifier, 60000);
+    },
     // Filet de sécurité du paiement en ligne : si une notification Mollie s'est perdue, les pages suivi et régie
     // demandent toutes les minutes à la fonction « rapprocher » de relire les paiements en attente (un seul appareil le fait vraiment).
     rattrapagePaiements() {

@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Guide d'utilisation · IMAR-ONG</title>
+<link rel="stylesheet" href="assets/nav.css">
+<link rel="stylesheet" href="assets/equipe.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+.gd{display:grid;gap:14px;max-width:860px}
+.gd .intro{font-size:15px}
+.gd h2{font:700 20px Outfit,sans-serif;margin:0}
+.gd h3{font:700 16px Inter,sans-serif;margin:16px 0 4px}
+.gd p{margin:6px 0}.gd ul,.gd ol{margin:6px 0;padding-left:22px}.gd li{margin:3px 0}
+.rub>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.rub>summary::-webkit-details-marker{display:none}
+.rub>summary::after{content:"";margin-left:auto;width:10px;height:10px;border-right:2.5px solid var(--mute);border-bottom:2.5px solid var(--mute);transform:rotate(45deg);transition:transform .2s}
+.rub:not([open])>summary::after{transform:rotate(-45deg)}
+.rubc{margin-top:10px;font-size:14.5px;line-height:1.6}
+.roles{display:flex;gap:4px;flex-wrap:wrap}
+.role{border-radius:99px;padding:1px 8px;font:600 11.5px Inter,sans-serif;background:var(--soft);color:var(--blue)}
+.role.benevole{background:#e5f4ea;color:#1d6b3e}.role.responsable{background:#fff4d6;color:#7a5200}.role.regie{background:#ece9f6;color:#4b3a8f}.role.admin{background:#fbe9e7;color:#8a1c12}
+.note{background:var(--soft);border-radius:12px;padding:10px 12px;margin:10px 0;font-size:14px}
+.note.warn{background:var(--warnbg);color:#5c3d00}
+.etats{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:8px 0}
+.etats b{white-space:nowrap}
+.sommaire{display:flex;flex-wrap:wrap;gap:6px}
+.sommaire a{border:1.5px solid var(--line);border-radius:99px;padding:4px 12px;font:600 13px Inter,sans-serif;color:var(--ink);text-decoration:none;background:#fff}
+.sommaire a:hover{border-color:var(--blue);color:var(--blue)}
+kbd{font:600 12px ui-monospace,Menlo,monospace;background:#f1f3f0;border:1px solid var(--line);border-radius:5px;padding:0 5px}
+.outils{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+@media print{.side,.burger,.outils,.bar .pill{display:none!important}.rub{break-inside:avoid}.rub:not([open]) .rubc{display:block}}
+</style>
+</head>
+<body data-page="guide">
+<main class="wrap" id="app"></main>
+<script src="assets/config.js"></script>
+<script src="assets/stats.js"></script>
+<script src="assets/vendor/supabase-2.120.0.js"></script>
+<script src="assets/equipe.js"></script>
+<script src="assets/nav.js"></script>
+<script>
+(() => {
+  const E = Equipe;
+  const R = { benevole: "Bénévole", responsable: "Responsable", regie: "Régie", admin: "Admin" };
+  const TOUS = ["benevole", "responsable", "regie", "admin"], EQUIPE = ["responsable", "regie", "admin"];
+  // Chaque section : à qui elle s'adresse. Un bénévole ne voit que les sections qui le concernent ; les autres rôles voient tout.
+  const SECTIONS = [
+    { id: "roles", titre: "Les rôles", pour: TOUS, html: `
+      <p>Chaque membre de l'équipe se connecte avec son propre compte (e-mail ou identifiant + mot de passe), créé par l'administrateur. Le rôle décide de ce que l'on peut voir et faire.</p>
+      <div class="etats">
+        <b>Bénévole</b><span>Accueille les donateurs à ses tables, traite les demandes de don (encaisse, vérifie), consulte le suivi. Ne valide pas en final, ne supprime pas.</span>
+        <b data-r="equipe">Responsable</b><span data-r="equipe">Tout ce que fait un bénévole, plus la validation finale, la suppression d'un don (avec motif), l'accès à la régie et aux statistiques. Reçoit les alertes « gros paiement en ligne » et « paiement en ligne en panne ».</span>
+        <b data-r="equipe">Régie</b><span data-r="equipe">Pilote la soirée : choisit ce qui s'affiche sur le grand écran, saisit les dons papier, règle le son, les paillettes et le mode promesses. Mêmes droits que le responsable dans le suivi.</span>
+        <b data-r="equipe">Admin</b><span data-r="equipe">Tous les droits, partout. Seul à pouvoir gérer les comptes, les tables, le paiement en ligne, le mode sécurité du gala, la remise à zéro et à vider les statistiques.</span>
+      </div>` },
+    { id: "cycle", titre: "La vie d'un don (statuts)", pour: TOUS, html: `
+      <p>Un don passe par plusieurs étapes. L'étiquette de couleur sur chaque ligne indique où il en est.</p>
+      <div class="etats">
+        <b>Enregistré</b><span>Le donateur vient de remplir le formulaire. Il apparaît dans « À traiter » : un bénévole doit passer à la table.</span>
+        <b>Validé bénévole</b><span>Le bénévole a traité la demande (paiement reçu ou vérifié). Il passe dans « À valider ».</span>
+        <b>Validé (final)</b><span>Un responsable (ou la régie) a confirmé. Un paiement en ligne réussi arrive directement ici.</span>
+        <b>Affiché</b><span>La régie l'a mis sur le grand écran : il compte dans l'anneau de l'objectif.</span>
+        <b>Saisie régie</b><span>Don papier saisi par la régie : pas de validation, rapprochement fait après le gala.</span>
+        <b>⏳ Paiement en ligne en attente</b><span>Le donateur est en train de payer sur la page Mollie, ou Mollie n'a pas encore confirmé. Grisé : on peut le consulter mais rien faire.</span>
+        <b>Supprimé</b><span>Retiré par un responsable ou la régie, avec un motif obligatoire. Reste visible dans « Supprimés ».</span>
+      </div>
+      <p class="note">Un paiement en ligne refusé, annulé ou abandonné n'est <b>pas enregistré</b> : il n'apparaît nulle part.</p>` },
+    { id: "don", titre: "Page « Faire un don » (formulaire public)", pour: TOUS, html: `
+      <p>C'est la page que les donateurs ouvrent sur leur téléphone (QR code) ou sur une tablette de table. Aucune connexion n'est demandée.</p>
+      <h3>Ce que remplit le donateur</h3>
+      <ol><li><b>Qui donne</b> : particulier, entreprise ou association (raison sociale et SIREN/SIRET/RNA pour les deux derniers).</li>
+        <li><b>Montant</b> : montants proposés ou montant libre. Le coût réel après réduction d'impôt est affiché quand il demande un reçu fiscal.</li>
+        <li><b>Table</b> : obligatoire, choisie dans une grille (numéro et, si l'admin l'a donné, nom de la table).</li>
+        <li><b>Moyen de paiement</b> : carte bancaire, chèque (à l'ordre d'IMAR-ONG), espèces ou virement.</li>
+        <li><b>Coordonnées</b> : prénom, nom, téléphone, e-mail (obligatoires) ; adresse seulement s'il veut un reçu fiscal ; newsletter facultative (case jamais pré-cochée).</li></ol>
+      <h3>Après « Valider mon don »</h3>
+      <ul><li><b>Chèque, espèces, virement, carte au terminal</b> : le don est enregistré, un message dit qu'un bénévole arrive à la table. Pour le virement, le bénévole donne le RIB et la référence du don.</li>
+        <li><b>Carte, quand le paiement en ligne est activé</b> : une fenêtre récapitule le don et propose « Payer en ligne maintenant » (carte, PayPal, Apple Pay, Google Pay sur la page sécurisée Mollie) ou « Payer sur le terminal d'un bénévole ».</li>
+        <li><b>Carte, quand le paiement en ligne est coupé</b> : aucune mention du paiement en ligne, le bénévole vient avec le terminal.</li></ul>
+      <h3>Si le paiement en ligne ne marche pas</h3>
+      <ul><li><b>Mollie indisponible</b> : rien n'est enregistré. Dans la fenêtre, « Payer en ligne » est grisé avec un message ; le donateur peut réessayer, payer au terminal, choisir un autre moyen ou ne pas donner. S'il revalide plus tard, le paiement en ligne lui est reproposé.</li>
+        <li><b>Paiement refusé ou annulé sur Mollie</b> : de retour sur le site, « Paiement non abouti » ; rien n'est enregistré. Il peut réessayer, payer au terminal, choisir un autre moyen (formulaire prérempli) ou ne pas donner.</li>
+        <li><b>Paiement encore en vérification</b> : « Paiement en cours de validation ». Le don s'enregistrera tout seul dès que Mollie confirme ; inutile de payer une deuxième fois.</li></ul>
+      <p class="note">Sans réseau, le don est gardé sur l'appareil et envoyé automatiquement au retour de la connexion (bandeau « en attente »).</p>
+      <p class="note warn" data-r="equipe">Mode test (réglé dans l'admin) : le donateur voit « 🧪 Mode test actif : paiement fictif » avant la page Mollie. Aucun débit réel.</p>` },
+    { id: "promesse", titre: "Page « Promesse de don »", pour: TOUS, html: `
+      <p>Pour un donateur qui préfère donner plus tard par virement. Même formulaire, avec une <b>date de virement prévue</b> (aujourd'hui ou plus tard) à la place du moyen de paiement.</p>
+      <ul><li>Après l'envoi : la référence à mettre dans le libellé du virement (le RIB d'IMAR-ONG lui est envoyé par e-mail), un bouton pour ajouter un rappel au calendrier, et un rappel par e-mail la veille (facultatif).</li>
+        <li>La promesse apparaît dans le suivi avec l'étiquette « Promesse » et sa date.</li>
+        <li data-r="equipe">Sur le grand écran, les promesses ne comptent que si la régie active le « mode promesses » (couleur orange, séparée des dons).</li></ul>` },
+    { id: "suivi-benevole", titre: "Page « Suivi des dons » : ce que fait le bénévole", pour: TOUS, html: `
+      <p>Le suivi montre les dons par table, en temps réel (une alerte sonore et un message signalent chaque nouveau don).</p>
+      <h3>Les onglets</h3>
+      <ul><li><b>À traiter</b> : dons enregistrés qui attendent un bénévole. C'est votre liste de travail.</li>
+        <li><b>À valider</b> : dons traités par un bénévole, en attente du responsable.</li>
+        <li><b>Validés</b>, <b>Tous</b>, <b>Supprimés</b> : pour consulter.</li></ul>
+      <h3>Traiter une demande</h3>
+      <ol><li>Touchez la ligne du don : la fiche s'ouvre (montant, table, donateur, téléphone, e-mail, moyen de paiement, historique).</li>
+        <li>Allez à la table, encaissez ou vérifiez le paiement (terminal, chèque, espèces ; pour un virement, communiquez le RIB et la référence affichés dans la fiche, bouton « Copier »).</li>
+        <li>Appuyez sur <b>« Traiter cette demande de don »</b>. Le don passe dans « À valider ».</li></ol>
+      <ul><li>Tant que le don n'est pas validé en final, vous pouvez corriger la demande (« Modifier la demande » : montant, moyen, table, coordonnées, commentaire, n° de formulaire papier).</li>
+        <li>Vous ne pouvez ni valider en final ni supprimer un don : demandez à un responsable.</li>
+        <li>Si l'administrateur a activé la <b>restriction des tables</b>, vous ne voyez que les tables qui vous sont attribuées (rappelées en haut de la page).</li>
+        <li>« Tout ouvrir », « Tout réduire » et un appui sur le titre d'une table servent à replier les tables ; votre choix est gardé sur votre téléphone. « Classer les tables par montant » trie les tables de la plus grosse à la plus petite.</li></ul>
+      <h3>⏳ Paiements en ligne en attente</h3>
+      <p>Un don payé par carte en ligne apparaît grisé dans « À traiter » tant que Mollie n'a pas confirmé le paiement. Vous pouvez ouvrir la fiche, mais pas la traiter ni la modifier. Si le donateur s'inquiète, expliquez-lui que le prestataire de paiement n'a pas encore validé son paiement : le don passera tout seul en « Validé » une fois payé, ou disparaîtra si le paiement échoue. La case « ⏳ Paiements en ligne en attente » (cochée par défaut) les affiche ou les masque.</p>` },
+    { id: "suivi-resp", titre: "Page « Suivi des dons » : responsables et régie", pour: EQUIPE, html: `
+      <ul><li>Vous arrivez sur l'onglet <b>« À valider »</b>.</li>
+        <li><b>Validation finale</b> : dans la fiche d'un don « Validé bénévole », bouton « Validation finale (montant) ». Le don passe en « Validé » et peut être affiché sur le grand écran par la régie.</li>
+        <li><b>Traiter vous-même une demande</b> : possible, avec une confirmation (c'est normalement le travail du bénévole).</li>
+        <li><b>Supprimer</b> : bouton « 🗑 Supprimer » dans la fiche, motif obligatoire (doublon, donateur parti, erreur…). Possible jusqu'à la validation finale et pour les saisies régie ; un don affiché sur le grand écran doit d'abord en être retiré par la régie. Le don reste visible dans « Supprimés » avec votre nom, l'heure et le motif.</li>
+        <li><b>Alertes rouges « gros paiement en ligne »</b> : un paiement en ligne confirmé d'un montant supérieur ou égal au seuil réglé par l'admin s'affiche en rouge et reste jusqu'à ce que vous le fermiez.</li>
+        <li><b>Alerte « Paiement en ligne en panne »</b> : encadré rouge au-dessus des onglets quand le paiement en ligne échoue au moins 3 fois en 10 minutes. Fermez-le avec la croix ; il revient si de nouveaux échecs arrivent. Prévenez l'admin (vérifier Mollie ou couper le paiement en ligne).</li>
+        <li><b>Paiements en attente depuis plus de 15 min</b> : une pastille orange le signale en haut de la liste.</li></ul>` },
+    { id: "regie", titre: "Page « Régie »", pour: EQUIPE, html: `
+      <p>Accessible aux rôles régie, responsable et admin.</p>
+      <h3>Réglages de la soirée</h3>
+      <ul><li><b>Mode promesses de dons</b> : affiche (ou non) les promesses sur le grand écran, en orange, à côté des dons.</li>
+        <li><b>Son du grand écran</b> : fanfare à chaque don affiché (un son de test joue à l'activation).</li>
+        <li><b>Animation paillettes</b> : pluie de paillettes sur le grand écran à chaque don affiché.</li></ul>
+      <h3>Afficher sur le grand écran</h3>
+      <ul><li>L'onglet « Dons » liste les dons validés en final et les saisies régie, du plus gros au plus petit (10 par page dès 11 dons).</li>
+        <li>Cochez un don pour l'afficher : il s'ajoute à l'anneau du grand écran (avec la fanfare et les paillettes si activées). Décochez pour le retirer.</li>
+        <li>« Tout afficher sur le grand écran » / « Tout masquer » agissent sur tous les dons d'un coup. Les promesses ne se cochent pas : elles s'affichent toutes avec le mode promesses.</li>
+        <li>Les paiements en ligne en attente et les dons non validés n'apparaissent pas en régie.</li></ul>
+      <h3>Saisie manuelle (mode dégradé)</h3>
+      <ul><li>Pour un don papier, une enveloppe, un don reçu hors formulaire : montant (obligatoire), date et heure, don ou promesse, moyen de paiement, table, n° de formulaire, coordonnées, commentaire.</li>
+        <li>Pas de validation : statut « Saisie régie », affichable tout de suite. Le rapprochement avec les justificatifs se fait après le gala.</li>
+        <li>Cliquer sur une saisie manuelle ouvre la fenêtre de correction ; le total du grand écran se met à jour seul.</li></ul>
+      <p class="note warn">L'encadré rouge « Paiement en ligne en panne » s'affiche juste au-dessus de la saisie manuelle quand le problème survient. Fermez-le avec la croix.</p>` },
+    { id: "ecran", titre: "Page « Grand écran »", pour: TOUS, html: `
+      <p>Page projetée dans la salle, ouverte sans connexion. Elle affiche l'anneau de progression vers l'objectif, le total des dons affichés par la régie et, en mode promesses, les promesses en orange.</p>
+      <ul><li>À chaque nouveau don affiché : bulle « + montant », fanfare et paillettes (selon les réglages de la régie).</li>
+        <li>Double-clic sur le logo : plein écran.</li>
+        <li>Seuls les dons choisis par la régie y apparaissent : un don enregistré ou validé n'y est pas automatiquement.</li></ul>` },
+    { id: "stats", titre: "Page « Statistiques »", pour: EQUIPE, html: `
+      <p>Réservée aux rôles responsable, régie et admin. Mesure anonyme (aucun nom, aucune adresse IP, aucune valeur saisie), mise à jour chaque minute. Choix de la période et de l'affichage par heure ou par jour ; chaque module se replie.</p>
+      <ul><li><b>Chiffres clés</b> : visiteurs, visites, pages vues, durée, rebond, formulaires remplis, erreurs, et « Est-ce que ça convertit ? » (part des visiteurs qui ont donné, par site Cloudflare / GitHub).</li>
+        <li><b>Dons et promesses heure par heure</b>, <b>visites par tranche de 5 minutes</b> (défilement).</li>
+        <li><b>Pages visitées</b> (par site), <b>appareils, navigateurs, provenance</b>.</li>
+        <li><b>Où les visiteurs s'arrêtent</b> sur les formulaires, et le champ qui bloque.</li>
+        <li><b>Paiement en ligne</b> (essais, réussites, échecs) et <b>erreurs détectées</b> (page, dernière action, étape).</li>
+        <li data-r="admin">Admin : « Vider les statistiques » en bas de page (phrase VIDER LES STATS), par exemple après les tests.</li></ul>` },
+    { id: "admin", titre: "Page « Admin »", pour: EQUIPE, html: `
+      <p>Tout le monde peut l'ouvrir, mais seules les actions de l'<b>admin</b> fonctionnent.</p>
+      <ul><li><b>Mode sécurité du gala</b> : à activer pour démarrer le gala (phrase ACTIVER LE MODE SECURITE). Force les paiements réels, coupe le mode démo, et verrouille le mode démo, le mode test et la remise à zéro. Les dons ne sont pas touchés. Arrêt avec ARRETER LE MODE SECURITE.</li>
+        <li><b>Paiement en ligne</b> : interrupteur (coupé = un bénévole vient avec le terminal) et mode Test / Réel (confirmation pour passer en réel ; Réel forcé en mode sécurité).</li>
+        <li><b>Mode démo</b> : données fictives sur toutes les pages, pour former l'équipe.</li>
+        <li><b>Objectif du gala</b> (anneau du grand écran) et <b>seuil des alertes</b> « gros paiement en ligne ».</li>
+        <li><b>Sauvegarde CSV</b> de tous les dons (s'ouvre dans Excel).</li>
+        <li><b>Remise à zéro</b> : efface tous les dons et promesses (copie gardée dans la base), phrase REMETTRE A ZERO. Bloquée en mode sécurité.</li>
+        <li><b>Tables</b> : nombre de tables, nom facultatif de chaque table, attribution des tables aux bénévoles (une table = un bénévole), restriction « chaque bénévole ne voit que ses tables ».</li>
+        <li><b>Comptes</b> : création (e-mail ou identifiant, mot de passe de 6 caractères minimum), rôle, nom, mot de passe, suppression.</li></ul>` },
+    { id: "faq", titre: "Questions fréquentes", pour: TOUS, html: `
+      <h3>Un donateur dit avoir payé en ligne mais je ne vois pas son don</h3>
+      <p>Cochez « ⏳ Paiements en ligne en attente » dans le suivi et cherchez son nom : s'il est grisé, Mollie n'a pas encore confirmé. S'il n'y est pas, son paiement n'a pas abouti : proposez-lui le terminal ou un autre moyen.</p>
+      <h3>Je me suis trompé de montant ou de table</h3>
+      <p>Ouvrez la fiche et utilisez « Modifier la demande » tant que le don n'est pas validé en final. Ensuite, demandez à un responsable.</p>
+      <h3>Un don est en double</h3>
+      <p>Prévenez un responsable : il le supprime avec le motif « doublon ».</p>
+      <h3>Le site se recharge tout seul</h3>
+      <p>Une nouvelle version a été publiée : les pages se mettent à jour d'elles-mêmes quand personne n'est en train de saisir.</p>
+      <h3 data-r="equipe">Le paiement en ligne échoue pour tout le monde</h3>
+      <p data-r="equipe">L'encadré « Paiement en ligne en panne » s'affiche en régie et dans le suivi. L'admin vérifie Mollie ou coupe le paiement en ligne : les donateurs passent alors au terminal.</p>` },
+  ];
+
+  function rendu() {
+    const c = document.getElementById("contenu"), role = E.role || "benevole";
+    if (c.dataset.role === role) return;   // le guide ne change pas quand les dons bougent
+    c.dataset.role = role;
+    const voit = (s) => role !== "benevole" || s.pour.includes("benevole");
+    const liste = SECTIONS.filter(voit);
+    const ouverts = JSON.parse(localStorage.getItem("guide-ouverts") || "null");
+    c.innerHTML = `<div class="gd">
+      <div class="card intro"><p style="margin-top:0">Bienvenue dans le guide de l'équipe du gala. ${role === "benevole" ? "Il présente ce qui concerne votre rôle de <b>bénévole</b>, page par page." : `Vous êtes <b>${R[role]}</b> : vous voyez toutes les règles, pour tous les rôles. Les pastilles de couleur indiquent à qui chaque partie s'adresse.`}</p>
+        <div class="sommaire">${liste.map((s) => `<a href="#g_${s.id}">${s.titre.replace(/^Page /, "")}</a>`).join("")}</div></div>
+      <div class="outils"><button class="btn" id="toutOuv" type="button">Tout ouvrir</button><button class="btn" id="toutRed" type="button">Tout réduire</button><button class="btn" id="imp" type="button">Imprimer</button></div>
+      ${liste.map((s) => `<details class="card rub" id="g_${s.id}" data-rub="${s.id}"${!ouverts || ouverts.includes(s.id) ? " open" : ""}><summary><h2>${s.titre}</h2>${role !== "benevole" ? `<span class="roles">${s.pour.map((r) => `<span class="role ${r}">${R[r]}</span>`).join("")}</span>` : ""}</summary><div class="rubc">${s.html}</div></details>`).join("")}
+    </div>`;
+    // Bénévole : on retire les passages réservés aux autres rôles à l'intérieur des sections communes.
+    if (role === "benevole") c.querySelectorAll("[data-r]").forEach((el) => el.remove());
+    else if (role !== "admin") c.querySelectorAll('[data-r="admin"]').forEach((el) => { el.insertAdjacentHTML("afterbegin", '<span class="role admin">Admin</span> '); });
+    const memo = () => localStorage.setItem("guide-ouverts", JSON.stringify([...c.querySelectorAll(".rub[open]")].map((d) => d.dataset.rub)));
+    c.querySelectorAll(".rub").forEach((d) => d.addEventListener("toggle", memo));
+    c.querySelector("#toutOuv").onclick = () => { c.querySelectorAll(".rub").forEach((d) => { d.open = true; }); memo(); };
+    c.querySelector("#toutRed").onclick = () => { c.querySelectorAll(".rub").forEach((d) => { d.open = false; }); memo(); };
+    c.querySelector("#imp").onclick = () => { c.querySelectorAll(".rub").forEach((d) => { d.open = true; }); print(); };
+    c.querySelectorAll(".sommaire a").forEach((a) => a.onclick = () => { const d = document.querySelector(a.getAttribute("href")); if (d) d.open = true; });
+  }
+
+  E.demarrer({ titre: "Guide d'utilisation", roles: ["benevole", "responsable", "regie", "admin"], racine: document.getElementById("app"), rendu, son: "admin", alerte: false });
+})();
+</script>
+</body>
+</html>
