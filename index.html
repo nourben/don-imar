@@ -330,7 +330,7 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 <script src="assets/stats.js"></script>
 <script src="assets/dateheure.js"></script>
 <script>
-const APP_VERSION="20261210125314";
+const APP_VERSION="20261210135046";
 {
 const TYPES={
  perso:{rate:.66,label:"Particulier",sub:"Grâce à la réduction d'impôt de 66 %, votre don vous coûte trois fois moins.",
@@ -615,7 +615,10 @@ function merciEnLigne(ref,ctx){const ov=$("payOv");ctx=ctx||{};window.Stats&&Sta
  ov.querySelectorAll(".nm").forEach(x=>x.textContent=ctx.nom||"");
  ov.querySelector(".m4").textContent=`Votre paiement${ctx.montant?" de "+eur(ctx.montant):""} est confirmé. Merci pour votre générosité !`;
  ov.querySelector(".rl").textContent=ctx.d&&ctx.d.recu?"Votre reçu fiscal vous sera envoyé par e-mail après le gala.":"";
- const dl=ov.querySelector(".recap");dl.textContent="";[["Référence",ref],["Paiement","En ligne (Mollie)"]].forEach(([k,v])=>{const dt=document.createElement("dt");dt.textContent=k;const dd=document.createElement("dd");dd.textContent=v;dl.append(dt,dd)});
+ // Récapitulatif dans l'étape « Merci » (#s4) : attention, la fenêtre contient aussi le récapitulatif de l'étape 2.
+ const d=ctx.d||{},qui=d.raison_sociale||[d.prenom,d.nom].filter(Boolean).join(" ")||ctx.nom||"";
+ const lignes=[["Référence",ref],["Montant",ctx.montant?eur(ctx.montant):""],["Table",d.table?"Table "+d.table+(nomT(d.table)?" · "+nomT(d.table):""):""],["Donateur",qui],["Paiement","En ligne (paiement sécurisé Mollie)"],["Reçu fiscal",d.recu?"Oui, envoyé après le gala":"Non"]].filter(([,v])=>v);
+ const dl=$("s4").querySelector(".recap");dl.textContent="";lignes.forEach(([k,v])=>{const dt=document.createElement("dt");dt.textContent=k;const dd=document.createElement("dd");dd.textContent=v;dl.append(dt,dd)});
  if(!ov.classList.contains("on"))openOv(ov);go(4)}
 function simulerPaiement(nom,methode){const ov=$("payOv");$("simu").hidden=false;$("s3t").textContent="Paiement "+methode+" en cours…";openOv(ov);go(3);
  setTimeout(()=>merciEnLigne((PROM?"PRO-":"DON-")+Date.now().toString(36).slice(-5).toUpperCase(),{nom,montant:st.amount,pay:st.pay,d:{recu:$("recu").checked}}),1600)}
