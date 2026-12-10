@@ -6,6 +6,7 @@
     suivi: '<path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
     ecran: '<rect x="2" y="4" width="20" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 21h8M12 17v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
     admin: '<circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+    stats: '<path d="M3 20h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M5 16l4-5 4 3 6-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
     regie: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   };
   const PAGES = [
@@ -16,6 +17,7 @@
     { k: "suivi", href: "suivi.html", t: "Suivi des dons", lock: true },
     { k: "ecran", href: "ecran.html", t: "Grand écran", lock: false },
     { k: "regie", href: "regie.html", t: "Régie", lock: true },
+    { k: "stats", href: "stats.html", t: "Statistiques", lock: true },
     { k: "admin", href: "admin.html", t: "Admin", lock: true },
   ];
   const courante = document.body.dataset.page ||

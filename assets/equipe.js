@@ -281,7 +281,7 @@
         if (error) throw error;
         await this.recharger();
         return { data };
-      } catch (e) { toast(e.message || "Erreur", true); return { error: e }; }
+      } catch (e) { toast(e.message || "Erreur", true); window.Stats?.erreur(`${nom} : ${e.message || "Erreur"}`, { genre: "serveur" }); return { error: e }; }
     },
     async historique(donId) {
       if (DEMO) return this._demo.db.historique.filter((h) => h.don_id === donId).slice().reverse();

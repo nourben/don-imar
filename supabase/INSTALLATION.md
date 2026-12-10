@@ -32,7 +32,7 @@ Tout se règle dans la page admin, module « Paiement en ligne » :
   payer en ligne (page Mollie : carte, PayPal, Apple Pay, Google Pay) ou sur le terminal d'un bénévole.
 - **Mode Test / Réel** : en Test, la fonction utilise la clé `MOLLIE_API_KEY_TEST` et le donateur voit
   « Mode test actif : paiement fictif » avant la page Mollie. En Réel, elle utilise `MOLLIE_API_KEY_LIVE`.
-- Module « **Gala security status** » (mode de sécurité du gala, à activer pour démarrer le gala) : force le mode Réel et coupe le mode démo. Les dons déjà enregistrés ne sont pas touchés.
+- Module « **Mode sécurité du gala** » (à activer pour démarrer le gala) : force le mode Réel et coupe le mode démo. Les dons déjà enregistrés ne sont pas touchés.
   Tant qu'il est actif, le mode test, le mode démo et la remise à zéro sont verrouillés.
 
 Si Mollie n'est pas prêt, le don bascule tout seul sur le terminal : rien n'est perdu.

@@ -782,3 +782,71 @@ begin
   return found;
 end $$;
 revoke all on function public.prendre_tour_rapprochement() from public, anon, authenticated;
+
+-- ---------- Statistiques de fréquentation (anonymes) ----------
+-- Aucune donnée personnelle : identifiants aléatoires créés par le navigateur (visiteur, visite, parcours),
+-- pas d'adresse IP, pas de nom ni d'e-mail. Lecture réservée à admin, responsable et régie (page stats.html).
+create table if not exists public.evenements (
+  id         bigserial primary key,
+  le         timestamptz not null default now(),
+  visiteur   text not null,
+  session    text not null,
+  parcours   text,
+  type       text not null check (type in ('vue','etape','erreur')),
+  page       text not null,
+  url        text,
+  etape      text,
+  detail     jsonb,
+  appareil   text,
+  navigateur text,
+  provenance text
+);
+create index if not exists evenements_le_idx on public.evenements (le);
+create index if not exists evenements_session_idx on public.evenements (session, le);
+alter table public.evenements enable row level security;     -- aucune politique : accès uniquement par les fonctions ci-dessous
+revoke all on public.evenements from anon, authenticated;
+
+-- Écriture (toutes les pages, sans compte) : lot de 25 événements maximum, champs tronqués, 600 événements par visite et par heure maximum.
+create or replace function public.suivre(p jsonb) returns void
+language plpgsql security definer set search_path = public as $$
+declare e jsonb; v_det jsonb;
+begin
+  if jsonb_typeof(p) <> 'array' then return; end if;
+  for e in select value from jsonb_array_elements(p) limit 25 loop
+    if coalesce(e->>'type','') not in ('vue','etape','erreur') or coalesce(e->>'session','') = '' or coalesce(e->>'visiteur','') = '' then continue; end if;
+    if (select count(*) from evenements where session = left(e->>'session',40) and le > now() - interval '1 hour') >= 600 then return; end if;
+    v_det := case when jsonb_typeof(e->'detail') = 'object' and length((e->'detail')::text) <= 2000 then e->'detail'
+                  when e ? 'detail' then jsonb_build_object('tronque', left((e->'detail')::text, 1500)) end;
+    insert into evenements (visiteur, session, parcours, type, page, url, etape, detail, appareil, navigateur, provenance)
+    values (left(e->>'visiteur',40), left(e->>'session',40), left(e->>'parcours',40), e->>'type', left(coalesce(e->>'page','?'),40),
+            left(e->>'url',200), left(e->>'etape',60), v_det, left(e->>'appareil',20), left(e->>'navigateur',30), left(e->>'provenance',100));
+  end loop;
+end $$;
+revoke all on function public.suivre(jsonb) from public;
+grant execute on function public.suivre(jsonb) to anon, authenticated;
+
+-- Lecture pour la page stats : événements depuis une date (50 000 au plus, les plus récents).
+create or replace function public.stats_evenements(p_depuis timestamptz) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform _exiger(array['responsable','regie']);
+  return coalesce((select jsonb_agg(to_jsonb(x) order by x.le) from (
+    select le, visiteur, session, parcours, type, page, url, etape, detail, appareil, navigateur, provenance
+      from evenements where le >= coalesce(p_depuis, '-infinity') order by le desc limit 50000) x), '[]'::jsonb);
+end $$;
+revoke all on function public.stats_evenements(timestamptz) from public, anon;
+grant execute on function public.stats_evenements(timestamptz) to authenticated;
+
+-- Vider les statistiques (admin, phrase de confirmation).
+create or replace function public.vider_stats(p_confirmation text) returns bigint
+language plpgsql security definer set search_path = public as $$
+declare v_qui text := _exiger(array['admin']); n bigint;
+begin
+  if mon_role() <> 'admin' then raise exception 'Accès refusé' using errcode = '42501'; end if;
+  if p_confirmation is distinct from 'VIDER LES STATS' then raise exception 'Phrase de confirmation incorrecte' using errcode = '22023'; end if;
+  delete from evenements where id > 0; get diagnostics n = row_count;
+  insert into historique (qui, action, apres) values (v_qui, 'vider_stats', jsonb_build_object('lignes', n));
+  return n;
+end $$;
+revoke all on function public.vider_stats(text) from public, anon;
+grant execute on function public.vider_stats(text) to authenticated;

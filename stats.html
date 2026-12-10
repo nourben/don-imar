@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Statistiques · IMAR-ONG</title>
+<link rel="stylesheet" href="assets/nav.css">
+<link rel="stylesheet" href="assets/equipe.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+.st{display:grid;gap:14px;max-width:1040px}
+.st h2{font:700 20px Outfit,sans-serif;margin:0}
+.st p{margin:6px 0}
+.outils{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;justify-content:space-between}
+.outils .g{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+.outils select{width:auto;min-width:200px}
+.rub>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px}
+.rub>summary::-webkit-details-marker{display:none}
+.rub>summary::after{content:"";margin-left:auto;width:10px;height:10px;border-right:2.5px solid var(--mute);border-bottom:2.5px solid var(--mute);transform:rotate(45deg);transition:transform .2s}
+.rub:not([open])>summary::after{transform:rotate(-45deg)}
+.rub>summary .resume{font:500 13px Inter,sans-serif;color:var(--mute)}
+.rubc{margin-top:12px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.kpi{background:var(--bg);border-radius:12px;padding:10px 12px}
+.kpi small{display:block;color:var(--mute);font-size:13px;font-weight:600}
+.kpi b{font:800 26px Outfit,sans-serif;color:var(--ink);display:block;line-height:1.2}
+.kpi span{font-size:12px;color:var(--mute)}
+.seg{display:inline-flex;background:var(--soft);border-radius:12px;padding:3px;gap:2px}
+.seg button{border:0;background:transparent;border-radius:9px;min-height:34px;padding:0 12px;font:600 14px Inter,sans-serif;cursor:pointer;color:var(--ink)}
+.seg button[aria-pressed=true]{background:#fff;color:var(--blue);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.legende{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--ink);margin:8px 0}
+.legende i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.graph{position:relative;width:100%}
+.graph svg{display:block;width:100%;height:auto;overflow:visible}
+.graph .axe{font:11px Inter,sans-serif;fill:var(--mute)}
+.graph .grille{stroke:#eceee9;stroke-width:1}
+.graph .zone{fill:transparent;cursor:crosshair}
+.graph .zone:hover+.surv,.graph .surv.on{opacity:1}
+.bulle{position:absolute;pointer-events:none;background:#16201a;color:#fff;border-radius:10px;padding:8px 10px;font:12px/1.45 Inter,sans-serif;white-space:nowrap;transform:translate(-50%,-100%);margin-top:-8px;z-index:5;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+.bulle b{font-weight:700}.bulle i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+.tot{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;margin-top:8px}.tot b{font-weight:700}
+table.t{width:100%;border-collapse:collapse;font-size:14px}
+table.t th{text-align:left;font:600 12px Inter,sans-serif;color:var(--mute);text-transform:uppercase;letter-spacing:.03em;padding:6px 8px;border-bottom:1px solid var(--line)}
+table.t td{padding:8px;border-bottom:1px solid #f0f2ee;vertical-align:middle}
+table.t td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+table.t th.n{text-align:right}
+.jauge{height:8px;border-radius:4px;background:var(--blue);min-width:2px}
+.jauge.p{background:#c27a00}
+.lb{display:grid;gap:8px}.lbl{display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-size:14px}.lbl .n{font-variant-numeric:tabular-nums;white-space:nowrap}.lbj{grid-column:1/-1;background:var(--soft);border-radius:4px}
+.tri3{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}
+.tri3 h3{font:700 15px Inter,sans-serif;margin:0 0 6px}
+.entonnoir{display:grid;gap:8px}
+.et{display:grid;grid-template-columns:minmax(150px,220px) 1fr auto;gap:10px;align-items:center;font-size:14px}
+.et .b{background:var(--soft);border-radius:6px;height:22px;position:relative;overflow:hidden}
+.et .b i{position:absolute;inset:0 auto 0 0;background:var(--blue);border-radius:0 4px 4px 0}
+.et .v{font-variant-numeric:tabular-nums;white-space:nowrap;min-width:170px;text-align:right}
+.et .v .stop{color:var(--err);font-weight:600}
+.cote{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:22px}
+.cote h3{font:700 16px Outfit,sans-serif;margin:0 0 8px}
+.err td{cursor:pointer}
+.err tr.det td{background:#fafbf9;cursor:default;font-size:13px}
+.err .msg{font-family:ui-monospace,Menlo,monospace;font-size:13px;word-break:break-word}
+.genre{display:inline-block;border-radius:99px;padding:1px 8px;font:600 11px Inter,sans-serif;background:var(--errbg);color:var(--err)}
+.genre.reseau,.genre.paiement{background:var(--warnbg);color:var(--warn)}
+.occ{display:grid;gap:6px;margin:4px 0}
+.occ div{border-left:3px solid var(--line);padding-left:8px}
+.vide{color:var(--mute);padding:18px 0;text-align:center}
+.tableau{overflow-x:auto}
+@media(max-width:640px){.et{grid-template-columns:1fr}.et .v{text-align:left}}
+</style>
+</head>
+<body data-page="stats">
+<main class="wrap" id="app"></main>
+<script src="assets/config.js"></script>
+<script src="assets/stats.js"></script>
+<script src="assets/vendor/supabase-2.120.0.js"></script>
+<script src="assets/equipe.js"></script>
+<script src="assets/nav.js"></script>
+<script>
+(() => {
+  const E = Equipe, { esc, eur } = E;
+  const COUL = { don: "#0f7fb0", promesse: "#c27a00" };   // proches des couleurs du grand écran, contrastées sur fond blanc
+  const nf = (n) => new Intl.NumberFormat("fr-FR").format(Math.round(n));
+  const pct = (a, b) => b ? Math.round((a / b) * 100) + " %" : "—";
+  const duree = (ms) => { const s = Math.round(ms / 1000); return s < 60 ? s + " s" : Math.floor(s / 60) + " min " + String(s % 60).padStart(2, "0") + " s"; };
+  const PERIODES = { jour: "Aujourd'hui", h24: "24 dernières heures", j7: "7 derniers jours", j30: "30 derniers jours", tout: "Depuis le début" };
+  let periode = localStorage.getItem("stats-periode") || "j7", evts = [], charge = false, mesureFrise = "montant", grain = localStorage.getItem("stats-grain") || "auto";
+  const PAGES = { don: "Formulaire de don", promesse: "Promesse de don", suivi: "Suivi des dons", regie: "Régie", ecran: "Grand écran", admin: "Admin", stats: "Statistiques" };
+  const ETAPES = {
+    don: [["arrivee", "Arrivée sur la page"], ["montant", "Montant choisi"], ["table", "Table choisie"], ["moyen", "Moyen de paiement choisi"], ["coordonnees", "Coordonnées commencées"], ["validation", "Clic sur Valider"], ["envoye", "Don enregistré"]],
+    promesse: [["arrivee", "Arrivée sur la page"], ["montant", "Montant choisi"], ["table", "Table choisie"], ["date", "Date du virement choisie"], ["coordonnees", "Coordonnées commencées"], ["validation", "Clic sur Valider"], ["envoye", "Promesse enregistrée"]],
+  };
+  const CHAMPS = { other: "Montant", tblBtn: "Table", pays: "Moyen de paiement", datev: "Date du virement", prenom: "Prénom", nom: "Nom", tel: "Téléphone", mail: "E-mail", org: "Raison sociale", siret: "SIRET", rue: "Adresse", cp: "Code postal", ville: "Ville" };
+
+  const debutPeriode = () => { const n = new Date();
+    if (periode === "jour") { n.setHours(0, 0, 0, 0); return n; }
+    const h = { h24: 24, j7: 168, j30: 720 }[periode]; return h ? new Date(Date.now() - h * 3600e3) : null; };
+
+  // ---------- Données ----------
+  async function chargerEvenements() {
+    const d = debutPeriode();
+    if (E.DEMO) { evts = demo().filter((e) => !d || new Date(e.le) >= d); charge = true; rendu(); return; }
+    const { data, error } = await E.sb.rpc("stats_evenements", { p_depuis: d ? d.toISOString() : null });
+    if (error) { E.toast(/stats_evenements/.test(error.message) ? "Relancez supabase/schema.sql pour activer les statistiques" : error.message, true); evts = []; }
+    else evts = data || [];
+    charge = true; rendu();
+  }
+  // Démo : statistiques fictives (3 jours, pic en soirée) + ce que ce navigateur a réellement enregistré.
+  function demo() {
+    let l = []; try { l = JSON.parse(localStorage.getItem("demo-stats") || "[]"); } catch (e) { /* ignoré */ }
+    if (localStorage.getItem("demo-stats-vide")) return l;
+    let g = 7; const r = () => { g = (g * 16807) % 2147483647; return (g - 1) / 2147483646; };
+    const choix = (t) => t[Math.floor(r() * t.length)], fin = Date.now(), out = [];
+    const app = [["mobile", "Safari · iOS"], ["mobile", "Chrome · Android"], ["mobile", "Samsung · Android"], ["tablette", "Safari · iOS"], ["ordinateur", "Chrome · Windows"], ["ordinateur", "Safari · macOS"]];
+    const prov = [null, null, null, "qr", "l.instagram.com", "lm.facebook.com", "wa.me"];
+    for (let i = 0; i < 260; i++) {
+      const jour = Math.floor(r() * 3), h = r() < 0.7 ? 19 + Math.floor(r() * 4) : 9 + Math.floor(r() * 10);
+      let t = fin - jour * 864e5 - (new Date(fin).getHours() - h) * 3600e3 - Math.floor(r() * 3600e3); if (t > fin) t -= 864e5;
+      const [ap, nv] = choix(app), v = "v" + Math.floor(r() * 190), s = "s" + i, pc = "p" + i, page = r() < 0.78 ? "don" : "promesse";
+      const base = { visiteur: v, session: s, parcours: pc, page, url: page === "don" ? "index.html" : "index.html?promesse", appareil: ap, navigateur: nv, provenance: choix(prov) };
+      const ev = (type, extra, dt = 0) => out.push({ ...base, type, le: new Date(t + dt).toISOString(), etape: null, detail: null, ...extra });
+      ev("vue", {});
+      const et = ETAPES[page].slice(1), garde = [0.82, 0.9, 0.86, 0.8, 0.85, 0.9];
+      let k = 0; for (; k < et.length; k++) { if (r() > garde[k]) break; ev("etape", { etape: et[k][0] }, (k + 1) * 25000); if (et[k][0] === "validation" && r() < 0.2) ev("etape", { etape: "champs_manquants", detail: { premier: choix(["tel", "mail", "nom", "tblBtn"]) } }, (k + 1) * 26000); }
+      if (r() < 0.05) ev("erreur", { etape: "reseau", detail: { message: "Appel enregistrer_don : réseau indisponible", action: "clic button#go « Valider mon don »", etape: "validation", en_ligne: false, ecran: "390×844", genre: "reseau" } }, 200000);
+      if (r() < 0.02) ev("erreur", { etape: "js", detail: { message: "TypeError: Cannot read properties of null (reading 'value')", fichier: "index.html", ligne: 412, colonne: 18, action: "saisie input#datev", etape: "table", en_ligne: true, ecran: "768×1024", genre: "js" } }, 90000);
+    }
+    for (let i = 0; i < 60; i++) { const pg = choix(["suivi", "regie", "ecran", "admin"]), t = fin - Math.floor(r() * 3 * 864e5);
+      out.push({ type: "vue", le: new Date(t).toISOString(), visiteur: "e" + (i % 9), session: "es" + i, parcours: "ep" + i, page: pg, url: pg + ".html", appareil: pg === "ecran" ? "ordinateur" : choix(["mobile", "tablette"]), navigateur: "Chrome · Android", provenance: null }); }
+    return out.concat(l).sort((a, b) => a.le < b.le ? -1 : 1);
+  }
+
+  // ---------- Graphique en barres (empilées), avec infobulle ----------
+  function buckets() {
+    const d0 = debutPeriode(), fin = Date.now();
+    let debut = d0 ? d0.getTime() : Math.min(fin - 864e5, ...evts.map((e) => +new Date(e.le)), ...E.dons.map((d) => +new Date(d.cree_le)));
+    const pas = grain === "heure" ? 3600e3 : grain === "jour" ? 864e5 : fin - debut <= 3 * 864e5 ? 3600e3 : 864e5, dd = new Date(debut);
+    if (pas === 3600e3) dd.setMinutes(0, 0, 0); else dd.setHours(0, 0, 0, 0);
+    const l = []; for (let t = dd.getTime(); t <= fin; t += pas) l.push(t);
+    return { l, pas, index: (t) => { const i = Math.floor((t - l[0]) / pas); return i >= 0 && i < l.length ? i : -1; } };
+  }
+  const libBucket = (t, pas, court) => { const d = new Date(t);
+    if (pas === 3600e3) return court ? (d.getHours() === 0 ? d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : d.getHours() + " h") : d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }) + ", " + d.getHours() + " h – " + (d.getHours() + 1) % 24 + " h";
+    return d.toLocaleDateString("fr-FR", court ? { day: "numeric", month: "short" } : { weekday: "long", day: "numeric", month: "long" }); };
+  function barres(el, { b, series, fmt, vide }) {
+    const n = b.l.length, W = 960, H = 220, G = 44, B = 22, T = 8, lw = (W - G) / n;
+    const totaux = b.l.map((_, i) => series.reduce((a, s) => a + s.v[i], 0)), max = Math.max(...totaux);
+    if (!max) { el.innerHTML = `<p class="vide">${vide}</p>`; return; }
+    const pasY = (() => { const brut = max / 4, p = Math.pow(10, Math.floor(Math.log10(brut))), m = brut / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; })();
+    const top = Math.ceil(max / pasY) * pasY, y = (v) => T + (H - T - B) * (1 - v / top), bw = Math.max(1, Math.min(28, lw - 2));
+    let s = "";
+    for (let v = 0; v <= top + 1e-9; v += pasY) s += `<line class="grille" x1="${G}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/><text class="axe" x="${G - 6}" y="${y(v) + 4}" text-anchor="end">${fmt(v, true)}</text>`;
+    const tous = Math.max(1, Math.ceil(n / 12));
+    b.l.forEach((t, i) => { const x = G + i * lw + (lw - bw) / 2;
+      if (i % tous === 0) s += `<text class="axe" x="${x + bw / 2}" y="${H - 6}" text-anchor="middle">${esc(libBucket(t, b.pas, true))}</text>`;
+      let base = y(0); const pleines = series.filter((se) => se.v[i] > 0);
+      pleines.forEach((se, k) => { const h = y(0) - y(se.v[i]), haut = k === pleines.length - 1, gap = k ? 2 : 0, yy = base - h + gap, hh = Math.max(1, h - gap), r = haut ? Math.min(4, bw / 2, hh) : 0;
+        s += `<path fill="${se.c}" d="M${x},${yy + hh}V${yy + r}${r ? `Q${x},${yy} ${x + r},${yy}` : ""}H${x + bw - r}${r ? `Q${x + bw},${yy} ${x + bw},${yy + r}` : ""}V${yy + hh}Z"/>`; base -= h; });
+      s += `<rect class="zone" data-i="${i}" x="${G + i * lw}" y="${T}" width="${lw}" height="${H - T - B}"/>`; });
+    el.innerHTML = `<div class="graph"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Graphique">${s}</svg><div class="bulle" hidden></div></div>`;
+    const svg = el.querySelector("svg"), bulle = el.querySelector(".bulle");
+    svg.addEventListener("pointermove", (e) => { const z = e.target.closest(".zone"); if (!z) { bulle.hidden = true; return; } const i = +z.dataset.i;
+      bulle.innerHTML = `<b>${esc(libBucket(b.l[i], b.pas))}</b><br>` + series.map((se) => `<i style="background:${se.c}"></i>${esc(se.nom)} : ${fmt(se.v[i])}${se.extra ? " " + se.extra(i) : ""}`).join("<br>");
+      const r = svg.getBoundingClientRect(), x = (G + (i + 0.5) * lw) / W * r.width;
+      bulle.style.left = Math.min(Math.max(x, 90), r.width - 90) + "px"; bulle.style.top = (e.clientY - r.top) + "px"; bulle.hidden = false; });
+    svg.addEventListener("pointerleave", () => { bulle.hidden = true; });
+  }
+
+  // ---------- Calculs ----------
+  const grouper = (l, f) => { const m = new Map(); l.forEach((x) => { const k = f(x); if (!m.has(k)) m.set(k, []); m.get(k).push(x); }); return m; };
+  function listeBarres(paires, total, classe = "") {
+    if (!paires.length) return `<p class="vide">Pas encore de données</p>`;
+    const max = Math.max(...paires.map((p) => p[1]));
+    return `<div class="lb">${paires.map(([k, v]) => `<div class="lbl"><span>${esc(k)}</span><span class="n">${nf(v)} <span class="muted">· ${pct(v, total)}</span></span><div class="lbj"><div class="jauge ${classe}" style="width:${(v / max) * 100}%"></div></div></div>`).join("")}</div>`;
+  }
+  function entonnoir(page) {
+    const etapes = ETAPES[page], rang = Object.fromEntries(etapes.map(([k], i) => [k, i]));
+    const parcours = grouper(evts.filter((e) => e.page === page && e.parcours), (e) => e.parcours);
+    const atteint = etapes.map(() => 0), stop = etapes.map(() => 0), manquants = new Map();
+    for (const l of parcours.values()) {
+      let m = 0; l.forEach((e) => { if (e.type === "etape" && e.etape in rang) m = Math.max(m, rang[e.etape]);
+        if (e.etape === "champs_manquants" && e.detail?.premier) manquants.set(e.detail.premier, (manquants.get(e.detail.premier) || 0) + 1); });
+      for (let i = 0; i <= m; i++) atteint[i]++;
+      if (m < etapes.length - 1) stop[m]++;
+    }
+    const n0 = atteint[0];
+    if (!n0) return `<p class="vide">Personne n'est encore passé par cette page sur la période.</p>`;
+    const lignes = etapes.map(([, lib], i) => `<div class="et"><span>${i + 1}. ${esc(lib)}</span><div class="b"><i style="width:${(atteint[i] / n0) * 100}%"></i></div>
+      <span class="v"><b>${nf(atteint[i])}</b> · ${pct(atteint[i], n0)}${i < etapes.length - 1 && stop[i] ? ` · <span class="stop">${nf(stop[i])} s'arrêtent ici</span>` : ""}</span></div>`).join("");
+    const mq = [...manquants.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => [CHAMPS[k] || k, v]);
+    return `<div class="entonnoir">${lignes}</div>
+      <p class="muted" style="font-size:13px;margin-top:10px">Un parcours = une personne qui remplit le formulaire (sur une tablette partagée, chaque nouveau don compte pour un parcours). Taux de réussite : <b>${pct(atteint[etapes.length - 1], n0)}</b>.</p>
+      ${mq.length ? `<h3 style="font:700 14px Inter,sans-serif;margin:12px 0 4px">Champ bloquant au moment de valider</h3>${listeBarres(mq, mq.reduce((a, p) => a + p[1], 0), "p")}` : ""}`;
+  }
+
+  // ---------- Page ----------
+  function squelette(c) {
+    c.dataset.ok = 1;
+    const ouverts = JSON.parse(localStorage.getItem("stats-ouverts") || "null");
+    const rub = (id, titre, corps) => `<details class="card rub" data-rub="${id}"${!ouverts || ouverts.includes(id) ? " open" : ""}><summary><h2>${titre}</h2><span class="resume" id="res_${id}"></span></summary><div class="rubc">${corps}</div></details>`;
+    c.innerHTML = `<div class="st">
+      <div class="outils"><div class="g"><div><label class="f" for="periode">Période</label><select id="periode">${Object.entries(PERIODES).map(([k, v]) => `<option value="${k}"${k === periode ? " selected" : ""}>${v}</option>`).join("")}</select></div>
+        <div><label class="f">Graphiques</label><div class="seg" id="grain"><button type="button" data-g="auto">Auto</button><button type="button" data-g="heure">Par heure</button><button type="button" data-g="jour">Par jour</button></div></div>
+        <button class="btn" id="maj" type="button">Actualiser</button></div>
+        <div class="g"><button class="btn" id="toutOuv" type="button">Tout ouvrir</button><button class="btn" id="toutRed" type="button">Tout réduire</button></div></div>
+      ${rub("cles", "Chiffres clés", `<div class="kpis" id="kpis"></div>`)}
+      ${rub("frise", "Dons et promesses heure par heure", `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between">
+          <div class="legende"><span><i style="background:${COUL.don}"></i>Dons</span><span><i style="background:${COUL.promesse}"></i>Promesses</span></div>
+          <div class="seg" id="mesure"><button type="button" data-m="montant">Montant</button><button type="button" data-m="nombre">Nombre</button></div></div>
+        <div id="gFrise"></div><div class="tot" id="totFrise"></div>
+        <p class="muted" style="font-size:13px">Dons et promesses enregistrés (supprimés exclus), par heure de saisie (en « Auto » : par jour si la période dépasse 3 jours).</p>`)}
+      ${rub("visites", "Visites heure par heure", `<div class="legende"><span><i style="background:var(--blue)"></i>Visites commencées</span></div><div id="gVisites"></div>`)}
+      ${rub("pages", "Pages visitées", `<div class="tableau" id="tPages"></div>`)}
+      ${rub("public", "Appareils, navigateurs et provenance", `<div class="tri3"><div><h3>Appareils</h3><div id="lApp"></div></div><div><h3>Navigateurs</h3><div id="lNav"></div></div><div><h3>Provenance</h3><div id="lProv"></div></div></div>`)}
+      ${rub("entonnoir", "Formulaires : où les visiteurs s'arrêtent", `<div class="cote"><div><h3>Faire un don</h3><div id="fDon"></div></div><div><h3>Promesse de don</h3><div id="fProm"></div></div></div>`)}
+      ${rub("enligne", "Paiement en ligne", `<div class="kpis" id="kpisPay"></div>`)}
+      ${rub("erreurs", "Erreurs détectées", `<p class="muted" style="font-size:13px">Erreurs du site (bug, réseau, serveur, paiement…), avec la page, la dernière action de la personne et l'étape du formulaire. Cliquez sur une ligne pour le détail.</p><div class="tableau" id="tErr"></div>`)}
+      <div class="card" id="zoneVider" hidden><h2 style="margin-bottom:6px">Vider les statistiques</h2><p class="muted">Efface toutes les statistiques de fréquentation (pas les dons). Utile après les tests, avant le gala. Tapez <b>VIDER LES STATS</b> :</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap"><input id="vConf" autocomplete="off" spellcheck="false" style="max-width:260px"><button class="btn rouge" id="vBtn" type="button" disabled>Vider</button></div></div>
+    </div>`;
+    const memo = () => localStorage.setItem("stats-ouverts", JSON.stringify([...c.querySelectorAll(".rub[open]")].map((d) => d.dataset.rub)));
+    c.querySelectorAll(".rub").forEach((d) => d.addEventListener("toggle", memo));
+    c.querySelector("#toutOuv").onclick = () => { c.querySelectorAll(".rub").forEach((d) => { d.open = true; }); memo(); };
+    c.querySelector("#toutRed").onclick = () => { c.querySelectorAll(".rub").forEach((d) => { d.open = false; }); memo(); };
+    c.querySelector("#periode").onchange = (e) => { periode = e.target.value; localStorage.setItem("stats-periode", periode); chargerEvenements(); };
+    c.querySelector("#grain").onclick = (e) => { const b = e.target.closest("button[data-g]"); if (!b) return; grain = b.dataset.g; localStorage.setItem("stats-grain", grain); rendu(); };
+    c.querySelector("#maj").onclick = () => chargerEvenements();
+    c.querySelector("#mesure").onclick = (e) => { const b = e.target.closest("button[data-m]"); if (!b) return; mesureFrise = b.dataset.m; rendu(); };
+    c.querySelector("#tErr").addEventListener("click", (e) => { const tr = e.target.closest("tr[data-g]"); if (!tr) return; const d = tr.nextElementSibling; if (d?.classList.contains("det")) d.hidden = !d.hidden; });
+    const vc = c.querySelector("#vConf"), vb = c.querySelector("#vBtn");
+    vc.oninput = () => { vb.disabled = vc.value.trim().toUpperCase() !== "VIDER LES STATS"; };
+    vb.onclick = async () => { vb.disabled = true;
+      if (E.DEMO) { localStorage.removeItem("demo-stats"); localStorage.setItem("demo-stats-vide", "1"); }
+      else { const { error } = await E.sb.rpc("vider_stats", { p_confirmation: "VIDER LES STATS" }); if (error) { E.toast(error.message, true); vb.disabled = false; return; } }
+      vc.value = ""; E.toast("Statistiques vidées"); chargerEvenements(); };
+    chargerEvenements();
+    setInterval(() => { if (!document.hidden) chargerEvenements(); }, 60000);
+  }
+
+  function rendu() {
+    const c = document.getElementById("contenu"); if (!c.dataset.ok) { squelette(c); return; }
+    c.querySelector("#zoneVider").hidden = E.role !== "admin";
+    c.querySelectorAll("#grain button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.g === grain)));
+    c.querySelectorAll("#mesure button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.m === mesureFrise)));
+    const d0 = debutPeriode(), b = buckets();
+
+    // Frise des dons / promesses (base des dons, même hors statistiques de visite).
+    const dons = E.dons.filter((d) => d.statut !== "annule" && (!d0 || new Date(d.cree_le) >= d0));
+    const serie = (nat) => { const v = b.l.map(() => 0), nb = b.l.map(() => 0); dons.filter((d) => d.nature === nat).forEach((d) => { const i = b.index(+new Date(d.cree_le)); if (i >= 0) { v[i] += +d.montant_eur; nb[i]++; } }); return { v, nb }; };
+    const sd = serie("don"), sp = serie("promesse"), m = mesureFrise === "montant";
+    barres(c.querySelector("#gFrise"), { b, fmt: m ? (v, ax) => ax && v >= 1000 ? nf(v / 1000) + " k€" : eur(v) : (v) => nf(v), vide: "Aucun don ni promesse sur la période.",
+      series: [{ nom: "Dons", c: COUL.don, v: m ? sd.v : sd.nb, extra: m ? (i) => `(${sd.nb[i]})` : (i) => `(${eur(sd.v[i])})` }, { nom: "Promesses", c: COUL.promesse, v: m ? sp.v : sp.nb, extra: m ? (i) => `(${sp.nb[i]})` : (i) => `(${eur(sp.v[i])})` }] });
+    const somme = (l) => l.reduce((a, x) => a + x, 0), nD = somme(sd.nb), nP = somme(sp.nb);
+    c.querySelector("#totFrise").innerHTML = `<span>Dons : <b>${eur(somme(sd.v))}</b> (${nD})</span><span>Promesses : <b>${eur(somme(sp.v))}</b> (${nP})</span><span>Total : <b>${eur(somme(sd.v) + somme(sp.v))}</b></span>`;
+    c.querySelector("#res_frise").textContent = `${nD + nP} sur la période`;
+    if (!charge) return;
+
+    // Visites
+    const sessions = grouper(evts, (e) => e.session), vues = evts.filter((e) => e.type === "vue");
+    const visiteurs = new Set(evts.map((e) => e.visiteur)).size;
+    const durees = [...sessions.values()].map((l) => +new Date(l[l.length - 1].le) - +new Date(l[0].le)).filter((x) => x > 0);
+    const rebonds = [...sessions.values()].filter((l) => l.length === 1 && l[0].type === "vue").length;
+    const pf = evts.filter((e) => e.page === "don" || e.page === "promesse"), arrivees = new Set(pf.map((e) => e.parcours)).size;
+    const envoyes = new Set(pf.filter((e) => e.etape === "envoye").map((e) => e.parcours)).size, nErr = evts.filter((e) => e.type === "erreur").length;
+    const k = [["Visiteurs uniques", nf(visiteurs), "appareils différents"], ["Visites", nf(sessions.size), "fin après 30 min sans activité"], ["Pages vues", nf(vues.length), sessions.size ? (vues.length / sessions.size).toFixed(1).replace(".", ",") + " par visite" : ""],
+      ["Durée moyenne", durees.length ? duree(durees.reduce((a, x) => a + x, 0) / durees.length) : "—", "visites de plus d'une action"], ["Taux de rebond", pct(rebonds, sessions.size), "une page vue, aucune action"],
+      ["Formulaires remplis", nf(envoyes), "sur " + nf(arrivees) + " parcours · " + pct(envoyes, arrivees)], ["Erreurs", nf(nErr), nErr ? "voir « Erreurs détectées »" : "aucune"]];
+    c.querySelector("#kpis").innerHTML = k.map(([t, v, s]) => `<div class="kpi"><small>${t}</small><b>${v}</b><span>${s}</span></div>`).join("");
+    c.querySelector("#res_cles").textContent = `${nf(visiteurs)} visiteurs · ${nf(vues.length)} pages vues`;
+    const vv = b.l.map(() => 0); for (const l of sessions.values()) { const i = b.index(+new Date(l[0].le)); if (i >= 0) vv[i]++; }
+    barres(c.querySelector("#gVisites"), { b, fmt: (v) => nf(v), vide: "Aucune visite sur la période.", series: [{ nom: "Visites", c: "#014b94", v: vv }] });
+    c.querySelector("#res_visites").textContent = `${nf(sessions.size)} visites`;
+
+    // Pages
+    const parUrl = [...grouper(vues, (e) => e.url || e.page).entries()].map(([u, l]) => ({ u, page: l[0].page, vues: l.length, vis: new Set(l.map((e) => e.visiteur)).size })).sort((a, b2) => b2.vues - a.vues);
+    const maxV = Math.max(1, ...parUrl.map((p) => p.vues));
+    c.querySelector("#tPages").innerHTML = parUrl.length ? `<table class="t"><thead><tr><th>Page</th><th>Adresse</th><th></th><th class="n">Vues</th><th class="n">Visiteurs</th></tr></thead><tbody>${parUrl.map((p) => `<tr><td>${esc(PAGES[p.page] || p.page)}</td><td class="muted">${esc(p.u)}</td><td style="width:30%"><div class="jauge" style="width:${(p.vues / maxV) * 100}%"></div></td><td class="n">${nf(p.vues)}</td><td class="n">${nf(p.vis)}</td></tr>`).join("")}</tbody></table>` : `<p class="vide">Pas encore de données</p>`;
+    c.querySelector("#res_pages").textContent = `${parUrl.length} page${parUrl.length > 1 ? "s" : ""}`;
+
+    // Appareils / navigateurs / provenance (par visite)
+    const premiers = [...sessions.values()].map((l) => l[0]), tri = (f) => [...grouper(premiers, f).entries()].map(([k2, l]) => [k2, l.length]).sort((a, b2) => b2[1] - a[1]);
+    c.querySelector("#lApp").innerHTML = listeBarres(tri((e) => ({ mobile: "Téléphone", tablette: "Tablette", ordinateur: "Ordinateur" }[e.appareil] || "Inconnu")), premiers.length);
+    c.querySelector("#lNav").innerHTML = listeBarres(tri((e) => e.navigateur || "Inconnu").slice(0, 8), premiers.length);
+    c.querySelector("#lProv").innerHTML = listeBarres(tri((e) => e.provenance === "qr" ? "QR code" : e.provenance || "Accès direct").slice(0, 8), premiers.length);
+
+    // Entonnoirs
+    c.querySelector("#fDon").innerHTML = entonnoir("don"); c.querySelector("#fProm").innerHTML = entonnoir("promesse");
+
+    // Paiement en ligne
+    const nbEt = (k2) => new Set(evts.filter((e) => e.etape === k2).map((e) => e.parcours)).size;
+    const pk = [["Fenêtre carte ouverte", nbEt("choix_paiement"), "choix en ligne ou terminal"], ["Choisissent en ligne", nbEt("en_ligne"), ""], ["Choisissent le terminal", nbEt("terminal"), ""],
+      ["Envoyés vers Mollie", nbEt("redirection_mollie"), ""], ["Paiements confirmés", nbEt("paiement_confirme"), pct(nbEt("paiement_confirme"), nbEt("redirection_mollie")) + " des envois"], ["Non confirmés", nbEt("paiement_non_confirme"), "retour sans paiement validé"],
+      ["Réessais", nbEt("reessai"), ""], ["Passés au terminal après échec", nbEt("terminal_apres_echec"), ""], ["Repli automatique au terminal", nbEt("repli_terminal"), "Mollie indisponible"]];
+    c.querySelector("#kpisPay").innerHTML = pk.map(([t, v, s]) => `<div class="kpi"><small>${t}</small><b>${nf(v)}</b><span>${s}</span></div>`).join("");
+    c.querySelector("#res_enligne").textContent = `${nbEt("paiement_confirme")} confirmé(s)`;
+
+    // Erreurs
+    const errs = evts.filter((e) => e.type === "erreur");
+    const groupes = [...grouper(errs, (e) => (e.detail?.message || "?") + "|" + e.page).values()].sort((a, b2) => b2.length - a.length);
+    const genres = { js: "bug", ressource: "fichier", promesse: "bug", serveur: "serveur", reseau: "réseau", paiement: "paiement", envoi: "envoi", app: "app" };
+    c.querySelector("#tErr").innerHTML = groupes.length ? `<table class="t err"><thead><tr><th>Type</th><th>Erreur</th><th>Page</th><th class="n">Nombre</th><th class="n">Dernière</th></tr></thead><tbody>${groupes.map((l, gi) => { const e = l[l.length - 1], g = e.detail?.genre || e.etape || "js";
+      return `<tr data-g="${gi}"><td><span class="genre ${esc(g)}">${esc(genres[g] || g)}</span></td><td class="msg">${esc(e.detail?.message || "?")}</td><td>${esc(PAGES[e.page] || e.page)}</td><td class="n">${l.length}</td><td class="n">${esc(E.dateHeure(e.le))}</td></tr>
+        <tr class="det" hidden><td colspan="5"><div class="occ">${l.slice(-8).reverse().map((x) => { const d = x.detail || {};
+          return `<div><b>${esc(E.dateHeure(x.le))}</b> · ${esc(x.appareil || "?")} · ${esc(x.navigateur || "")}${d.ecran ? " · " + esc(d.ecran) : ""}${d.en_ligne === false ? " · <b>hors ligne</b>" : ""}<br>
+            ${d.action ? "Dernière action : " + esc(d.action) + "<br>" : ""}${d.etape ? "Étape du formulaire : " + esc(d.etape) + "<br>" : ""}${d.fichier ? "Fichier : " + esc(d.fichier) + (d.ligne ? " ligne " + esc(d.ligne) : "") : ""}</div>`; }).join("")}${l.length > 8 ? `<span class="muted">… et ${l.length - 8} autres</span>` : ""}</div></td></tr>`; }).join("")}</tbody></table>` : `<p class="vide">Aucune erreur détectée sur la période 🎉</p>`;
+    c.querySelector("#res_erreurs").textContent = errs.length ? `${errs.length} erreur${errs.length > 1 ? "s" : ""}` : "aucune";
+  }
+
+  E.demarrer({ titre: "Statistiques", roles: ["responsable", "regie", "admin"], racine: document.getElementById("app"), rendu, son: "admin" });
+})();
+</script>
+</body>
+</html>

@@ -314,9 +314,10 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 
 
 <script src="assets/config.js"></script>
+<script src="assets/stats.js"></script>
 <script src="assets/dateheure.js"></script>
 <script>
-const APP_VERSION="20261210031413";
+const APP_VERSION="20261210032810";
 {
 const TYPES={
  perso:{rate:.66,label:"Particulier",sub:"Grâce à la réduction d'impôt de 66 %, votre don vous coûte trois fois moins.",
@@ -392,7 +393,11 @@ function render(){
  $("barReal").textContent=!a?"Indiquez un montant":tax?`Coût réel après impôt : ${eur(real)}`:T().rate===0?"Don d'association":"Merci pour votre générosité";
  const p=PAYS.find(x=>x.k===st.pay);
  $("payHint").textContent=p?p.h:"";$("payHint").classList.toggle("on",!!p);
+ suiviEtapes();
 }
+// Statistiques anonymes : étapes atteintes du formulaire (jamais les valeurs saisies).
+function suiviEtapes(){const S=window.Stats;if(!S)return;
+ if(st.amount)S.etape("montant");if(st.table)S.etape("table");if(!PROM&&st.pay)S.etape("moyen");if(PROM&&$("datev").value)S.etape("date")}
 const grilleTables=()=>{$("tgrid").innerHTML=Array.from({length:NB_TABLES},(_,i)=>`<button type="button" data-n="${i+1}" aria-pressed="false" aria-label="Table ${i+1}${nomT(i+1)?" : "+esc(nomT(i+1)):""}">${i+1}${nomT(i+1)?`<small>${esc(nomT(i+1))}</small>`:""}</button>`).join("");if(st.table>NB_TABLES){st.table=null;render()}};
 grilleTables();
 $("tblBtn").addEventListener("click",()=>{document.querySelectorAll("#tgrid button").forEach(b=>b.setAttribute("aria-pressed",String(+b.dataset.n===st.table)));openOv($("tblOv"))});
@@ -431,9 +436,11 @@ async function appel(fn,args){
    headers:{"Content-Type":"application/json",apikey:CFG.SUPABASE_ANON_KEY} /* clé publishable : en-tête apikey seulement (ce n'est pas un JWT) */,body:JSON.stringify(args)});
   const j=await r.json().catch(()=>null);
   if(r.ok)return j;
+  window.Stats&&Stats.erreur(`Appel ${fn} : HTTP ${r.status}${j&&j.message?" · "+j.message:""}`,{genre:"serveur"});
   if(r.status>=400&&r.status<500&&r.status!==408&&r.status!==429)throw new Refus((j&&j.message)||"Don refusé");
   throw new Error("HTTP "+r.status);
- }finally{clearTimeout(t)}
+ }catch(e){if(!(e instanceof Refus)&&!/^HTTP /.test(e.message))window.Stats&&Stats.erreur(`Appel ${fn} : ${e.name==="AbortError"?"délai dépassé":"réseau indisponible"}`,{genre:"reseau"});throw e}
+ finally{clearTimeout(t)}
 }
 async function envoyer(d){
  const pauses=[0,1500,4000];
@@ -471,6 +478,7 @@ function charge(){const o=isOrg(),v=id=>$(id).value.trim(),recu=$("recu").checke
 async function submit(e){
  if(e)e.preventDefault();
  if(st.envoi)return;
+ window.Stats&&Stats.etape("validation");
  $("sendErr").classList.remove("on");
  let first=null;
  if(!st.amount){const c=$("other").closest(".custom");$("other").focus();c.scrollIntoView({behavior:"smooth",block:"center"});c.style.borderColor="var(--err)";setTimeout(()=>c.style.borderColor="",1500);return}
@@ -478,7 +486,7 @@ async function submit(e){
  if(PROM){if(!$("datev").value||$("datev").value<today()){$("fDate").classList.add("bad");first=first||$("datev")}else $("fDate").classList.remove("bad")}
  else if(!st.pay){$("payMsg").style.display="block";first=first||$("pays")}
  Object.keys(rules).forEach(id=>{if(!check(id))first=first||$(id)});
- if(first){first.scrollIntoView({behavior:"smooth",block:"center"});if(first.focus)first.focus({preventScroll:true});return}
+ if(first){window.Stats&&Stats.etape("champs_manquants",{premier:first.id||first.name||null});first.scrollIntoView({behavior:"smooth",block:"center"});if(first.focus)first.focus({preventScroll:true});return}
  const p=PAYS.find(x=>x.k===st.pay),contact=$("prenom").value.trim()+" "+$("nom").value.trim();
  const name=isOrg()?$("org").value.trim():$("prenom").value.trim();
  if(EN_LIGNE&&!PROM&&st.pay==="carte"&&!st.mode){choixCarte(name,contact);return} // en ligne ou terminal ?
@@ -487,19 +495,21 @@ async function submit(e){
  if(BASE){
   const d=charge(),btn=$("go"),txt=btn.textContent;st.envoi=true;btn.disabled=true;btn.textContent="Envoi en cours…";
   if(d.en_ligne){ // carte en ligne / PayPal : la fonction serveur enregistre le don et crée le paiement Mollie
-   let r=null;try{r=await appelDon(d)}catch(err){if(err instanceof Refus){$("sendErr").textContent="Votre don n'a pas pu être enregistré : "+err.message+". Vérifiez le formulaire ou appelez un bénévole.";$("sendErr").classList.add("on");st.envoi=false;btn.disabled=false;btn.textContent=txt;return}}
+   let r=null;try{r=await appelDon(d)}catch(err){if(err instanceof Refus){window.Stats&&Stats.erreur("Don en ligne refusé : "+err.message,{genre:"envoi"});$("sendErr").textContent="Votre don n'a pas pu être enregistré : "+err.message+". Vérifiez le formulaire ou appelez un bénévole.";$("sendErr").classList.add("on");st.envoi=false;btn.disabled=false;btn.textContent=txt;return}}
    if(r&&r.pay_url){memoPaiement(d,r.reference);allerPayer(r.pay_url);return}
    if(r&&r.deja_paye){st.envoi=false;btn.disabled=false;btn.textContent=txt;merciEnLigne(r.reference);return}
    // Paiement en ligne indisponible (Mollie pas prêt, réseau…) : le don passe au terminal d'un bénévole.
    d.moyen="carte";d.en_ligne=false;st.pay="carte";st.mode="terminal";st.repli=true;
+   window.Stats&&(Stats.etape("repli_terminal"),Stats.erreur("Paiement en ligne indisponible : repli sur le terminal",{genre:"paiement"}));
    if(r&&r.reference){ref=r.reference}
   }
   try{ref=ref||await envoyer(d)}
-  catch(err){$("sendErr").textContent="Votre don n'a pas pu être enregistré : "+err.message+". Vérifiez le formulaire ou appelez un bénévole.";$("sendErr").classList.add("on");$("sendErr").scrollIntoView({behavior:"smooth",block:"center"});return}
+  catch(err){window.Stats&&Stats.erreur("Don non enregistré : "+err.message,{genre:"envoi"});$("sendErr").textContent="Votre don n'a pas pu être enregistré : "+err.message+". Vérifiez le formulaire ou appelez un bénévole.";$("sendErr").classList.add("on");$("sendErr").scrollIntoView({behavior:"smooth",block:"center"});return}
   finally{st.envoi=false;btn.disabled=false;btn.textContent=txt}
   if(!ref){enAttente=true;const l=lireFile().filter(x=>x.client_id!==d.client_id);l.push(d);ecrireFile(l)}
  }else ref=(PROM?"PRO-":"DON-")+Date.now().toString(36).slice(-5).toUpperCase(); // simulation (pas de base configurée)
  $("attente").hidden=!enAttente;
+ if(window.Stats){Stats.etape("envoye");if(enAttente)Stats.etape("hors_ligne")}
  promCtx=null;
  if(!ref)ref="transmise dès le retour du réseau";
  const rows=[["Référence",ref],["Table",libT(st.table)],["Donateur",isOrg()?`${name} (${T().label})`:contact]];
@@ -531,11 +541,11 @@ async function submit(e){
  openOv(ov);
 }
 // Fenêtre « Comment souhaitez-vous payer ? » : récapitulatif + en ligne (Mollie) ou terminal.
-function choixCarte(name,contact){const ov=$("payOv"),dl=$("c2recap");dl.textContent="";$("simu").hidden=true;
+function choixCarte(name,contact){window.Stats&&Stats.etape("choix_paiement");const ov=$("payOv"),dl=$("c2recap");dl.textContent="";$("simu").hidden=true;
  [["Montant",eur(st.amount)],["Donateur",isOrg()?`${name} (${T().label})`:contact],["Table",String(st.table)],["E-mail",$("mail").value.trim()]].forEach(([k,v])=>{const dt=document.createElement("dt");dt.textContent=k;const dd=document.createElement("dd");dd.textContent=v;dl.append(dt,dd)});
  openOv(ov);go(2)}
-$("cEnLigne").addEventListener("click",()=>{st.mode="enligne";closeOvSilencieux();submit()});
-$("cTerminal").addEventListener("click",()=>{st.mode="terminal";closeOvSilencieux();submit()});
+$("cEnLigne").addEventListener("click",()=>{st.mode="enligne";window.Stats&&Stats.etape("en_ligne");closeOvSilencieux();submit()});
+$("cTerminal").addEventListener("click",()=>{st.mode="terminal";window.Stats&&Stats.etape("terminal");closeOvSilencieux();submit()});
 $("cRetour").addEventListener("click",()=>{st.mode=null;closeOv($("payOv"),false)});
 function closeOvSilencieux(){$("payOv").classList.remove("on");document.body.style.overflow=""}
 let promCtx=null;
@@ -574,8 +584,8 @@ async function appelRapprocher(ref,cid){
 const PCLE="paiement-en-cours";
 function memoPaiement(d,ref){try{localStorage.setItem(PCLE,JSON.stringify({ref,d,nom:isOrg()?$("org").value.trim():$("prenom").value.trim(),montant:st.amount,pay:st.pay,t:Date.now()}))}catch(e){}}
 const lirePaiement=()=>{try{return JSON.parse(localStorage.getItem(PCLE)||"null")}catch(e){return null}};
-function allerPayer(url){const ov=$("payOv");$("simu").hidden=true;$("s3t").textContent="Redirection vers le paiement sécurisé…";openOv(ov);go(3);setTimeout(()=>location.assign(url),400)}
-function merciEnLigne(ref,ctx){const ov=$("payOv");ctx=ctx||{};
+function allerPayer(url){if(window.Stats){Stats.etape("envoye");Stats.etape("redirection_mollie");try{localStorage.setItem("st-parcours",Stats.parcours())}catch(e){}}const ov=$("payOv");$("simu").hidden=true;$("s3t").textContent="Redirection vers le paiement sécurisé…";openOv(ov);go(3);setTimeout(()=>location.assign(url),400)}
+function merciEnLigne(ref,ctx){const ov=$("payOv");ctx=ctx||{};window.Stats&&Stats.etape("paiement_confirme");
  ov.querySelectorAll(".nm").forEach(x=>x.textContent=ctx.nom||"");
  ov.querySelector(".m4").textContent=`Votre paiement${ctx.montant?" de "+eur(ctx.montant):""} est confirmé. Merci pour votre générosité !`;
  ov.querySelector(".rl").textContent=ctx.d&&ctx.d.recu?"Votre reçu fiscal vous sera envoyé par e-mail après le gala.":"";
@@ -587,16 +597,18 @@ function simulerPaiement(nom,methode){const ov=$("payOv");$("simu").hidden=false
 async function retourPaiement(){
  const ref=new URLSearchParams(location.search).get("paiement");if(!ref||!BASE)return;
  history.replaceState(null,"",location.pathname+(PROM?"?promesse":""));
+ try{const pc=localStorage.getItem("st-parcours");if(pc&&window.Stats)Stats.reprendre(pc)}catch(e){}
  const ctx=lirePaiement(),cid=ctx&&ctx.ref===ref?ctx.d.client_id:null,ov=$("payOv");
  $("simu").hidden=true;$("s3t").textContent="Vérification de votre paiement…";openOv(ov);go(3);
  if(!cid){$("s5t").textContent=`Votre don ${ref} est enregistré. Le paiement est en cours de vérification par l'équipe.`;$("reessayer").hidden=$("auTerminal").hidden=true;go(5);return}
  for(let i=0;i<8;i++){const r=await appelRapprocher(ref,cid);if(r&&r.paye){localStorage.removeItem(PCLE);merciEnLigne(ref,ctx);return}await new Promise(z=>setTimeout(z,2500))}
+ window.Stats&&Stats.etape("paiement_non_confirme");
  $("s5t").textContent=`Votre don ${ref} est bien enregistré, mais le paiement n'est pas (encore) confirmé.`;$("reessayer").hidden=$("auTerminal").hidden=false;go(5);
 }
-$("reessayer").addEventListener("click",async()=>{const ctx=lirePaiement();if(!ctx)return;$("s3t").textContent="Préparation du paiement sécurisé…";go(3);
+$("reessayer").addEventListener("click",async()=>{const ctx=lirePaiement();if(!ctx)return;window.Stats&&Stats.etape("reessai");$("s3t").textContent="Préparation du paiement sécurisé…";go(3);
  const r=await appelDon(ctx.d).catch(()=>null);if(r&&r.pay_url){allerPayer(r.pay_url);return}if(r&&r.deja_paye){merciEnLigne(r.reference,ctx);return}
  $("s5t").textContent="Le paiement en ligne n'est pas disponible pour l'instant. Choisissez le terminal d'un bénévole.";$("reessayer").hidden=true;go(5)});
-$("auTerminal").addEventListener("click",async()=>{const ctx=lirePaiement();if(!ctx)return;$("auTerminal").disabled=true;
+$("auTerminal").addEventListener("click",async()=>{const ctx=lirePaiement();if(!ctx)return;window.Stats&&Stats.etape("terminal_apres_echec");$("auTerminal").disabled=true;
  try{await appel("passer_au_terminal",{p_client_id:ctx.d.client_id})}catch(e){}
  localStorage.removeItem(PCLE);$("auTerminal").disabled=false;
  const ov=$("payOv");ov.querySelectorAll(".nm").forEach(x=>x.textContent=ctx.nom||"");
@@ -619,12 +631,14 @@ setInterval(checkUpdate,30000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate()});
 const _reset=reset;reset=function(){_reset();if(pendingReload)location.reload()};
 $("f").addEventListener("submit",submit);
+$("f").addEventListener("input",e=>{if(e.target.matches("#prenom,#nom,#tel,#mail,#org,#siret,#rue,#cp,#ville"))window.Stats&&Stats.etape("coordonnees")});
+$("f").addEventListener("change",suiviEtapes);
 retourPaiement();
 if(PROM){document.title="Promesse de don · Solidarité Gaza";$("topSub").textContent="Promesse de don · versement par virement";
  $("h-amt").textContent="Votre promesse";$("payCard").hidden=true;$("promCard").hidden=false;$("go").textContent="Enregistrer ma promesse";
  $("datev").min=today();DateHeure.monter($("datev"),{placeholder:"Choisir la date du virement"});$("datev").addEventListener("change",()=>{if($("datev").value>=today())$("fDate").classList.remove("bad")});
  document.querySelector(".recapbox span").textContent="Montant de votre promesse"}
-function reset(){$("f").reset();$("datev").value="";st.mode=null;st.amount=0;st.cid=null;st.repli=false;$("sendErr").classList.remove("on");st.pay=PROM?"virement":null;$("promBox").hidden=true;$("fDate").classList.remove("bad");st.type="perso";st.table=null;$("tblMsg").classList.remove("on");$("tblBtn").removeAttribute("aria-invalid");$("addr").hidden=true;$("netBox").classList.remove("on");$("modeBtn").setAttribute("aria-expanded","false");
+function reset(){window.Stats&&Stats.nouveauParcours();$("f").reset();$("datev").value="";st.mode=null;st.amount=0;st.cid=null;st.repli=false;$("sendErr").classList.remove("on");st.pay=PROM?"virement":null;$("promBox").hidden=true;$("fDate").classList.remove("bad");st.type="perso";st.table=null;$("tblMsg").classList.remove("on");$("tblBtn").removeAttribute("aria-invalid");$("addr").hidden=true;$("netBox").classList.remove("on");$("modeBtn").setAttribute("aria-expanded","false");
  $("payMsg").style.display="none";applyType();window.scrollTo({top:0,behavior:"smooth"})}
 try{localStorage.removeItem("don-gaza")}catch(e){}
 window.addEventListener("pageshow",e=>{if(e.persisted)reset()});

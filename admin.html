@@ -83,6 +83,7 @@
 <body data-page="admin">
 <main class="wrap" id="app"></main>
 <script src="assets/config.js"></script>
+<script src="assets/stats.js"></script>
 <script src="assets/vendor/supabase-2.120.0.js"></script>
 <script src="assets/equipe.js"></script>
 <script src="assets/nav.js"></script>
@@ -114,14 +115,14 @@
     c.innerHTML = `<div class="admin">
       <div class="reserve" id="reserve" hidden>Les actions de cette page sont réservées à l'administrateur. Vous pouvez la consulter, mais les boutons ne fonctionneront pas avec votre compte.</div>
       <div class="rubbar"><button class="btn" id="toutOuv" type="button">Tout ouvrir</button><button class="btn" id="toutRed" type="button">Tout réduire</button></div>
-      ${rub("gala", "Gala security status", `<label class="switch"><input type="checkbox" id="galaSw"><div><b>Mode de sécurité du gala</b><br><span class="muted" style="font-size:13px">À activer pour démarrer le gala. Ce mode bloque juste certains paramètres (mode démo, mode test du paiement, remise à zéro) et force les paiements réels. Les dons déjà enregistrés ne sont pas touchés. Désactivez-le pour débloquer ces paramètres.</span></div></label>
+      ${rub("gala", "Mode sécurité du gala", `<label class="switch"><input type="checkbox" id="galaSw"><div><span class="muted" style="font-size:13px">À activer pour démarrer le gala. Ce mode bloque juste certains paramètres (mode démo, mode test du paiement, remise à zéro) et force les paiements réels. Les dons déjà enregistrés ne sont pas touchés. Désactivez-le pour débloquer ces paramètres.</span></div></label>
         <span class="etatgala" id="galaEtat">Mode de sécurité inactif</span>`)}
-      ${rub("paiement", "Paiement en ligne", `<label class="switch"><input type="checkbox" id="payEnLigne"><div><b>Paiement en ligne (Mollie)</b><br><span class="muted" style="font-size:13px">Activé : au moment de payer par carte, le donateur choisit entre payer en ligne (carte, PayPal, Apple Pay, Google Pay) ou sur le terminal d'un bénévole. Désactivé : le formulaire ne parle pas de paiement en ligne, un bénévole vient avec le terminal.</span></div></label>
+      ${rub("paiement", "Paiement en ligne", `<label class="switch"><input type="checkbox" id="payEnLigne"><div><span class="muted" style="font-size:13px">Activé : au moment de payer par carte, le donateur choisit entre payer en ligne (carte, PayPal, Apple Pay, Google Pay) ou sur le terminal d'un bénévole. Désactivé : le formulaire ne parle pas de paiement en ligne, un bénévole vient avec le terminal.</span></div></label>
         <div style="margin-top:14px"><label class="f">Mode des paiements</label>
           <div class="seg" id="payMode" role="group" aria-label="Mode des paiements"><button type="button" data-m="test" aria-pressed="false">🧪 Test (faux paiements)</button><button type="button" data-m="live" aria-pressed="false">💳 Réel</button></div>
           <p class="muted" id="payModeTxt" style="font-size:13px;margin-top:6px"></p></div>
         ${VERROU}`)}
-      ${rub("demo", "Mode démo", `<label class="switch"><input type="checkbox" id="demoSw"><div><b>Pages en démonstration</b><br><span class="muted" style="font-size:13px">Activé : données fictives, choix du rôle et formulaire de don simulé sur toutes les pages (sauf celle-ci). Désactivé : vraie base, connexion avec son compte, aucune mention de démo.</span></div></label>
+      ${rub("demo", "Mode démo", `<label class="switch"><input type="checkbox" id="demoSw"><div><span class="muted" style="font-size:13px">Activé : données fictives, choix du rôle et formulaire de don simulé sur toutes les pages (sauf celle-ci). Désactivé : vraie base, connexion avec son compte, aucune mention de démo.</span></div></label>
         <p class="muted" id="demoEtat" style="font-size:13px;margin-top:8px"></p>${VERROU}`)}
       ${rub("objectif", "Objectif du gala", `<p class="muted">Montant à atteindre, affiché sur le grand écran (anneau de progression) et dans la régie.</p>
         <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:8px"><div style="max-width:220px"><label class="f" for="objEur">Objectif (€)</label><input id="objEur" type="number" min="1" step="1000" inputmode="numeric"></div><button class="btn primary" id="objOk" type="button">Enregistrer</button></div>`)}
