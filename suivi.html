@@ -60,7 +60,8 @@
 .row .motif{grid-column:2/4;font-size:12.5px;color:var(--err)}
 .suppr{border-radius:14px;padding:12px 14px;background:var(--errbg);border:1.5px solid #f2c2bc;color:#7a1d16;display:grid;gap:4px;font-size:14px}
 .suppr b{font:800 15px Outfit,sans-serif}
-#annulBox[hidden],#vue[hidden],#moyen[hidden]{display:none}
+#annulBox[hidden],#vue[hidden],#vue button[hidden],#moyen[hidden]{display:none}
+.row .n .mic{margin-left:8px;width:26px;height:26px;font-size:14px}
 #vue button[data-v=supprimes][aria-pressed=true]{color:var(--err)}
 .seg button b{font-weight:600;color:var(--mute)}
 .sum{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
@@ -128,7 +129,7 @@ body:has(.alertes:not(:empty)) .toasts{bottom:calc(16px + min(33vh, var(--hA, 0p
     return visibles().filter((d) => {
       if (!VUES[f.vue][1](d)) return false;
       if (f.moyen && (f.moyen === "promesse" ? d.nature !== "promesse" : d.moyen !== f.moyen)) return false;
-      if (q && ![d.prenom, d.nom, d.raison_sociale, d.reference, d.email, d.telephone, d.numero_formulaire].some((v) => String(v || "").toLowerCase().includes(q))) return false;
+      if (q && ![d.prenom, d.nom, d.raison_sociale, d.reference, d.email, d.telephone, d.numero_formulaire, d.projet, d.micro].some((v) => String(v || "").toLowerCase().includes(q))) return false;
       return true;
     });
   }
@@ -141,6 +142,7 @@ body:has(.alertes:not(:empty)) .toasts{bottom:calc(16px + min(33vh, var(--hA, 0p
     d.moyen ? `<span class="tag ${esc(d.moyen)}">${MOYENS[d.moyen]}${d.moyen === "carte" ? (d.paiement_en_ligne ? " en ligne" : " · terminal") : ""}</span>` : "",
     d.canal === "manuel" ? `<span class="tag manuel">Saisie manuelle</span>` : "",
     d.recu_fiscal ? `<span class="tag">Reçu fiscal</span>` : "",
+    E.htmlProjet(d),
     `<span class="tag etat-${esc(d.statut)}"${enAttente(d) ? ' title="Le prestataire de paiement n\'a pas encore validé ce paiement"' : ""}>${enAttente(d) ? "⏳ " : ""}${ETATS[d.statut]}${d.paiement_en_ligne && d.statut === "enregistre" ? " · paiement en ligne en cours" : ""}</span>`,
     `<span class="muted" style="font-size:12px">${esc(d.reference)}</span>`,
   ].join("");
@@ -196,11 +198,12 @@ body:has(.alertes:not(:empty)) .toasts{bottom:calc(16px + min(33vh, var(--hA, 0p
         const h = e.target.closest(".th"); if (h) { basculer(h.closest(".tbl").dataset.k, [...c.querySelectorAll(".tbl")].map((t) => t.dataset.k)); rendu(); return; }
         const r = e.target.closest(".row"); if (r) detail(+r.dataset.id); };
     }
-    // Bénévole : rôle limité, il ne voit que les demandes « À traiter » (pas d'onglets ni de filtre par moyen).
-    const limite = E.role === "benevole";
-    c.querySelector("#vue").hidden = limite; c.querySelector("#moyen").hidden = limite;
-    if (limite) { f.vue = "a_traiter"; f.moyen = ""; c.querySelector("#moyen").value = ""; }
-    else if (!VUES[f.vue]) f.vue = peutValider() ? "a_valider" : "a_traiter";
+    // Bénévole : rôle limité, il ne voit que « À traiter » et « Supprimés » (pas de filtre par moyen).
+    const limite = E.role === "benevole", VUES_BENEVOLE = ["a_traiter", "supprimes"];
+    c.querySelectorAll("#vue button").forEach((b) => { b.hidden = limite && !VUES_BENEVOLE.includes(b.dataset.v); });
+    c.querySelector("#moyen").hidden = limite;
+    if (limite) { if (!VUES_BENEVOLE.includes(f.vue)) f.vue = "a_traiter"; f.moyen = ""; c.querySelector("#moyen").value = "";
+      c.querySelectorAll("#vue button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === f.vue))); }
     const liste = filtrer();
     const parTable = new Map();
     liste.forEach((d) => { const k = d.table_num ?? "∅"; if (!parTable.has(k)) parTable.set(k, []); parTable.get(k).push(d); });
@@ -218,7 +221,7 @@ body:has(.alertes:not(:empty)) .toasts{bottom:calc(16px + min(33vh, var(--hA, 0p
     if (restreint()) { const t = E.mesTables(); mt.innerHTML = t.length ? `📍 Vos tables : <b>${t.map((n) => esc(E.libTable(n))).join(", ")}</b>` : `📍 Aucune table ne vous est attribuée pour l'instant : demandez à l'administrateur.`; mt.classList.toggle("vide", !t.length); }
     const neufs = new Set(nouveaux.map((d) => d.id));
     const tb = document.getElementById("triMt"); tb.setAttribute("aria-pressed", String(parMontant)); tb.classList.toggle("primary", parMontant);
-    const ligne = (d, avecTable) => `<button type="button" class="row ${esc(d.statut)}${neufs.has(d.id) ? " flash" : ""}" data-id="${d.id}"><span class="t">${avecTable ? `<b class="tn">${d.table_num ? "T" + esc(d.table_num) : "—"}</b>` : ""}${heure(d.cree_le)}</span><span class="n">${esc(nomDe(d))}</span><span class="amt">${eur(d.montant_eur)}</span><span class="tags">${tags(d)}</span>${d.statut === "annule" ? `<span class="motif">🗑 ${esc(d.annule_par || "")}${d.annule_le ? " · " + dateHeure(d.annule_le) : ""}${d.motif_annulation ? " · " + esc(d.motif_annulation) : ""}</span>` : ""}</button>`;
+    const ligne = (d, avecTable) => `<button type="button" class="row ${esc(d.statut)}${neufs.has(d.id) ? " flash" : ""}" data-id="${d.id}"><span class="t">${avecTable ? `<b class="tn">${d.table_num ? "T" + esc(d.table_num) : "—"}</b>` : ""}${heure(d.cree_le)}</span><span class="n">${esc(nomDe(d))}${E.htmlMicro(d)}</span><span class="amt">${eur(d.montant_eur)}</span><span class="tags">${tags(d)}</span>${d.statut === "annule" ? `<span class="motif">🗑 ${esc(d.annule_par || "")}${d.annule_le ? " · " + dateHeure(d.annule_le) : ""}${d.motif_annulation ? " · " + esc(d.motif_annulation) : ""}</span>` : ""}</button>`;
     document.getElementById("liste").innerHTML = !liste.length ? `<div class="card empty">Aucune demande ${f.vue === "tous" ? "pour ces filtres" : "dans « " + VUES[f.vue][0] + " » pour l'instant"}.</div>` :
       `<div class="tables">${cles.some(estReduite) && cles.some((k) => !estReduite(k)) ? '<div class="sep">Tables réduites</div>' : ""}${cles.map((k) => { const ds = parTable.get(k).sort((a, b) => a.cree_le.localeCompare(b.cree_le));
         const red = estReduite(k), nbNeufs = ds.filter((d) => neufs.has(d.id)).length;
@@ -243,6 +246,8 @@ body:has(.alertes:not(:empty)) .toasts{bottom:calc(16px + min(33vh, var(--hA, 0p
     const suppr = d.statut === "annule" ? `<div class="suppr"><b>🗑 Don supprimé</b><div>Par <b>${esc(d.annule_par || "—")}</b>${d.annule_le ? " le " + dateHeure(d.annule_le) : ""}</div><div>Motif : ${esc(d.motif_annulation || "—")}</div></div>` : "";
     const corps = suppr + `<div class="hero"><div class="big">${eur(d.montant_eur)}</div><div class="tg">${tags(d)}</div></div>
       ${rib}
+      ${d.micro || d.projet ? `<div class="micbox" style="margin-bottom:12px">${d.micro ? `<div class="micqui">🎤 <b>Message pour le micro</b></div><div class="mictxt">${esc(d.micro)}</div>` : ""}${d.projet ? `<div class="micqui" style="margin:${d.micro ? "8px" : "0"} 0 0">📌 Projet soutenu : <b>${esc(d.projet)}</b></div>` : ""}</div>` : ""}
+      ${d.statut !== "annule" ? `<button class="btn" type="button" id="micBtn" style="margin-bottom:12px">🎤 ${d.micro || d.projet ? "Modifier le message pour le micro / le projet" : "Ajouter un message pour le micro / un projet"}</button>` : ""}
       <div class="bloc"><b>Détails</b><dl class="kv"><dt>Table</dt><dd>${esc(E.libTable(d.table_num))}</dd><dt>Arrivé à</dt><dd>${dateHeure(d.cree_le)}</dd>
       ${d.raison_sociale ? `<dt>Structure</dt><dd>${esc(d.raison_sociale)}${d.siret ? " · " + esc(d.siret) : ""}</dd>` : ""}
       <dt>Donateur</dt><dd>${esc([d.prenom, d.nom].filter(Boolean).join(" ") || "—")}</dd>
@@ -265,9 +270,9 @@ body:has(.alertes:not(:empty)) .toasts{bottom:calc(16px + min(33vh, var(--hA, 0p
         ${champ("adresse", "Adresse", d.adresse)}<div class="grid2">${champ("code_postal", "Code postal", d.code_postal)}${champ("ville", "Ville", d.ville)}</div>
         <div><label class="f" for="e_commentaire">Commentaire</label><textarea id="e_commentaire" data-k="commentaire">${esc(d.commentaire || "")}</textarea></div>
         <button class="btn primary" type="submit">Enregistrer les modifications</button></form></details>` : ""}
-      ${peutValider() && ["enregistre", "valide_benevole", "valide_final", "saisie_regie"].includes(d.statut) ? `<div id="annulBox" class="suppr" hidden><label class="f" for="motif">Pourquoi supprimer ce don ? (obligatoire)</label><input id="motif" maxlength="300" placeholder="ex. doublon, donateur parti, erreur de saisie"><div style="display:flex;gap:8px;margin-top:8px"><button class="btn danger" id="annulOk">Confirmer la suppression</button><button class="btn" id="annulNo">Retour</button></div><span class="muted" style="font-size:12.5px">Le don restera visible dans « Supprimés », avec votre nom, l'heure et le motif.</span></div>` : ""}
+      ${peutValider() && ["enregistre", "valide_benevole", "valide_final", "saisie_regie", "affiche"].includes(d.statut) ? `<div id="annulBox" class="suppr" hidden><label class="f" for="motif">Pourquoi supprimer ce don ? (obligatoire)</label><input id="motif" maxlength="300" placeholder="ex. doublon, donateur parti, erreur de saisie"><div style="display:flex;gap:8px;margin-top:8px"><button class="btn danger" id="annulOk">Confirmer la suppression</button><button class="btn" id="annulNo">Retour</button></div><span class="muted" style="font-size:12.5px">Le don restera visible dans « Supprimés », avec votre nom, l'heure et le motif.</span></div>` : ""}
       <div class="histo"><b>Historique</b>${h.map((x) => `<div>${dateHeure(x.le)} · ${esc(x.qui)} · ${esc(x.action)}</div>`).join("") || "<div>—</div>"}</div>`;
-    const annul = peutValider() && ["enregistre", "valide_benevole", "valide_final", "saisie_regie"].includes(d.statut) ? `<button class="btn danger" id="annulBtn">🗑 Supprimer</button>` : "";
+    const annul = peutValider() && ["enregistre", "valide_benevole", "valide_final", "saisie_regie", "affiche"].includes(d.statut) ? `<button class="btn danger" id="annulBtn">🗑 Supprimer</button>` : "";
     let pied = "";
     if (d.statut === "enregistre" && !d.paiement_en_ligne) pied = `<button class="btn ok" id="validBtn" data-rpc="valider_benevole">Traiter cette demande de don</button>`;
     else if (d.statut === "valide_benevole") pied = peutValider() ? `<button class="btn ok" id="validBtn" data-rpc="valider_final">Validation finale (${eur(d.montant_eur)})</button>`
@@ -283,6 +288,8 @@ body:has(.alertes:not(:empty)) .toasts{bottom:calc(16px + min(33vh, var(--hA, 0p
         if (String(v) !== String(avant ?? "")) p[k] = v; });
       if (!Object.keys(p).length) { E.toast("Aucune modification"); return; }
       if (!(await E.rpc("modifier_don", { p_id: id, p })).error) { E.toast("Modifications enregistrées"); detail(id); } };
+    const mb = document.getElementById("micBtn");
+    if (mb) mb.onclick = () => E.ouvrirMicro(id, { retour: () => detail(id) });
     const vb = document.getElementById("validBtn");
     if (vb) vb.onclick = async () => {
       // Traiter une demande, c'est le rôle du bénévole : un responsable (ou la régie) confirme d'abord.

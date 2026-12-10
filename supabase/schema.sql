@@ -129,6 +129,10 @@ alter table public.reglages add column if not exists gala_demarre boolean not nu
 alter table public.reglages add column if not exists gala_demarre_le timestamptz;
 -- Grand écran : animation avec paillettes (interrupteur dans la régie).
 alter table public.reglages add column if not exists paillettes boolean not null default true;
+-- Projets que le donateur peut choisir de soutenir (facultatif), liste réglée dans l'admin.
+alter table public.reglages add column if not exists projets jsonb not null default '["Eau","Tente","Transport","Éducation","Nourriture"]'::jsonb;
+alter table public.dons add column if not exists projet text;   -- projet choisi par le donateur (facultatif)
+alter table public.dons add column if not exists micro text;    -- invocation demandée / message à lire au micro (facultatif)
 alter table public.dons drop constraint if exists dons_moyen_check;
 alter table public.dons add constraint dons_moyen_check check (moyen in ('carte','cheque','especes','virement','paypal'));
 drop function if exists public.rapprocher_saisie(bigint,bigint,text);
@@ -257,6 +261,12 @@ begin
   return v;
 end $$;
 
+-- Projet : seulement un nom présent dans la liste réglée dans l'admin (sinon aucun projet).
+create or replace function public._projet(v text) returns text
+language sql stable security definer set search_path = public as $$
+  select p from reglages r, jsonb_array_elements_text(r.projets) as p where p = btrim(coalesce(v,'')) limit 1 $$;
+revoke all on function public._projet(text) from public, anon;
+
 create or replace function public.enregistrer_don(d jsonb) returns text
 language plpgsql security definer set search_path = public as $$
 declare
@@ -309,6 +319,7 @@ begin
            prenom = _txt(d,'prenom'), nom = _txt(d,'nom'), telephone = _txt(d,'telephone',30), email = lower(_txt(d,'email',200)),
            recu_fiscal = coalesce((d->>'recu')::boolean,false), adresse = _txt(d,'adresse',200), code_postal = _txt(d,'code_postal',10), ville = _txt(d,'ville'),
            newsletter = coalesce((d->>'newsletter')::boolean,false), newsletter_le = case when coalesce((d->>'newsletter')::boolean,false) then coalesce(newsletter_le, now()) end,
+           projet = _projet(d->>'projet'), micro = _txt(d,'micro',500),
            statut = case when v_en_ligne then 'attente_paiement' else 'enregistre' end, cree_le = case when v_en_ligne then cree_le else now() end, modifie_le = now()
      where id = v_id;
     insert into historique (don_id, qui, action, apres) values (v_id, 'site', case when v_en_ligne then 'nouvel_essai_paiement' else 'enregistrement_apres_paiement' end, d - 'client_id');
@@ -319,7 +330,7 @@ begin
   insert into dons (client_id, reference, nature, canal, type_donateur, montant_eur, moyen, statut,
                     paiement_en_ligne, table_num, date_promesse, rappel_mail,
                     raison_sociale, siret, prenom, nom, telephone, email,
-                    recu_fiscal, adresse, code_postal, ville, newsletter, newsletter_le)
+                    recu_fiscal, adresse, code_postal, ville, newsletter, newsletter_le, projet, micro)
   values (v_cid,
           _nouvelle_ref(case when v_nature = 'promesse' then 'PRO' else 'DON' end),
           v_nature, 'site', v_type, v_montant, v_moyen, case when v_en_ligne then 'attente_paiement' else 'enregistre' end, v_en_ligne,
@@ -329,7 +340,8 @@ begin
           _txt(d,'prenom'), _txt(d,'nom'), _txt(d,'telephone',30), lower(_txt(d,'email',200)),
           coalesce((d->>'recu')::boolean,false),
           _txt(d,'adresse',200), _txt(d,'code_postal',10), _txt(d,'ville'),
-          coalesce((d->>'newsletter')::boolean,false), case when coalesce((d->>'newsletter')::boolean,false) then now() end)
+          coalesce((d->>'newsletter')::boolean,false), case when coalesce((d->>'newsletter')::boolean,false) then now() end,
+          _projet(d->>'projet'), _txt(d,'micro',500))
   on conflict (client_id) do nothing
   returning id, reference into v_id, ref;
 
@@ -438,6 +450,8 @@ begin
     ville     = case when p ? 'ville'     then _txt(p,'ville')     else ville end,
     recu_fiscal = coalesce((p->>'recu')::boolean, recu_fiscal),
     commentaire = case when p ? 'commentaire' then _txt(p,'commentaire', 500) else commentaire end,
+    projet    = case when p ? 'projet' then _projet(p->>'projet') else projet end,
+    micro     = case when p ? 'micro'  then _txt(p,'micro', 500) else micro end,
     modifie_le = now()
   where id = p_id;
   insert into historique (don_id, qui, action, avant, apres) values (p_id, qui, 'modification', avant, p);
@@ -471,9 +485,10 @@ language plpgsql security definer set search_path = public as $$
 declare qui text := _exiger(array['responsable','regie']); v_motif text := left(btrim(coalesce(p_motif,'')), 300);
 begin
   if v_motif = '' then raise exception 'Indiquez le motif de la suppression' using errcode = '22023'; end if;
-  update dons set statut = 'annule', modifie_le = now(), annule_le = now(), annule_par = qui, motif_annulation = v_motif
-   where id = p_id and statut in ('enregistre','valide_benevole','valide_final','saisie_regie');
-  if not found then raise exception 'Don introuvable, déjà supprimé ou affiché (le retirer du grand écran d''abord)'; end if;
+  -- Tout don visible (à traiter, validé, saisi ou affiché sur le grand écran) peut être supprimé : il quitte le grand écran.
+  update dons set statut = 'annule', modifie_le = now(), annule_le = now(), annule_par = qui, motif_annulation = v_motif, affiche_le = null
+   where id = p_id and statut in ('enregistre','valide_benevole','valide_final','saisie_regie','affiche');
+  if not found then raise exception 'Don introuvable ou déjà supprimé'; end if;
   insert into historique (don_id, qui, action, apres) values (p_id, qui, 'suppression', jsonb_build_object('motif', v_motif));
 end $$;
 
@@ -506,6 +521,13 @@ begin
     son_ecran      = coalesce((p->>'son_ecran')::boolean, son_ecran),
     paillettes     = coalesce((p->>'paillettes')::boolean, paillettes),
     seuil_alerte_cb = greatest(0, coalesce((p->>'seuil_alerte_cb')::numeric, seuil_alerte_cb)),
+    -- Projets : 30 au plus, 40 caractères chacun, vides et doublons retirés, ordre gardé.
+    projets        = case when jsonb_typeof(p->'projets') = 'array' then
+                       (select coalesce(jsonb_agg(v order by o), '[]'::jsonb) from (
+                          select distinct on (lower(left(btrim(v), 40))) left(btrim(v), 40) as v, o
+                            from jsonb_array_elements_text(p->'projets') with ordinality as e(v, o) where btrim(v) <> ''
+                           order by lower(left(btrim(v), 40)), o) x where o <= 30)
+                     else projets end,
     -- Noms des tables : numéros 1 à 999, noms de 40 caractères au plus, noms vides retirés.
     noms_tables    = case when jsonb_typeof(p->'noms_tables') = 'object' then
                        (select coalesce(jsonb_object_agg(k, left(btrim(v), 40)), '{}'::jsonb)
@@ -527,7 +549,7 @@ begin
   if coalesce(nullif(p->>'nature',''),'don') not in ('don','promesse') then raise exception 'Type invalide' using errcode = '22023'; end if;
   insert into dons (reference, nature, canal, montant_eur, moyen, table_num, numero_formulaire,
                     prenom, nom, email, telephone, adresse, commentaire, cree_le,
-                    statut, valide_le, valide_par, date_promesse)
+                    statut, valide_le, valide_par, date_promesse, projet, micro)
   values (_nouvelle_ref(case when p->>'nature' = 'promesse' then 'PRO' else 'MAN' end),
           coalesce(nullif(p->>'nature',''),'don'), 'manuel', (p->>'montant')::numeric, nullif(p->>'moyen',''),
           nullif(p->>'table','')::int, _txt(p,'numero_formulaire', 40),
@@ -535,7 +557,8 @@ begin
           _txt(p,'adresse', 200), _txt(p,'commentaire', 500),
           coalesce(nullif(p->>'le','')::timestamptz, now()),
           'saisie_regie', null, null,
-          case when p->>'nature' = 'promesse' then nullif(p->>'date_promesse','')::date end)
+          case when p->>'nature' = 'promesse' then nullif(p->>'date_promesse','')::date end,
+          _projet(p->>'projet'), _txt(p,'micro', 500))
   returning id, reference into v_id, ref;
   insert into historique (don_id, qui, action, apres) values (v_id, qui, 'saisie_manuelle', p);
   return ref;
@@ -567,6 +590,8 @@ begin
     email     = case when p ? 'email'     then _txt(p,'email', 200)     else email end,
     adresse   = case when p ? 'adresse'   then _txt(p,'adresse', 200)   else adresse end,
     commentaire = case when p ? 'commentaire' then _txt(p,'commentaire', 500) else commentaire end,
+    projet      = case when p ? 'projet' then _projet(p->>'projet') else projet end,
+    micro       = case when p ? 'micro'  then _txt(p,'micro', 500) else micro end,
     nature      = v_nature,
     -- Une promesse n'est pas affichée comme un don sur le grand écran : si un don affiché devient promesse, il repasse en « Saisie régie ».
     statut      = case when v_nature = 'promesse' and statut = 'affiche' then 'saisie_regie' else statut end,
@@ -580,6 +605,26 @@ begin
 end $$;
 revoke all on function public.modifier_saisie_regie(bigint,jsonb) from public, anon;
 grant execute on function public.modifier_saisie_regie(bigint,jsonb) to authenticated;
+
+-- Message pour le micro et projet : modifiables par toute l'équipe, quel que soit l'état du don (même validé ou affiché).
+-- Chaque modification est gardée dans l'historique (avant / après, qui, quand).
+create or replace function public.modifier_annonce(p_id bigint, p jsonb) returns void
+language plpgsql security definer set search_path = public as $$
+declare qui text := _exiger(array['benevole','responsable','regie']); avant jsonb;
+begin
+  select jsonb_build_object('micro', micro, 'projet', projet, 'statut', statut) into avant from dons where id = p_id for update;
+  if avant is null then raise exception 'Don introuvable'; end if;
+  if avant->>'statut' in ('annule','paiement_echoue') then raise exception 'Don supprimé : modification impossible'; end if;
+  update dons set
+    micro  = case when p ? 'micro'  then _txt(p,'micro', 500) else micro end,
+    projet = case when p ? 'projet' then _projet(p->>'projet') else projet end,
+    modifie_le = now()
+  where id = p_id;
+  insert into historique (don_id, qui, action, avant, apres)
+  select p_id, qui, 'modification_annonce', avant - 'statut', jsonb_build_object('micro', micro, 'projet', projet) from dons where id = p_id;
+end $$;
+revoke all on function public.modifier_annonce(bigint,jsonb) from public, anon;
+grant execute on function public.modifier_annonce(bigint,jsonb) to authenticated;
 
 revoke all on function public.modifier_don(bigint,jsonb), public.valider_benevole(bigint), public.valider_final(bigint), public.annuler_don(bigint,text),
   public.afficher_camembert(bigint,boolean), public.regler(jsonb), public.saisie_manuelle(jsonb),
@@ -798,7 +843,8 @@ end $$;
 create or replace function public.config_publique() returns jsonb
 language sql stable security definer set search_path = public as
 $$ select jsonb_build_object('nb', coalesce(r.nb_tables, 15), 'noms', coalesce(r.noms_tables, '{}'::jsonb),
-                             'paiement_en_ligne', r.paiement_en_ligne, 'paiement_mode', r.paiement_mode)
+                             'paiement_en_ligne', r.paiement_en_ligne, 'paiement_mode', r.paiement_mode,
+                             'projets', coalesce(r.projets, '[]'::jsonb))
      from reglages r limit 1 $$;
 
 revoke all on function public.admin_paiement(jsonb), public.admin_gala(boolean,text) from public, anon;

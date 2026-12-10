@@ -40,6 +40,8 @@ th{background:#fafbfd;font:600 12px Inter,sans-serif;letter-spacing:.04em;text-t
 tr:last-child td{border-bottom:0}
 td.r,th.r{text-align:right}
 td .amt{font-size:17px}
+.btn.sup{min-height:0;padding:4px 8px;font-size:15px;line-height:1}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .chk{width:22px;height:22px;min-height:0;accent-color:var(--blue);cursor:pointer}
 .tablewrap{overflow-x:auto}
 .pager{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px;font-size:14px}.pager .sp{flex:1}
@@ -99,6 +101,10 @@ td .amt{font-size:17px}
             <div><label class="f" for="m_telephone">Téléphone</label><input id="m_telephone" name="telephone" type="tel"></div>
             <div><label class="f" for="m_adresse">Adresse postale</label><input id="m_adresse" name="adresse"></div>
           </div>
+          <div class="ligne l3">
+            <div><label class="f" for="m_projet">Projet soutenu</label><select id="m_projet" name="projet"><option value="">Aucun projet précis</option>${E.projets().map((x) => `<option>${esc(x)}</option>`).join("")}</select></div>
+            <div style="grid-column:span 2"><label class="f" for="m_micro">🎤 Message pour le micro (invocation, mot à partager…)</label><textarea id="m_micro" name="micro" maxlength="500" rows="2"></textarea></div>
+          </div>
           <div><label class="f" for="m_commentaire">Commentaire</label><textarea id="m_commentaire" name="commentaire"></textarea></div>
           <div style="display:flex;gap:10px;align-items:center"><button class="btn primary" type="submit">Enregistrer le don</button><span class="muted" style="font-size:13px">Pas de validation nécessaire : le don est enregistré directement avec le statut « Saisie régie ». L'équipe fera le rapprochement manuellement après le gala.</span></div>
         </form></details>
@@ -139,6 +145,7 @@ td .amt{font-size:17px}
     // Saisie manuelle : clic sur la ligne = fenêtre de correction.
     const ouvrirLigne = (e) => { if (e.target.closest(".chk, a, button, input")) return; const tr = e.target.closest("tr.modif"); if (tr) corriger(+tr.dataset.id); };
     c.querySelector("#liste").addEventListener("click", ouvrirLigne);
+    c.querySelector("#liste").addEventListener("click", (e) => { const b = e.target.closest("[data-sup]"); if (b) E.supprimerDon(+b.dataset.sup); });
     c.querySelector("#liste").addEventListener("click", (e) => { const b = e.target.closest("button[data-pg]"); if (!b || b.disabled) return; pages[onglet] = +b.dataset.pg; rendu(); c.querySelector("#ong").scrollIntoView({ block: "nearest", behavior: "smooth" }); });
     c.querySelector("#liste").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("tr.modif")) corriger(+e.target.dataset.id); });
     c.querySelector("#liste").onchange = async (e) => { const k = e.target.closest(".chk"); if (!k) return; if ((await E.rpc("afficher_camembert", { p_id: +k.dataset.id, p_oui: k.checked })).error) k.checked = !k.checked; };
@@ -224,11 +231,11 @@ td .amt{font-size:17px}
       + `<button class="btn" type="button" data-pg="${pg + 1}"${pg === nbPages ? " disabled" : ""}>Suivant ›</button></nav>`;
     c.querySelector("#toutAff").hidden = c.querySelector("#rienAff").hidden = onglet !== "dons";
     c.querySelector("#liste").innerHTML = !liste.length ? `<div class="card empty">${onglet === "dons" ? "Aucun don validé pour l'instant." : "Aucune promesse pour l'instant."}</div>` :
-      `<table><thead><tr><th class="r">Montant</th><th>Donateur</th><th>Table</th><th>${onglet === "dons" ? "Validé le" : "Virement prévu"}</th><th>Moyen</th><th>Validé par</th>${onglet === "dons" ? '<th class="r">Affiché</th>' : "<th>Statut</th>"}</tr></thead><tbody>` +
-      liste.map((d) => `<tr class="${neufs.has(d.id) ? "flash" : ""}${d.canal === "manuel" ? " modif" : ""}" data-id="${d.id}"${d.canal === "manuel" ? ' tabindex="0" title="Cliquer pour corriger cette saisie"' : ""}><td class="r"><span class="amt">${eur(d.montant_eur)}</span></td><td>${esc(nomDe(d))}<div class="muted" style="font-size:12px">${esc(d.reference)}${d.numero_formulaire ? " · form. " + esc(d.numero_formulaire) : ""}${d.canal === "manuel" ? " · saisie régie ✏️" : ""}</div></td>
+      `<table><thead><tr><th class="r">Montant</th><th>Donateur</th><th>Table</th><th>${onglet === "dons" ? "Validé le" : "Virement prévu"}</th><th>Moyen</th><th>Validé par</th>${onglet === "dons" ? '<th class="r">Affiché</th>' : "<th>Statut</th>"}<th class="r"><span class="sr">Supprimer</span></th></tr></thead><tbody>` +
+      liste.map((d) => `<tr class="${neufs.has(d.id) ? "flash" : ""}${d.canal === "manuel" ? " modif" : ""}" data-id="${d.id}"${d.canal === "manuel" ? ' tabindex="0" title="Cliquer pour corriger cette saisie"' : ""}><td class="r"><span class="amt">${eur(d.montant_eur)}</span></td><td>${esc(nomDe(d))} ${E.htmlMicro(d)} ${E.htmlProjet(d)}<div class="muted" style="font-size:12px">${esc(d.reference)}${d.numero_formulaire ? " · bulletin " + esc(d.numero_formulaire) : ""}${d.canal === "manuel" ? " · saisie régie ✏️" : ""}</div></td>
         <td>${d.table_num ? E.htmlTable(d.table_num) : "—"}</td><td>${onglet === "dons" ? dateHeure(d.valide_le) : d.date_promesse ? new Date(d.date_promesse + "T12:00").toLocaleDateString("fr-FR") : "—"}</td>
         <td>${d.moyen ? `<span class="tag ${esc(d.moyen)}">${MOYENS[d.moyen]}</span>` : "—"}</td><td>${esc(d.valide_par || "—")}</td>
-        ${onglet === "dons" ? `<td class="r"><input type="checkbox" class="chk" data-id="${d.id}" aria-label="Afficher ${esc(eur(d.montant_eur))} sur le grand écran"${d.statut === "affiche" ? " checked" : ""}></td>` : `<td><span class="tag etat-${esc(d.statut)}">${ETATS[d.statut]}</span></td>`}</tr>`).join("") + `</tbody></table>` + pager;
+        ${onglet === "dons" ? `<td class="r"><input type="checkbox" class="chk" data-id="${d.id}" aria-label="Afficher ${esc(eur(d.montant_eur))} sur le grand écran"${d.statut === "affiche" ? " checked" : ""}></td>` : `<td><span class="tag etat-${esc(d.statut)}">${ETATS[d.statut]}</span></td>`}<td class="r"><button class="btn sup" type="button" data-sup="${d.id}" title="Supprimer ce don" aria-label="Supprimer ${esc(eur(d.montant_eur))}">🗑</button></td></tr>`).join("") + `</tbody></table>` + pager;
   }
   E.demarrer({ titre: "Régie", roles: ["regie", "responsable"], racine: document.getElementById("app"), rendu, son: "regie", rafraichir: true });
 })();

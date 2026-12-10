@@ -169,7 +169,7 @@
     const noms = ["Benali", "Martin", "Haddad", "Diallo", "Bernard", "Cherif", "Petit", "Mansour", "Robert", "Kaci"];
     const pick = (a) => a[Math.floor(Math.random() * a.length)];
     let id = 0; const now = Date.now();
-    const db = { dons: [], reglages: { objectif_eur: 250000, mode_promesses: false, nb_tables: 15, son_ecran: true, seuil_alerte_cb: 1000, paiement_en_ligne: false, paiement_mode: "test", gala_demarre: false, gala_demarre_le: null, paillettes: true, noms_tables: { 1: "Les Oliviers", 5: "Jasmin", 9: "Famille Haddad" } }, historique: [] };
+    const db = { dons: [], reglages: { objectif_eur: 250000, mode_promesses: false, nb_tables: 15, son_ecran: true, seuil_alerte_cb: 1000, paiement_en_ligne: false, paiement_mode: "test", gala_demarre: false, gala_demarre_le: null, paillettes: true, noms_tables: { 1: "Les Oliviers", 5: "Jasmin", 9: "Famille Haddad" }, projets: ["Eau", "Tente", "Transport", "Éducation", "Nourriture"] }, historique: [] };
     const fabrique = (minutesAvant, extra = {}) => {
       const nature = Math.random() < 0.18 ? "promesse" : "don";
       const moyen = nature === "promesse" ? "virement" : pick(["especes", "especes", "cheque", "cheque", "carte", "virement"]);
@@ -184,6 +184,9 @@
       i < 8 ? { statut: i % 2 === 0 ? "affiche" : "valide_final", benevole_le: t(70 - i * 5), benevole_par: "Bénévole démo", valide_le: t(60 - i * 5), valide_par: "Resp. démo", affiche_le: i % 2 === 0 ? t(55 - i * 5) : null }
       : i < 12 ? { statut: "valide_benevole", benevole_le: t(40 - i), benevole_par: "Bénévole démo" } : {}));
     db.dons.forEach((d) => { if (d.nature === "promesse" && d.statut === "affiche") d.statut = "valide_final"; });
+    // Quelques projets choisis et messages pour le micro (démo)
+    const micros = ["Une invocation pour mon père, malade.", "Saluer la famille Haddad, table 9, qui fête ses 20 ans de mariage.", "Une douaa pour les enfants de Gaza."];
+    db.dons.forEach((d, i) => { if (i % 3 === 1) d.projet = db.reglages.projets[i % 5]; if ([2, 9, 14, 17].includes(i)) d.micro = micros[i % 3]; });
     [[1500, 5, "F-031"], [300, 9, ""]].forEach(([m, tb, fo]) => db.dons.push({ id: ++id, reference: "MAN-" + Math.random().toString(36).slice(2, 8).toUpperCase(), cree_le: t(20), nature: "don", canal: "manuel",
       montant_eur: m, moyen: "cheque", table_num: tb, numero_formulaire: fo || null, statut: "saisie_regie", commentaire: "Enveloppe remise à la régie" }));
     const histo = (don_id, action, apres) => db.historique.push({ id: db.historique.length + 1, le: new Date().toISOString(), don_id, qui: "Démo (" + ROLES[Equipe.role] + ")", action, apres });
@@ -202,7 +205,13 @@
         Object.assign(d, { statut: "valide_benevole", benevole_le: new Date().toISOString(), benevole_par: "Démo (" + ROLES[Equipe.role] + ")" }); histo(p_id, "validation_benevole"); },
       valider_final({ p_id }) { exiger(["responsable", "regie"]); const d = db.dons.find((x) => x.id === p_id); if (d.statut !== "valide_benevole") throw new Error("Le don doit d'abord être validé par un bénévole");
         Object.assign(d, { statut: "valide_final", valide_le: new Date().toISOString(), valide_par: "Démo (" + ROLES[Equipe.role] + ")" }); histo(p_id, "validation_finale"); },
-      annuler_don({ p_id, p_motif }) { exiger(["responsable", "regie"]); const m = String(p_motif || "").trim().slice(0, 300); if (!m) throw new Error("Indiquez le motif de la suppression"); const d = db.dons.find((x) => x.id === p_id); if (!["enregistre", "valide_benevole", "valide_final", "saisie_regie"].includes(d.statut)) throw new Error("Retirez d'abord le don du grand écran"); Object.assign(d, { statut: "annule", annule_le: new Date().toISOString(), annule_par: "Démo (" + ROLES[Equipe.role] + ")", motif_annulation: m }); histo(p_id, "suppression", { motif: m }); },
+      modifier_annonce({ p_id, p }) { exiger(["benevole", "responsable", "regie"]); const d = db.dons.find((x) => x.id === p_id); if (!d) throw new Error("Don introuvable");
+        if (["annule", "paiement_echoue"].includes(d.statut)) throw new Error("Don supprimé : modification impossible");
+        const avant = { micro: d.micro || null, projet: d.projet || null };
+        if ("micro" in p) d.micro = String(p.micro || "").trim().slice(0, 500) || null;
+        if ("projet" in p) d.projet = (db.reglages.projets || []).includes(p.projet) ? p.projet : null;
+        d.modifie_le = new Date().toISOString(); db.historique.push({ id: db.historique.length + 1, le: d.modifie_le, don_id: p_id, qui: "Démo (" + ROLES[Equipe.role] + ")", action: "modification_annonce", avant, apres: { micro: d.micro || null, projet: d.projet || null } }); },
+      annuler_don({ p_id, p_motif }) { exiger(["responsable", "regie"]); const m = String(p_motif || "").trim().slice(0, 300); if (!m) throw new Error("Indiquez le motif de la suppression"); const d = db.dons.find((x) => x.id === p_id); if (!["enregistre", "valide_benevole", "valide_final", "saisie_regie", "affiche"].includes(d.statut)) throw new Error("Don introuvable ou déjà supprimé"); Object.assign(d, { statut: "annule", affiche_le: null, annule_le: new Date().toISOString(), annule_par: "Démo (" + ROLES[Equipe.role] + ")", motif_annulation: m }); histo(p_id, "suppression", { motif: m }); },
       afficher_camembert({ p_id, p_oui }) { exiger(["regie", "responsable"]); const d = db.dons.find((x) => x.id === p_id);
         if (p_oui) { if (!["valide_final", "saisie_regie"].includes(d.statut) || d.nature !== "don") throw new Error("Seuls les dons validés en final ou saisis par la régie peuvent être affichés"); Object.assign(d, { statut: "affiche", affiche_le: new Date().toISOString() }); }
         else { if (d.statut !== "affiche") return; Object.assign(d, { statut: d.canal === "manuel" ? "saisie_regie" : "valide_final", affiche_le: null }); }
@@ -236,7 +245,8 @@
       saisie_manuelle({ p }) { exiger(["regie", "responsable"]); if (!p.montant) throw new Error("Montant obligatoire"); const prom = p.nature === "promesse";
         const d = { id: ++id, reference: (prom ? "PRO-" : "MAN-") + Math.random().toString(36).slice(2, 8).toUpperCase(), cree_le: p.le || new Date().toISOString(), nature: prom ? "promesse" : "don", canal: "manuel",
           montant_eur: +p.montant, moyen: p.moyen || null, table_num: p.table ? +p.table : null, numero_formulaire: p.numero_formulaire || null, prenom: p.prenom || null, nom: p.nom || null, email: p.email || null, telephone: p.telephone || null,
-          adresse: p.adresse || null, commentaire: p.commentaire || null, statut: "saisie_regie", date_promesse: p.date_promesse || null };
+          adresse: p.adresse || null, commentaire: p.commentaire || null, statut: "saisie_regie", date_promesse: p.date_promesse || null,
+          projet: (db.reglages.projets || []).includes(p.projet) ? p.projet : null, micro: String(p.micro || "").trim().slice(0, 500) || null };
         db.dons.push(d); histo(d.id, "saisie_manuelle", p); return d.reference; },
       reinitialiser_dons({ p_confirmation }) { if (Equipe.role !== "admin") throw new Error("Accès refusé"); if (db.reglages.gala_demarre) throw new Error("Remise à zéro verrouillée : mode de sécurité du gala actif"); if (p_confirmation !== "REMETTRE A ZERO") throw new Error("Phrase de confirmation incorrecte");
         const res = { lot: "demo-" + Date.now(), dons: db.dons.length, paiements: 0, emails: 0, historique: db.historique.length };
@@ -273,6 +283,47 @@
     nomTable(n) { return n == null ? "" : String(this.reglages?.noms_tables?.[n] || ""); },
     libTable(n) { if (n == null || n === "") return "—"; const nm = this.nomTable(n); return `Table ${n}${nm ? " · " + nm : ""}`; },
     htmlTable(n) { if (n == null || n === "" || n === "∅") return "Sans table"; const nm = this.nomTable(n); return `<span class="tlib">Table ${esc(n)}${nm ? `<span class="tnom"> · ${esc(nm)}</span>` : ""}</span>`; },
+    // ---------- Projet et message pour le micro ----------
+    projets() { return Array.isArray(this.reglages?.projets) ? this.reglages.projets : []; },
+    htmlProjet(d) { return d && d.projet ? `<span class="tag projet" title="Projet soutenu">📌 ${esc(d.projet)}</span>` : ""; },
+    // Icône vive : le donateur veut une invocation / un message au micro. Un appui ouvre le détail (data-mic).
+    htmlMicro(d) { return d && d.micro ? `<span class="mic" role="button" tabindex="0" data-mic="${d.id}" title="Message pour le micro : appuyez pour lire" aria-label="Message pour le micro">🎤</span>` : ""; },
+    async ouvrirMicro(id, { retour } = {}) {
+      const d = this.dons.find((x) => x.id === id); if (!d) return;
+      const h = (await this.historique(id)).filter((x) => x.action === "modification_annonce");
+      const nom = [d.prenom, d.nom].filter(Boolean).join(" ") || d.raison_sociale || "Donateur";
+      const lecture = ["annule", "paiement_echoue"].includes(d.statut);
+      const corps = `<div class="micbox"><div class="micqui"><b>${esc(nom)}</b> · ${esc(this.libTable(d.table_num))} · ${eur(d.montant_eur)}${d.projet ? ` · 📌 ${esc(d.projet)}` : ""}</div>
+        <div class="mictxt">${d.micro ? esc(d.micro).replace(/\n/g, "<br>") : '<span class="muted">Aucun message pour le micro.</span>'}</div></div>
+        ${lecture ? '<p class="muted" style="font-size:13px">Don supprimé : le message ne peut plus être modifié.</p>' : `<details class="micedit"${d.micro ? "" : " open"}><summary>${d.micro ? "Modifier le message ou le projet" : "Ajouter un message ou un projet"}</summary>
+        <form id="micF" style="display:grid;gap:10px;margin-top:10px">
+          <div><label class="f" for="micT">Message pour le micro / invocation</label><textarea id="micT" maxlength="500" rows="4">${esc(d.micro || "")}</textarea></div>
+          <div><label class="f" for="micP">Projet soutenu</label><select id="micP"><option value="">Aucun projet précis</option>${[...new Set([...this.projets(), ...(d.projet ? [d.projet] : [])])].map((p) => `<option${p === d.projet ? " selected" : ""}>${esc(p)}</option>`).join("")}</select></div>
+          <button class="btn primary" type="submit">Enregistrer</button><span class="muted" style="font-size:12px">Chaque modification est gardée dans l'historique ci-dessous.</span></form></details>`}
+        <div class="histo"><b>Modifications</b>${h.map((x) => `<div>${dateHeure(x.le)} · ${esc(x.qui)}${x.avant ? ` · avant : « ${esc(x.avant.micro || "—")} »${x.avant.projet !== x.apres?.projet ? ` (projet ${esc(x.avant.projet || "aucun")} → ${esc(x.apres?.projet || "aucun")})` : ""}` : ""}</div>`).join("") || "<div>Aucune modification.</div>"}</div>`;
+      Drawer.ouvrir("🎤 Message pour le micro", corps, retour ? `<button class="btn" id="micRetour" type="button">‹ Retour à la fiche</button>` : "");
+      if (retour) $("#micRetour").onclick = retour;
+      const f = $("#micF"); if (!f) return;
+      Drawer.garde = () => ($("#micT").value.trim() !== (d.micro || "")) || ($("#micP").value !== (d.projet || ""));
+      f.onsubmit = async (e) => { e.preventDefault(); const p = {};
+        if ($("#micT").value.trim() !== (d.micro || "")) p.micro = $("#micT").value.trim();
+        if ($("#micP").value !== (d.projet || "")) p.projet = $("#micP").value;
+        if (!Object.keys(p).length) { toast("Aucune modification"); return; }
+        if (!(await this.rpc("modifier_annonce", { p_id: id, p })).error) { toast("Message enregistré ✓"); this.ouvrirMicro(id, { retour }); } };
+    },
+    // Supprimer un don (motif obligatoire) : utilisé par la régie. Le don passe dans « Supprimés » (suivi).
+    supprimerDon(id) {
+      const d = this.dons.find((x) => x.id === id); if (!d) return;
+      const nom = [d.prenom, d.nom].filter(Boolean).join(" ") || d.raison_sociale || "—";
+      Drawer.ouvrir(`🗑 Supprimer · ${d.reference}`, `<p style="margin-top:0"><b>${eur(d.montant_eur)}</b> · ${esc(nom)} · ${esc(this.libTable(d.table_num))}${d.statut === "affiche" ? "<br><span class=\"muted\">Ce don est affiché sur le grand écran : il en sera retiré.</span>" : ""}</p>
+        <label class="f" for="supM">Pourquoi supprimer ce don ? (obligatoire)</label><input id="supM" maxlength="300" placeholder="ex. doublon, erreur de saisie, donateur parti">
+        <p class="muted" style="font-size:13px">Le don reste visible dans « Supprimés » (page de suivi), avec votre nom, l'heure et le motif.</p>`,
+        `<button class="btn danger" id="supOk" type="button">Supprimer le don</button><button class="btn" id="supNon" type="button">Annuler</button>`);
+      $("#supNon").onclick = () => Drawer.fermer();
+      $("#supOk").onclick = async () => { const m = $("#supM").value.trim(); if (!m) { $("#supM").focus(); toast("Indiquez le motif de la suppression", true); return; }
+        if (!(await this.rpc("annuler_don", { p_id: id, p_motif: m })).error) { toast("Don supprimé"); Drawer.fermer(); } };
+      setTimeout(() => $("#supM")?.focus(), 80);
+    },
     mesTables() { return this.affectations.filter((a) => a.user_id === this._uid).map((a) => a.table_num).sort((x, y) => x - y); }, connu: new Set(), _demo: null,
     async rpc(nom, args = {}) {
       try {
@@ -475,4 +526,8 @@
     },
   };
   window.Equipe = Equipe;
+  // Icône 🎤 (data-mic) : ouvre le message pour le micro, avant le clic de la ligne qui la contient.
+  const ouvrirMic = (e) => { const m = e.target.closest?.("[data-mic]"); if (!m) return false; e.preventDefault(); e.stopPropagation(); Equipe.ouvrirMicro(+m.dataset.mic); return true; };
+  document.addEventListener("click", ouvrirMic, true);
+  document.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") ouvrirMic(e); }, true);
 })();

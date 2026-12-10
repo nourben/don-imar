@@ -42,6 +42,7 @@
 .rub:not([open])>summary::after{transform:rotate(-45deg)}
 .rub>summary h2{margin:0}
 .rubc{margin-top:10px}
+.projl{display:grid;gap:6px;max-width:460px}.projr{display:flex;gap:6px;align-items:center}.projr input{flex:1}.projr .btn{min-height:40px;padding:0 12px}
 .rubbar{display:flex;gap:8px;justify-content:flex-end}
 .ajout{margin:4px 0 14px}.ajout>summary{list-style:none;display:inline-flex}.ajout>summary::-webkit-details-marker{display:none}
 .ajoutf{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;padding:14px;border:1.5px dashed var(--line);border-radius:14px}
@@ -129,6 +130,10 @@
         <p class="muted" id="demoEtat" style="font-size:13px;margin-top:8px"></p>${VERROU}`)}
       ${rub("objectif", "Objectif du gala", `<p class="muted">Montant à atteindre, affiché sur le grand écran (anneau de progression) et dans la régie.</p>
         <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:8px"><div style="max-width:220px"><label class="f" for="objEur">Objectif (€)</label><input id="objEur" type="number" min="1" step="1000" inputmode="numeric"></div><button class="btn primary" id="objOk" type="button">Enregistrer</button></div>`)}
+      ${rub("projets", "Projets", `<p class="muted">Liste proposée aux donateurs (facultatif) pour dire à quel projet ils destinent leur don ou leur promesse. Modifiez, réordonnez ou supprimez puis enregistrez. Les dons déjà faits gardent leur projet.</p>
+        <div id="projListe" class="projl"></div>
+        <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:8px"><div style="flex:1;min-width:180px;max-width:320px"><label class="f" for="projNv">Nouveau projet</label><input id="projNv" maxlength="40" placeholder="ex. Santé"></div><button class="btn" id="projAj" type="button">＋ Ajouter</button></div>
+        <div style="display:flex;gap:10px;align-items:center;margin-top:12px"><button class="btn primary" id="projOk" type="button">Enregistrer la liste</button><span class="muted" id="projEtat" style="font-size:13px"></span></div>`)}
       ${rub("alertes", "Alertes paiement en ligne", `<p class="muted">Quand un don payé en ligne (carte ou PayPal) atteint ce montant, une alerte rouge reste affichée sur la page de suivi des responsables jusqu'à ce qu'ils la ferment.</p>
         <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:8px"><div style="max-width:200px"><label class="f" for="seuilCb">Montant minimum (€)</label><input id="seuilCb" type="number" min="0" step="50" inputmode="numeric"></div><button class="btn primary" id="seuilOk" type="button">Enregistrer</button></div>`)}
       ${rub("sauvegarde", "Sauvegarde et export", `<p class="muted">Télécharge un fichier CSV (s'ouvre dans Excel) avec tous les dons et promesses actuels, annulés compris. À faire quand vous voulez : avant la remise à zéro, pendant et après le gala.</p>
@@ -205,6 +210,19 @@
     c.querySelector("#objOk").onclick = async () => { const v = Math.round(+c.querySelector("#objEur").value);
       if (!(v >= 1 && v <= 100000000)) { E.toast("Objectif invalide", true); return; }
       if (!(await E.rpc("regler", { p: { objectif_eur: v } })).error) E.toast("Objectif enregistré : " + E.eur(v)); };
+    // Projets : liste éditable, enregistrée d'un coup (regler › projets).
+    const projL = c.querySelector("#projListe");
+    projL.addEventListener("input", (e) => { const i = e.target.dataset.pi; if (i == null) return; projEd[+i] = e.target.value; projSale = true; c.querySelector("#projEtat").textContent = "Modifications non enregistrées"; });
+    projL.addEventListener("click", (e) => { const b = e.target.closest("button[data-pa]"); if (!b) return; const i = +b.dataset.i, a = b.dataset.pa;
+      if (a === "x") projEd.splice(i, 1); else { const j = a === "h" ? i - 1 : i + 1; if (j < 0 || j >= projEd.length) return; [projEd[i], projEd[j]] = [projEd[j], projEd[i]]; }
+      projSale = true; afficherProjets(); });
+    const ajouterProjet = () => { const el = c.querySelector("#projNv"), v = el.value.trim(); if (!v) { el.focus(); return; }
+      if (projEd.some((x) => x.trim().toLowerCase() === v.toLowerCase())) { E.toast("Ce projet est déjà dans la liste", true); return; }
+      projEd.push(v); el.value = ""; projSale = true; afficherProjets(); el.focus(); };
+    c.querySelector("#projAj").onclick = ajouterProjet;
+    c.querySelector("#projNv").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); ajouterProjet(); } };
+    c.querySelector("#projOk").onclick = async () => { const l = projEd.map((x) => x.trim()).filter(Boolean);
+      if (!(await E.rpc("regler", { p: { projets: l } })).error) { projSale = false; E.reglages.projets = l; projEd = [...l]; afficherProjets(); E.toast("Liste des projets enregistrée ✓"); } };
     c.querySelector("#seuilOk").onclick = async () => { const v = +c.querySelector("#seuilCb").value;
       if (!(v >= 0)) { E.toast("Montant invalide", true); return; }
       if (!(await E.rpc("regler", { p: { seuil_alerte_cb: v } })).error) { E.toast("Seuil enregistré : " + E.eur(v)); } };
@@ -450,6 +468,13 @@
         <button class="btn" type="button" data-pg="${pageComptes + 1}"${pageComptes < nbPages - 1 ? "" : " disabled"}>Suivant ›</button></nav>` : "");
     afficherAff();
   }
+  let projEd = [], projSale = false;
+  function afficherProjets() {
+    const el = document.getElementById("projListe"); if (!el) return;
+    el.innerHTML = !projEd.length ? '<p class="muted" style="font-size:13px">Aucun projet : le choix ne sera pas proposé aux donateurs.</p>' : projEd.map((p, i) => `<div class="projr"><input data-pi="${i}" value="${E.esc(p)}" maxlength="40" aria-label="Projet ${i + 1}">
+      <button class="btn" type="button" data-pa="h" data-i="${i}" title="Monter"${i ? "" : " disabled"}>↑</button><button class="btn" type="button" data-pa="b" data-i="${i}" title="Descendre"${i < projEd.length - 1 ? "" : " disabled"}>↓</button><button class="btn" type="button" data-pa="x" data-i="${i}" title="Retirer" aria-label="Retirer ${E.esc(p)}">✕</button></div>`).join("");
+    document.getElementById("projEtat").textContent = projSale ? "Modifications non enregistrées" : "";
+  }
   function rendu({ role } = {}) {
     const c = document.getElementById("contenu"); if (!c.dataset.ok) squelette(c);
     const dons = E.dons.filter((d) => d.nature === "don" && !["annule", "attente_paiement"].includes(d.statut)), prom = E.dons.filter((d) => d.nature === "promesse" && d.statut !== "annule");
@@ -458,6 +483,7 @@
       .map(([t, n, s]) => `<div><small>${t}</small><b>${n}</b><span class="muted" style="font-size:13px"> · ${s}</span></div>`).join("");
     c.querySelector("#reserve").hidden = E.role === "admin";
     const oe = c.querySelector("#objEur"); if (document.activeElement !== oe) oe.value = +(E.reglages.objectif_eur ?? 250000);
+    if (!projSale) { projEd = [...E.projets()]; afficherProjets(); }
     const nb = c.querySelector("#nbTables"); if (document.activeElement !== nb) nb.value = +(E.reglages.nb_tables ?? 15);
     c.querySelector("#restrSw").checked = !!E.reglages.restriction_tables; c.querySelector("#restrSw").disabled = E.role !== "admin";
     c.querySelector("#affTous").checked = affTous;

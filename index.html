@@ -48,6 +48,13 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 .field label i{color:#c8243a;font-style:normal}
 .field label small{font-weight:400;color:var(--mute)}
 .field input{width:100%;font:16px Inter,sans-serif;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;min-height:48px}
+.field textarea{width:100%;font:16px Inter,sans-serif;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;resize:vertical;min-height:84px}
+.field textarea:focus{outline:3px solid color-mix(in srgb,var(--olive) 30%,transparent);border-color:var(--olive)}
+.aide{color:var(--mute);font-size:13px;margin:-2px 0 8px}
+.fac{font:500 13px Inter,sans-serif;color:var(--mute);margin-left:6px}
+.projs{display:flex;flex-wrap:wrap;gap:8px}
+.projs button{border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:44px;font:600 15px Inter,sans-serif;cursor:pointer}
+.projs button[aria-pressed=true]{border-color:var(--olive);background:color-mix(in srgb,var(--olive) 12%,var(--card));color:var(--olive)}
 .field input:focus{outline:3px solid color-mix(in srgb,var(--olive) 30%,transparent);border-color:var(--olive)}
 .field.bad input,.field.bad .dh-btn{border-color:var(--err)}
 .field .dh-btn{--dh:var(--olive);border-radius:12px}
@@ -231,6 +238,12 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 <div class="field" id="fDate"><label for="datev">Date prévue de votre virement <i>*</i></label><input id="datev" type="date"><div class="msg">Choisissez une date à partir d'aujourd'hui.</div></div>
 </section>
 
+<section class="card" id="plusCard" aria-labelledby="h-plus">
+<h2 id="h-plus">Un projet, un message ? <small class="fac">facultatif</small></h2>
+<div class="field" id="fProjet"><label id="projLbl">Soutenir un projet précis</label><div class="projs" id="projs" role="group" aria-labelledby="projLbl"></div></div>
+<div class="field"><label for="micro">🎤 Un message pour le micro</label><p class="aide">Une invocation pour vous ou vos proches, un mot à partager avec la salle : la personne au micro pourra le lire.</p><textarea id="micro" maxlength="500" rows="3" placeholder="Votre message (facultatif)"></textarea></div>
+</section>
+
 <section class="card" aria-labelledby="h-me">
 <h2 id="h-me">Vos coordonnées</h2>
 <p class="sub" id="meSub">Pour vous envoyer le reçu et vous remercier.</p>
@@ -330,7 +343,7 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 <script src="assets/stats.js"></script>
 <script src="assets/dateheure.js"></script>
 <script>
-const APP_VERSION="20261210165024";
+const APP_VERSION="20261210182421";
 {
 const TYPES={
  perso:{rate:.66,label:"Particulier",sub:"Grâce à la réduction d'impôt de 66 %, votre don vous coûte trois fois moins.",
@@ -474,12 +487,17 @@ async function viderFile(){
  finally{vidage=false;if(!lireFile().length)$("attente").hidden=true}
 }
 addEventListener("online",viderFile);setInterval(viderFile,20000);viderFile();
+// Projets proposés (réglés dans l'admin, lus via config_publique). Facultatif : un 2e appui désélectionne.
+let PROJETS=(()=>{try{const l=JSON.parse(localStorage.getItem("projets"));if(Array.isArray(l))return l}catch(e){}return["Eau","Tente","Transport","Éducation","Nourriture"]})();
+function grilleProjets(){const b=$("projs");if(!b)return;if(st.projet&&!PROJETS.includes(st.projet))st.projet=null;$("fProjet").hidden=!PROJETS.length;b.textContent="";
+ PROJETS.forEach(n=>{const x=document.createElement("button");x.type="button";x.textContent=n;x.setAttribute("aria-pressed",String(st.projet===n));x.onclick=()=>{st.projet=st.projet===n?null:n;grilleProjets()};b.append(x)})}
+grilleProjets();
 // Mode démo activé depuis la page admin : le formulaire simule, rien n'est enregistré.
 // Nombre de tables et noms (RPC tables_publiques ; repli sur nb_tables si la base n'est pas encore à jour).
 // Configuration publique (tables + paiement en ligne) ; repli sur les anciennes fonctions si la base n'est pas encore à jour.
 const appliquerTables=t=>{const n=+t.nb,noms=t.noms&&typeof t.noms==="object"?t.noms:{};
   if(n>=1&&n<=200){NB_TABLES=n;localStorage.setItem("nb-tables",n)}NOMS_TABLES=noms;localStorage.setItem("noms-tables",JSON.stringify(noms));grilleTables();render()};
-const lireConfig=()=>appel("config_publique",{}).then(k=>{appliquerTables(k);const on=!!k.paiement_en_ligne,m=k.paiement_mode==="live"?"live":"test";
+const lireConfig=()=>appel("config_publique",{}).then(k=>{appliquerTables(k);if(Array.isArray(k.projets)){const a=JSON.stringify(k.projets);if(a!==JSON.stringify(PROJETS)){PROJETS=k.projets;localStorage.setItem("projets",a);grilleProjets()}}const on=!!k.paiement_en_ligne,m=k.paiement_mode==="live"?"live":"test";
   localStorage.setItem("paiement",JSON.stringify({paiement_en_ligne:on,paiement_mode:m}));
   if(on!==EN_LIGNE||m!==MODE_PAIEMENT){EN_LIGNE=on;MODE_PAIEMENT=m;appliquerPaiement();render()}});
 if(BASE){lireConfig().catch(()=>appel("tables_publiques",{}).then(appliquerTables)
@@ -490,7 +508,7 @@ const uuid=()=>crypto.randomUUID?crypto.randomUUID():"10000000-1000-4000-8000-10
 function charge(){const o=isOrg(),v=id=>$(id).value.trim(),recu=$("recu").checked;
  return {client_id:st.cid,nature:PROM?"promesse":"don",type:st.type,montant:st.amount,moyen:PROM?"virement":st.pay,en_ligne:!PROM&&st.pay==="carte"&&st.mode==="enligne",retour:location.href.split("#")[0].split("?")[0]+(PROM?"?promesse":""),
   table:st.table,date_promesse:PROM?$("datev").value:null,raison_sociale:o?v("org"):null,siret:o?v("siret"):null,
-  prenom:v("prenom"),nom:v("nom"),telephone:v("tel"),email:v("mail"),recu,adresse:recu?v("rue"):null,code_postal:recu?v("cp"):null,ville:recu?v("ville"):null,newsletter:$("newsletter").checked}}
+  prenom:v("prenom"),nom:v("nom"),telephone:v("tel"),email:v("mail"),recu,adresse:recu?v("rue"):null,code_postal:recu?v("cp"):null,ville:recu?v("ville"):null,newsletter:$("newsletter").checked,projet:st.projet||null,micro:v("micro")||null}}
 
 async function submit(e){
  if(e)e.preventDefault();
@@ -533,6 +551,8 @@ async function submit(e){
  const rows=[["Référence",ref],["Table",libT(st.table)],["Donateur",isOrg()?`${name} (${T().label})`:contact]];
  if(isOrg())rows.push(["Contact",contact]);
  rows.push(["E-mail",$("mail").value.trim()]);
+ if(st.projet)rows.push(["Projet",st.projet]);
+ if($("micro").value.trim())rows.push(["Message pour le micro",$("micro").value.trim()]);
  if($("recu").checked)rows.push(["Reçu fiscal",hasTax()?`envoyé par e-mail après le gala · coût réel ${eur(st.amount*(1-T().rate))}`:"envoyé par e-mail après le gala"]);
  if(PROM){
   const ov=$("okOv"),dv=$("datev").value;
@@ -630,7 +650,7 @@ function etatS5(etat,txt){const echec=etat==="echec";$("s5h").textContent=echec?
 // Reprendre le formulaire après un paiement non abouti (même don : même client_id), pour choisir un autre moyen.
 function restaurer(d){reset();st.cid=d.client_id;st.type=d.type||"perso";applyType();st.amount=+d.montant||0;$("other").value=st.amount||"";st.table=d.table||null;
  const v={prenom:d.prenom,nom:d.nom,tel:d.telephone,mail:d.email,org:d.raison_sociale,siret:d.siret,rue:d.adresse,cp:d.code_postal,ville:d.ville};
- for(const[k,x]of Object.entries(v))if(x&&$(k))$(k).value=x;$("recu").checked=!!d.recu;$("addr").hidden=!d.recu;$("newsletter").checked=!!d.newsletter;render()}
+ for(const[k,x]of Object.entries(v))if(x&&$(k))$(k).value=x;$("recu").checked=!!d.recu;$("addr").hidden=!d.recu;$("newsletter").checked=!!d.newsletter;st.projet=d.projet||null;$("micro").value=d.micro||"";grilleProjets();render()}
 async function retourPaiement(){
  const ref=new URLSearchParams(location.search).get("paiement");if(!ref||!BASE)return;
  history.replaceState(null,"",location.pathname+(PROM?"?promesse":""));
@@ -688,7 +708,7 @@ if(PROM){document.title="Promesse de don · Solidarité Gaza";$("topSub").textCo
  $("h-amt").textContent="Votre promesse";$("payCard").hidden=true;$("promCard").hidden=false;$("go").textContent="Enregistrer ma promesse";
  $("datev").min=today();DateHeure.monter($("datev"),{placeholder:"Choisir la date du virement"});$("datev").addEventListener("change",()=>{if($("datev").value>=today())$("fDate").classList.remove("bad")});
  document.querySelector(".recapbox span").textContent="Montant de votre promesse"}
-function reset(){window.Stats&&Stats.nouveauParcours();$("f").reset();$("datev").value="";st.mode=null;st.amount=0;st.cid=null;st.repli=false;$("sendErr").classList.remove("on");st.pay=PROM?"virement":null;$("promBox").hidden=true;$("fDate").classList.remove("bad");st.type="perso";st.table=null;$("tblMsg").classList.remove("on");$("tblBtn").removeAttribute("aria-invalid");$("addr").hidden=true;$("netBox").classList.remove("on");$("modeBtn").setAttribute("aria-expanded","false");
+function reset(){window.Stats&&Stats.nouveauParcours();$("f").reset();st.projet=null;grilleProjets();$("datev").value="";st.mode=null;st.amount=0;st.cid=null;st.repli=false;$("sendErr").classList.remove("on");st.pay=PROM?"virement":null;$("promBox").hidden=true;$("fDate").classList.remove("bad");st.type="perso";st.table=null;$("tblMsg").classList.remove("on");$("tblBtn").removeAttribute("aria-invalid");$("addr").hidden=true;$("netBox").classList.remove("on");$("modeBtn").setAttribute("aria-expanded","false");
  $("payMsg").style.display="none";applyType();window.scrollTo({top:0,behavior:"smooth"})}
 try{localStorage.removeItem("don-gaza")}catch(e){}
 window.addEventListener("pageshow",e=>{if(e.persisted)reset()});
