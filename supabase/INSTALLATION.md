@@ -35,7 +35,10 @@ Tout se règle dans la page admin, module « Paiement en ligne » :
 - Module « **Mode sécurité du gala** » (à activer pour démarrer le gala) : force le mode Réel et coupe le mode démo. Les dons déjà enregistrés ne sont pas touchés.
   Tant qu'il est actif, le mode test, le mode démo et la remise à zéro sont verrouillés.
 
-Si Mollie n'est pas prêt, le don bascule tout seul sur le terminal : rien n'est perdu.
+Un don payé en ligne n'est enregistré qu'une fois le paiement validé par Mollie. Pendant le paiement, il apparaît grisé
+dans le suivi (« ⏳ Paiement en ligne en attente », aucune action possible, caché en régie). Si le paiement échoue
+ou si Mollie est indisponible, rien n'est enregistré : le donateur peut réessayer, payer sur le terminal d'un bénévole,
+choisir un autre moyen de paiement, ou ne pas donner.
 
 Chaque fonction est un fichier **autonome** : Edge Functions › Deploy a new function › Via Editor,
 nom exact, coller le fichier, Deploy. Rien d'autre à copier.

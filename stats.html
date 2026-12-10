@@ -247,7 +247,7 @@ table.t th.n{text-align:right}
     const d0 = debutPeriode(), b = buckets();
 
     // Frise des dons / promesses (base des dons, même hors statistiques de visite).
-    const dons = E.dons.filter((d) => d.statut !== "annule" && (!d0 || new Date(d.cree_le) >= d0));
+    const dons = E.dons.filter((d) => !["annule", "attente_paiement"].includes(d.statut) && (!d0 || new Date(d.cree_le) >= d0));
     const serie = (nat) => { const v = b.l.map(() => 0), nb = b.l.map(() => 0); dons.filter((d) => d.nature === nat).forEach((d) => { const i = b.index(+new Date(d.cree_le)); if (i >= 0) { v[i] += +d.montant_eur; nb[i]++; } }); return { v, nb }; };
     const sd = serie("don"), sp = serie("promesse"), m = mesureFrise === "montant";
     barres(c.querySelector("#gFrise"), { b, fmt: m ? (v, ax) => ax && v >= 1000 ? nf(v / 1000) + " k€" : eur(v) : (v) => nf(v), vide: "Aucun don ni promesse sur la période.",
@@ -292,7 +292,7 @@ table.t th.n{text-align:right}
     const nbEt = (k2) => new Set(evts.filter((e) => e.etape === k2).map((e) => e.parcours)).size;
     const pk = [["Fenêtre carte ouverte", nbEt("choix_paiement"), "choix en ligne ou terminal"], ["Choisissent en ligne", nbEt("en_ligne"), ""], ["Choisissent le terminal", nbEt("terminal"), ""],
       ["Envoyés vers Mollie", nbEt("redirection_mollie"), ""], ["Paiements confirmés", nbEt("paiement_confirme"), pct(nbEt("paiement_confirme"), nbEt("redirection_mollie")) + " des envois"], ["Non confirmés", nbEt("paiement_non_confirme"), "retour sans paiement validé"],
-      ["Réessais", nbEt("reessai"), ""], ["Passés au terminal après échec", nbEt("terminal_apres_echec"), ""], ["Repli automatique au terminal", nbEt("repli_terminal"), "Mollie indisponible"]];
+      ["Réessais", nbEt("reessai"), ""], ["Passés au terminal après échec", nbEt("terminal_apres_echec"), ""], ["Paiement en ligne indisponible", nbEt("en_ligne_indisponible"), "Mollie injoignable ou clé invalide"], ["Autre moyen choisi", nbEt("autre_moyen"), "après un échec"], ["Ne font pas de don", nbEt("abandon_volontaire"), "après un échec"], ["En attente chez Mollie", nbEt("paiement_en_attente"), "au retour sur le site"]];
     c.querySelector("#kpisPay").innerHTML = pk.map(([t, v, s]) => `<div class="kpi"><small>${t}</small><b>${nf(v)}</b><span>${s}</span></div>`).join("");
     c.querySelector("#res_enligne").textContent = `${nbEt("paiement_confirme")} confirmé(s)`;
 

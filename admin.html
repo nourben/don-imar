@@ -448,7 +448,7 @@
   }
   function rendu({ role } = {}) {
     const c = document.getElementById("contenu"); if (!c.dataset.ok) squelette(c);
-    const dons = E.dons.filter((d) => d.nature === "don" && d.statut !== "annule"), prom = E.dons.filter((d) => d.nature === "promesse" && d.statut !== "annule");
+    const dons = E.dons.filter((d) => d.nature === "don" && !["annule", "attente_paiement"].includes(d.statut)), prom = E.dons.filter((d) => d.nature === "promesse" && d.statut !== "annule");
     const somme = (l) => l.reduce((a, d) => a + +d.montant_eur, 0);
     c.querySelector("#chiffres").innerHTML = [["Dons", dons.length, eur(somme(dons))], ["Promesses", prom.length, eur(somme(prom))], ["Lignes au total", E.dons.length, "annulés compris"]]
       .map(([t, n, s]) => `<div><small>${t}</small><b>${n}</b><span class="muted" style="font-size:13px"> · ${s}</span></div>`).join("");

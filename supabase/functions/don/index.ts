@@ -68,7 +68,10 @@ Deno.serve(async (req) => {
   // Paiement en ligne activé dans la page admin ? (sinon le don part au terminal d'un bénévole)
   const { data: rg } = await db.from("reglages").select("paiement_en_ligne, paiement_mode").limit(1).maybeSingle();
   const mode: Mode = rg?.paiement_mode === "live" ? "live" : "test";
-  const enLigne = rg?.paiement_en_ligne === true && d.nature !== "promesse" && (d.moyen === "carte" || d.moyen === "paypal") && d.en_ligne === true;
+  const demande = d.nature !== "promesse" && (d.moyen === "carte" || d.moyen === "paypal") && d.en_ligne === true;
+  const enLigne = rg?.paiement_en_ligne === true && demande;
+  // Paiement en ligne coupé entre-temps dans l'admin : rien n'est enregistré, le donateur choisit un autre moyen.
+  if (demande && !enLigne) return json(req, { indisponible: true });
 
   // La base revérifie tout le reste (montant, table, coordonnées…).
   const { data: reference, error } = await db.rpc("enregistrer_don", { d: { ...d, en_ligne: enLigne } });
@@ -82,7 +85,7 @@ Deno.serve(async (req) => {
 
   // Renvoi du même don : on réutilise la tentative en cours si elle a moins de 25 min.
   const { data: don } = await db.from("dons").select("id, statut, montant_eur").eq("reference", reference).single();
-  if (!don) return json(req, { reference, erreur_paiement: true });
+  if (!don) return json(req, { reference, indisponible: true });
   if (["valide_final", "affiche"].includes(don.statut)) return json(req, { reference, deja_paye: true });
   const { data: enCours } = await db.from("paiements").select("url").eq("don_id", don.id).eq("statut", "PENDING").eq("mode", mode)
     .gte("cree_le", new Date(Date.now() - 25 * 60e3).toISOString()).order("cree_le", { ascending: false }).limit(1).maybeSingle();
@@ -96,10 +99,10 @@ Deno.serve(async (req) => {
     return json(req, { reference, pay_url: p.url, mode });
   } catch (e) {
     console.error(e);
-    // Paiement en ligne impossible : le don passe au terminal (carte), pour apparaître « à traiter » chez les bénévoles.
-    await db.from("dons").update({ paiement_en_ligne: false, moyen: "carte" }).eq("id", don.id).eq("statut", "enregistre");
-    // Le don est enregistré quoi qu'il arrive : le site propose alors le terminal d'un bénévole
-    // (clé Mollie absente, PayPal pas encore activé chez Mollie, Mollie injoignable…).
-    return json(req, { reference, erreur_paiement: true });
+    // Paiement en ligne impossible (clé Mollie absente ou invalide, Mollie injoignable…) : le don n'est PAS enregistré
+    // (statut « paiement_echoue », caché partout). Le site grise le paiement en ligne et propose le terminal,
+    // un autre moyen de paiement, ou de ne pas donner ; le même don est alors repris (même client_id).
+    await db.from("dons").update({ statut: "paiement_echoue" }).eq("id", don.id).eq("statut", "attente_paiement");
+    return json(req, { reference, indisponible: true });
   }
 });

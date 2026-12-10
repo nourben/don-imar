@@ -64,7 +64,7 @@ create table if not exists public.dons (
   -- Saisie manuelle de la régie : statut à part « saisie_regie », sans validation
   -- (le rapprochement avec les justificatifs est fait à la main par l'équipe après le gala).
   statut         text not null default 'enregistre'
-                 check (statut in ('enregistre','valide_benevole','valide_final','saisie_regie','affiche','annule')),
+                 check (statut in ('enregistre','valide_benevole','valide_final','saisie_regie','affiche','annule','attente_paiement','paiement_echoue')),
   benevole_le    timestamptz,
   benevole_par   text,
   valide_le      timestamptz,                  -- validation finale
@@ -91,6 +91,12 @@ create table if not exists public.paiements (
 );
 
 -- ---------- Mises à jour d'une base créée avec une version précédente de ce fichier ----------
+-- Paiement en ligne : le don n'est vraiment enregistré qu'une fois payé (ou passé au terminal).
+--   attente_paiement : paiement Mollie en cours (visible grisé dans le suivi, rien d'autre possible)
+--   paiement_echoue  : paiement refusé, annulé, expiré ou Mollie indisponible = don non enregistré (caché partout)
+alter table public.dons drop constraint if exists dons_statut_check;
+alter table public.dons add constraint dons_statut_check
+  check (statut in ('enregistre','valide_benevole','valide_final','saisie_regie','affiche','annule','attente_paiement','paiement_echoue'));
 alter table public.reglages add column if not exists mode_demo boolean not null default false;
 alter table public.reglages add column if not exists dernier_rapprochement timestamptz;
 alter table public.reglages add column if not exists son_ecran boolean not null default true;
@@ -260,7 +266,7 @@ declare
   v_type   text := coalesce(d->>'type','perso');
   v_montant numeric; v_table int; v_date date; v_cid uuid;
   v_service boolean := coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb->>'role', '') = 'service_role';
-  v_en_ligne boolean;
+  v_en_ligne boolean; v_ex text;
 begin
   -- ---- Contrôles (le navigateur n'est jamais cru sur parole) ----
   begin
@@ -294,13 +300,29 @@ begin
   v_en_ligne := v_service and v_moyen in ('carte','paypal') and coalesce((d->>'en_ligne')::boolean,false);
   if v_moyen = 'paypal' and not v_en_ligne then raise exception 'PayPal se paie uniquement en ligne' using errcode = '22023'; end if;
 
-  insert into dons (client_id, reference, nature, canal, type_donateur, montant_eur, moyen,
+  -- Même don repris après un paiement en ligne en attente ou échoué (réessai, terminal, autre moyen) : on met à jour la ligne.
+  select id, statut, reference into v_id, v_ex, ref from dons where client_id = v_cid for update;
+  if v_id is not null then
+    if v_ex not in ('attente_paiement','paiement_echoue') then return ref; end if;   -- renvoi du même don déjà enregistré
+    update dons set type_donateur = v_type, montant_eur = v_montant, moyen = v_moyen, paiement_en_ligne = v_en_ligne, table_num = v_table,
+           raison_sociale = case when v_type <> 'perso' then _txt(d,'raison_sociale',200) end, siret = case when v_type <> 'perso' then _txt(d,'siret',20) end,
+           prenom = _txt(d,'prenom'), nom = _txt(d,'nom'), telephone = _txt(d,'telephone',30), email = lower(_txt(d,'email',200)),
+           recu_fiscal = coalesce((d->>'recu')::boolean,false), adresse = _txt(d,'adresse',200), code_postal = _txt(d,'code_postal',10), ville = _txt(d,'ville'),
+           newsletter = coalesce((d->>'newsletter')::boolean,false), newsletter_le = case when coalesce((d->>'newsletter')::boolean,false) then coalesce(newsletter_le, now()) end,
+           statut = case when v_en_ligne then 'attente_paiement' else 'enregistre' end, cree_le = case when v_en_ligne then cree_le else now() end, modifie_le = now()
+     where id = v_id;
+    insert into historique (don_id, qui, action, apres) values (v_id, 'site', case when v_en_ligne then 'nouvel_essai_paiement' else 'enregistrement_apres_paiement' end, d - 'client_id');
+    if not v_en_ligne then insert into emails (don_id, modele) values (v_id, 'don_enregistre') on conflict do nothing; end if;
+    return ref;
+  end if;
+
+  insert into dons (client_id, reference, nature, canal, type_donateur, montant_eur, moyen, statut,
                     paiement_en_ligne, table_num, date_promesse, rappel_mail,
                     raison_sociale, siret, prenom, nom, telephone, email,
                     recu_fiscal, adresse, code_postal, ville, newsletter, newsletter_le)
   values (v_cid,
           _nouvelle_ref(case when v_nature = 'promesse' then 'PRO' else 'DON' end),
-          v_nature, 'site', v_type, v_montant, v_moyen, v_en_ligne,
+          v_nature, 'site', v_type, v_montant, v_moyen, case when v_en_ligne then 'attente_paiement' else 'enregistre' end, v_en_ligne,
           v_table, v_date,
           v_nature = 'promesse' and coalesce((d->>'rappel_mail')::boolean,false),
           case when v_type <> 'perso' then _txt(d,'raison_sociale',200) end, case when v_type <> 'perso' then _txt(d,'siret',20) end,
@@ -352,9 +374,18 @@ language plpgsql security definer set search_path = public as $$
 declare v_don bigint;
 begin
   update paiements set statut = p_statut where checkout_id = p_checkout_id returning don_id into v_don;
-  if v_don is null or p_statut <> 'PAID' then return; end if;
-  update dons set statut = 'valide_final', valide_le = now(), valide_par = 'Paiement en ligne'
-   where id = v_don and statut in ('enregistre','valide_benevole');
+  if v_don is null then return; end if;
+  if p_statut in ('FAILED','EXPIRED') then
+    -- Plus aucun paiement en cours ni payé pour ce don : il n'est pas enregistré (caché partout).
+    update dons set statut = 'paiement_echoue', modifie_le = now()
+     where id = v_don and statut = 'attente_paiement'
+       and not exists (select 1 from paiements p where p.don_id = v_don and p.statut in ('PENDING','PAID'));
+    if found then insert into historique (don_id, qui, action, apres) values (v_don, 'paiement en ligne', 'paiement_echoue', jsonb_build_object('checkout_id', p_checkout_id, 'statut', p_statut)); end if;
+    return;
+  end if;
+  if p_statut <> 'PAID' then return; end if;
+  update dons set statut = 'valide_final', valide_le = now(), valide_par = 'Paiement en ligne', paiement_en_ligne = true
+   where id = v_don and statut in ('attente_paiement','paiement_echoue','enregistre','valide_benevole');
   if found then
     insert into historique (don_id, qui, action, apres) values (v_don, 'paiement en ligne', 'validation', jsonb_build_object('checkout_id', p_checkout_id));
     insert into emails (don_id, modele) values (v_don, 'paiement_recu') on conflict do nothing;
@@ -366,10 +397,13 @@ create or replace function public.passer_au_terminal(p_client_id uuid) returns v
 language plpgsql security definer set search_path = public as $$
 declare v_id bigint;
 begin
-  update dons set paiement_en_ligne = false, moyen = 'carte', modifie_le = now()
-   where client_id = p_client_id and statut = 'enregistre' and paiement_en_ligne
+  update dons set paiement_en_ligne = false, moyen = 'carte', statut = 'enregistre', cree_le = now(), modifie_le = now()
+   where client_id = p_client_id and (statut in ('attente_paiement','paiement_echoue') or (statut = 'enregistre' and paiement_en_ligne))
   returning id into v_id;
-  if v_id is not null then insert into historique (don_id, qui, action) values (v_id, 'donateur', 'passage_au_terminal'); end if;
+  if v_id is not null then
+    insert into historique (don_id, qui, action) values (v_id, 'donateur', 'passage_au_terminal');
+    insert into emails (don_id, modele) values (v_id, 'don_enregistre') on conflict do nothing;
+  end if;
 end $$;
 revoke all on function public.passer_au_terminal(uuid) from public;
 grant execute on function public.passer_au_terminal(uuid) to anon, authenticated;

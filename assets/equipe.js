@@ -15,7 +15,7 @@
   const MOYENS = { carte: "Carte", cheque: "Chèque", especes: "Espèces", virement: "Virement", paypal: "PayPal" };
   const ROLES = { benevole: "Bénévole", responsable: "Responsable", regie: "Régie", admin: "Admin" };
   // Cycle de vie d'un don (voir supabase/schema.sql)
-  const ETATS = { enregistre: "Enregistré", valide_benevole: "Validé bénévole", valide_final: "Validé (final)", saisie_regie: "Saisie régie", affiche: "Affiché", annule: "Supprimé" };
+  const ETATS = { enregistre: "Enregistré", valide_benevole: "Validé bénévole", valide_final: "Validé (final)", saisie_regie: "Saisie régie", affiche: "Affiché", annule: "Supprimé", attente_paiement: "Paiement en ligne en attente", paiement_echoue: "Paiement échoué" };
 
   // ---------- Identifiants sans e-mail ----------
   // Un membre sans e-mail se connecte avec un identifiant : côté Supabase, c'est l'adresse interne
@@ -314,8 +314,12 @@
         dons = a.data; reglages = b.data; affectations = c.error ? [] : c.data;   // table absente tant que le schéma n'est pas relancé
       }
       this.affectations = affectations;
-      const nouveaux = this.connu.size ? dons.filter((d) => !this.connu.has(d.id)) : [];
-      dons.forEach((d) => this.connu.add(d.id));
+      // Un paiement en ligne en attente n'est pas encore un don : il ne « sonne » qu'une fois payé (ou passé au terminal).
+      const reels = dons.filter((d) => d.statut !== "attente_paiement"), premier = !this._vu; this._vu = true;
+      const nouveaux = premier ? [] : reels.filter((d) => !this.connu.has(d.id));
+      reels.forEach((d) => this.connu.add(d.id));
+      // Paiement en ligne échoué / abandonné : le don n'est pas enregistré, il n'apparaît nulle part.
+      dons = (dons || []).filter((d) => d.statut !== "paiement_echoue");
       this.dons = dons; this.reglages = reglages;
       this._rendu?.({ nouveaux });
       if (nouveaux.length && this._alerte !== false) {

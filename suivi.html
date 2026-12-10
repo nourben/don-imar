@@ -47,7 +47,9 @@
 .row .t{font:600 13px Inter,sans-serif;color:var(--mute);width:42px}
 .row .n{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row .tags{grid-column:2/4;display:flex;flex-wrap:wrap;gap:5px}
-.row.valide_final,.row.affiche{opacity:.6}.row.annule{opacity:.7}.row.annule .n,.row.annule .amt{text-decoration:line-through}
+.row.valide_final,.row.affiche{opacity:.6}.row.attente_paiement{opacity:.5;background:repeating-linear-gradient(135deg,#fff 0 8px,#f6f7f5 8px 16px)}
+.fant{display:flex;align-items:center;gap:8px;font:600 14px Inter,sans-serif;cursor:pointer;white-space:nowrap}.fant input{width:18px;height:18px;min-height:0}
+.pill.alerte{background:var(--warnbg);color:var(--warn)}.row.annule{opacity:.7}.row.annule .n,.row.annule .amt{text-decoration:line-through}
 .row .motif{grid-column:2/4;font-size:12.5px;color:var(--err)}
 .suppr{border-radius:14px;padding:12px 14px;background:var(--errbg);border:1.5px solid #f2c2bc;color:#7a1d16;display:grid;gap:4px;font-size:14px}
 .suppr b{font:800 15px Outfit,sans-serif}
@@ -106,8 +108,12 @@ body:has(.alertes:not(:empty)) .toasts{bottom:calc(16px + min(33vh, var(--hA, 0p
   const peutValider = () => ["responsable", "regie", "admin"].includes(E.role);
   // Étape 1 « à traiter » : un paiement en ligne (carte ou PayPal) est confirmé par Mollie, pas par un bénévole.
   const aTraiter = (d) => d.statut === "enregistre" && !d.paiement_en_ligne;
-  const VUES = { a_traiter: ["À traiter", aTraiter], a_valider: ["À valider", (d) => d.statut === "valide_benevole"],
-    valides: ["Validés", (d) => ["valide_final", "saisie_regie", "affiche"].includes(d.statut)], tous: ["Tous", (d) => d.statut !== "annule"],
+  // Paiements en ligne en attente chez Mollie (« dons fantômes ») : visibles grisés dans « À traiter », sans aucune action possible.
+  // Sélecteur activé par défaut, pour repérer ceux qui restent bloqués.
+  let fantomes = localStorage.getItem("suivi-fantomes") !== "0";
+  const enAttente = (d) => d.statut === "attente_paiement";
+  const VUES = { a_traiter: ["À traiter", (d) => aTraiter(d) || (fantomes && enAttente(d))], a_valider: ["À valider", (d) => d.statut === "valide_benevole"],
+    valides: ["Validés", (d) => ["valide_final", "saisie_regie", "affiche"].includes(d.statut)], tous: ["Tous", (d) => d.statut !== "annule" && (fantomes || !enAttente(d))],
     supprimes: ["Supprimés", (d) => d.statut === "annule"] };
 
   function filtrer() {
@@ -128,7 +134,7 @@ body:has(.alertes:not(:empty)) .toasts{bottom:calc(16px + min(33vh, var(--hA, 0p
     d.moyen ? `<span class="tag ${esc(d.moyen)}">${MOYENS[d.moyen]}${d.moyen === "carte" ? (d.paiement_en_ligne ? " en ligne" : " · terminal") : ""}</span>` : "",
     d.canal === "manuel" ? `<span class="tag manuel">Saisie manuelle</span>` : "",
     d.recu_fiscal ? `<span class="tag">Reçu fiscal</span>` : "",
-    `<span class="tag etat-${esc(d.statut)}">${ETATS[d.statut]}${d.paiement_en_ligne && d.statut === "enregistre" ? " · paiement en ligne en cours" : ""}</span>`,
+    `<span class="tag etat-${esc(d.statut)}"${enAttente(d) ? ' title="Le prestataire de paiement n\'a pas encore validé ce paiement"' : ""}>${enAttente(d) ? "⏳ " : ""}${ETATS[d.statut]}${d.paiement_en_ligne && d.statut === "enregistre" ? " · paiement en ligne en cours" : ""}</span>`,
     `<span class="muted" style="font-size:12px">${esc(d.reference)}</span>`,
   ].join("");
 
@@ -165,12 +171,14 @@ body:has(.alertes:not(:empty)) .toasts{bottom:calc(16px + min(33vh, var(--hA, 0p
         <select id="moyen" aria-label="Moyen de paiement"><option value="">Tous les moyens</option><option value="especes">Espèces</option><option value="cheque">Chèque</option><option value="virement">Virement</option><option value="carte">Carte</option><option value="promesse">Promesses</option></select>
         <input id="q" type="search" placeholder="Nom, référence, téléphone…" aria-label="Rechercher">
         <div class="brk"></div><button class="btn" id="toutOuv" type="button">Tout ouvrir</button><button class="btn" id="toutRed" type="button">Tout réduire</button>
+        <label class="fant" title="Dons payés par carte en ligne dont le paiement n'est pas encore validé par Mollie"><input type="checkbox" id="fantomes"> ⏳ Paiements en ligne en attente</label>
         <button class="btn tri" id="triMt" type="button" aria-pressed="false" title="Classer les tables de la plus grosse à la plus petite (total des dons affichés)">↓ Classer les tables par montant</button>
         <div class="sum" id="sum"></div></div><div id="mesT" class="mest" hidden></div><div id="liste"></div>`;
       c.querySelector("#triMt").onclick = () => { parMontant = !parMontant; localStorage.setItem("suivi-tri-montant", parMontant ? "1" : ""); rendu(); };
       c.querySelector("#toutOuv").onclick = () => { ouvertes = null; memo(); rendu(); };
       c.querySelector("#toutRed").onclick = () => { ouvertes = []; memo(); rendu(); };
       c.querySelector("#vue").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; f.vue = b.dataset.v; c.querySelectorAll("#vue button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); rendu(); };
+      c.querySelector("#fantomes").onchange = (e) => { fantomes = e.target.checked; localStorage.setItem("suivi-fantomes", fantomes ? "1" : "0"); rendu(); };
       c.querySelector("#moyen").onchange = (e) => { f.moyen = e.target.value; rendu(); };
       c.querySelector("#q").oninput = (e) => { f.q = e.target.value; rendu(); };
       c.querySelector("#liste").onclick = (e) => {
@@ -185,7 +193,10 @@ body:has(.alertes:not(:empty)) .toasts{bottom:calc(16px + min(33vh, var(--hA, 0p
     const cles = [...parTable.keys()].sort((a, b) => (a === "∅") - (b === "∅") || (parMontant ? totalT(b) - totalT(a) : 0) || a - b);
     c.querySelectorAll("#vue [data-n]").forEach((b) => { const k = b.dataset.n; b.textContent = k === "tous" ? "" : "· " + visibles().filter(VUES[k][1]).length; });
     const enCours = visibles().filter((d) => aTraiter(d) || d.statut === "valide_benevole");
-    document.getElementById("sum").innerHTML = `<span class="pill">${eur(enCours.reduce((a, d) => a + +d.montant_eur, 0))} en cours de traitement</span>`;
+    const vieux = visibles().filter((d) => enAttente(d) && Date.now() - new Date(d.cree_le) > 15 * 6e4);
+    document.getElementById("fantomes").checked = fantomes;
+    document.getElementById("sum").innerHTML = `<span class="pill">${eur(enCours.reduce((a, d) => a + +d.montant_eur, 0))} en cours de traitement</span>` +
+      (vieux.length ? ` <span class="pill alerte" title="Paiements en ligne toujours pas validés par Mollie">⚠️ ${vieux.length} paiement${vieux.length > 1 ? "s" : ""} en ligne en attente depuis plus de 15 min</span>` : "");
     const mt = document.getElementById("mesT"); mt.hidden = !restreint();
     if (restreint()) { const t = E.mesTables(); mt.innerHTML = t.length ? `📍 Vos tables : <b>${t.map((n) => esc(E.libTable(n))).join(", ")}</b>` : `📍 Aucune table ne vous est attribuée pour l'instant : demandez à l'administrateur.`; mt.classList.toggle("vide", !t.length); }
     const neufs = new Set(nouveaux.map((d) => d.id));
@@ -244,6 +255,7 @@ body:has(.alertes:not(:empty)) .toasts{bottom:calc(16px + min(33vh, var(--hA, 0p
     if (d.statut === "enregistre" && !d.paiement_en_ligne) pied = `<button class="btn ok" id="validBtn" data-rpc="valider_benevole">Traiter cette demande de don</button>`;
     else if (d.statut === "valide_benevole") pied = peutValider() ? `<button class="btn ok" id="validBtn" data-rpc="valider_final">Validation finale (${eur(d.montant_eur)})</button>`
       : `<p class="muted" style="margin:0;font-size:13px">Validé par un bénévole · en attente de la validation finale d'un responsable.</p>`;
+    if (enAttente(d)) pied = `<p class="muted" style="margin:0;font-size:13px">⏳ <b>Paiement en ligne en attente</b> : le prestataire de paiement (Mollie) n'a pas encore validé ce paiement. Rien à faire ici : le don passera tout seul en « Validé » une fois payé, ou disparaîtra si le paiement échoue. Si le donateur demande, expliquez-lui que son paiement n'est pas encore validé par le prestataire.</p>`;
     pied += annul;
     E.Drawer.ouvrir(`${d.nature === "promesse" ? "Promesse" : "Don"} · ${d.reference}`, corps, pied);
     document.querySelectorAll("#dBody [data-copie]").forEach((b) => b.onclick = async () => {
