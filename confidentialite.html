@@ -22,7 +22,9 @@ h2{font:700 19px/1.25 Outfit,sans-serif;margin:26px 0 6px}h2:first-of-type{margi
 .todo{background:var(--soft);border-radius:6px;padding:0 5px;font-weight:600;color:var(--olive)}
 ul{padding-left:20px}li{margin:4px 0}
 .foot{text-align:center;font-size:13px;color:var(--mute);padding:20px}
-.foot a{color:var(--mute)}
+.foot a{color:var(--mute);text-underline-offset:3px}
+.foot nav{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 18px}
+.foot a[aria-current="page"]{color:var(--olive);font-weight:600;text-decoration:none;background:var(--soft);border-radius:999px;padding:3px 10px}
 </style>
 </head>
 <body>
@@ -73,7 +75,7 @@ ul{padding-left:20px}li{margin:4px 0}
 <h2>Stockage dans votre navigateur</h2>
 <p>Pour fonctionner, le site garde quelques informations techniques dans votre navigateur (stockage local, pas de cookie) : un don en attente d'envoi si la connexion est coupée (effacé dès qu'il est envoyé), le don d'un paiement en ligne en cours (pour afficher le résultat au retour de Mollie et permettre de réessayer sans tout ressaisir, effacé ensuite), quelques réglages du formulaire (nombre et noms des tables) et l'identifiant anonyme de mesure d'audience. Pour les membres de l'équipe uniquement : la session de connexion, le nom du compte et les préférences d'affichage. Vous pouvez tout effacer depuis les réglages de votre navigateur. <span class="todo">À mettre à jour si un outil anti-robots (par exemple Cloudflare Turnstile) est ajouté.</span></p>
 </div></main>
-<footer class="foot"><a href="mentions-legales.html">Mentions légales</a> · <a href="confidentialite.html">Confidentialité</a> · <a href="index.html">Faire un don</a></footer>
+<footer class="foot"><nav><a href="index.html">Faire un don</a><a href="mentions-legales.html">Mentions légales</a><a href="confidentialite.html" aria-current="page">Confidentialité</a></nav></footer>
 <script src="assets/config.js"></script>
 <script src="assets/stats.js"></script>
 </body>

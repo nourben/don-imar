@@ -168,6 +168,8 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 .foot{max-width:560px;margin:0 auto;padding:8px 18px 32px;text-align:center;font-size:13px;color:var(--mute)}
 .foot nav{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 18px;margin-bottom:6px}
 .foot a{color:var(--mute);text-underline-offset:3px}
+.foot nav{align-items:center}
+.foot a[aria-current="page"]{color:var(--olive);font-weight:600;text-decoration:none;background:var(--soft);border-radius:999px;padding:3px 10px}
 @media(max-width:420px){.row2{grid-template-columns:1fr}.pays{grid-template-columns:1fr}.seg button{font-size:14px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -253,7 +255,7 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 </form>
 </main>
 <footer class="foot">
-<nav><a href="mentions-legales.html">Mentions légales</a><a href="confidentialite.html">Confidentialité</a></nav>
+<nav id="footNav"><a href="index.html" id="footDon" aria-current="page">Faire un don</a><a href="mentions-legales.html">Mentions légales</a><a href="confidentialite.html">Confidentialité</a></nav>
 <p>IMAR-ONG · Soirée de solidarité Gaza</p>
 </footer>
 
@@ -326,7 +328,7 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 <script src="assets/stats.js"></script>
 <script src="assets/dateheure.js"></script>
 <script>
-const APP_VERSION="20261210045049";
+const APP_VERSION="20261210045651";
 {
 const TYPES={
  perso:{rate:.66,label:"Particulier",sub:"Grâce à la réduction d'impôt de 66 %, votre don vous coûte trois fois moins.",
@@ -362,6 +364,7 @@ let BASE=!!(CFG.SUPABASE_URL&&CFG.SUPABASE_ANON_KEY); // sans base (ou mode dém
 let EN_LIGNE=false,MODE_PAIEMENT="test";
 try{const r=BASE?JSON.parse(localStorage.getItem("paiement")||"{}"):(JSON.parse(localStorage.getItem("demo-db")||"{}").db||{}).reglages||{};EN_LIGNE=!!(r.paiement_en_ligne);MODE_PAIEMENT=r.paiement_mode==="live"?"live":"test"}catch(e){}
 const PROM=/[?&]promesse\b/.test(location.search); // index.html?promesse : page des promesses de don
+if(PROM)document.getElementById("footDon").removeAttribute("aria-current"); // pied de page : on est sur la promesse, pas sur « Faire un don »
 const today=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 const frDate=v=>new Date(v+"T12:00:00").toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
 const st={amount:0,pay:null,type:"perso",table:null};

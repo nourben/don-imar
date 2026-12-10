@@ -22,7 +22,9 @@ h2{font:700 19px/1.25 Outfit,sans-serif;margin:26px 0 6px}h2:first-of-type{margi
 .todo{background:var(--soft);border-radius:6px;padding:0 5px;font-weight:600;color:var(--olive)}
 ul{padding-left:20px}li{margin:4px 0}
 .foot{text-align:center;font-size:13px;color:var(--mute);padding:20px}
-.foot a{color:var(--mute)}
+.foot a{color:var(--mute);text-underline-offset:3px}
+.foot nav{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 18px}
+.foot a[aria-current="page"]{color:var(--olive);font-weight:600;text-decoration:none;background:var(--soft);border-radius:999px;padding:3px 10px}
 </style>
 </head>
 <body>
@@ -49,7 +51,7 @@ Contact : <span class="todo">adresse e-mail de contact</span> · <span class="to
 <p>Les paiements en ligne (carte bancaire, PayPal) sont traités par Mollie B.V., établissement de paiement agréé. Les données de carte ou de compte PayPal sont saisies directement sur la page sécurisée de Mollie ou de PayPal : elles ne transitent pas par ce site et ne sont jamais conservées par IMAR-ONG.</p>
 
 <h2>Conditions des dons</h2>
-<p>Un don est un acte gratuit, sans contrepartie : ce site ne vend aucun produit ni service. Un don en ligne n'est enregistré qu'une fois le paiement confirmé par Mollie ; si le paiement échoue, rien n'est débité et le don n'est pas enregistré. Une promesse de don n'est pas un paiement : elle est réglée plus tard par virement ou par un autre moyen convenu avec l'association. <span class="todo">En cas d'erreur (montant, doublon), contactez l'association à l'adresse ci-dessus : remboursement possible jusqu'au … (à définir)</span>.</p>
+<p>Un don est un acte gratuit, sans contrepartie : ce site ne vend aucun produit ni service. Un don en ligne n'est enregistré qu'une fois le paiement confirmé par Mollie ; si le paiement échoue, rien n'est débité et le don n'est pas enregistré. Une promesse de don n'est pas un paiement : elle est réglée plus tard par virement ou par un autre moyen convenu avec l'association.</p>
 
 <h2>Reçus fiscaux</h2>
 <p>IMAR-ONG délivre des reçus fiscaux au titre des articles 200 et 238 bis du Code général des impôts, <span class="todo">sous réserve de l'éligibilité de l'association (intérêt général) : à confirmer</span>. Les reçus sont envoyés par e-mail après l'événement.</p>
@@ -60,7 +62,7 @@ Contact : <span class="todo">adresse e-mail de contact</span> · <span class="to
 <h2>Données personnelles</h2>
 <p>Le traitement de vos données est décrit dans notre <a href="confidentialite.html">politique de confidentialité</a>.</p>
 </div></main>
-<footer class="foot"><a href="mentions-legales.html">Mentions légales</a> · <a href="confidentialite.html">Confidentialité</a> · <a href="index.html">Faire un don</a></footer>
+<footer class="foot"><nav><a href="index.html">Faire un don</a><a href="mentions-legales.html" aria-current="page">Mentions légales</a><a href="confidentialite.html">Confidentialité</a></nav></footer>
 <script src="assets/config.js"></script>
 <script src="assets/stats.js"></script>
 </body>
