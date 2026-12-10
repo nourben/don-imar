@@ -330,7 +330,7 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 <script src="assets/stats.js"></script>
 <script src="assets/dateheure.js"></script>
 <script>
-const APP_VERSION="20261210090920";
+const APP_VERSION="20261210115818";
 {
 const TYPES={
  perso:{rate:.66,label:"Particulier",sub:"Grâce à la réduction d'impôt de 66 %, votre don vous coûte trois fois moins.",
@@ -670,11 +670,13 @@ const idle=()=>!document.querySelector(".ov.on")&&!new URLSearchParams(location.
 async function checkUpdate(){
  if(location.protocol!=="https:"&&location.protocol!=="http:")return;
  try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
-  if(j.version&&j.version!==APP_VERSION){pendingReload=true;if(idle())location.reload()}}catch(e){}
+  if(j.version&&j.version!==APP_VERSION){pendingReload=j.version;if(idle())recharger()}}catch(e){}
 }
 setInterval(checkUpdate,30000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate()});
-const _reset=reset;reset=function(){_reset();if(pendingReload)location.reload()};
+// Rechargement sans boucle (Stats.recharger : 3 essais max par version) et non compté comme une nouvelle vue.
+function recharger(){if(window.Stats&&Stats.recharger)Stats.recharger(pendingReload);else location.reload()}
+const _reset=reset;reset=function(){_reset();if(pendingReload)recharger()};
 $("f").addEventListener("submit",submit);
 $("f").addEventListener("input",e=>{if(e.target.matches("#prenom,#nom,#tel,#mail,#org,#siret,#rue,#cp,#ville"))window.Stats&&Stats.etape("coordonnees")});
 $("f").addEventListener("change",suiviEtapes);

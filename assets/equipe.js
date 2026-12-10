@@ -373,9 +373,9 @@
       const verifier = async () => {
         try { const r = await fetch("version.json?t=" + Date.now(), { cache: "no-store" }); if (!r.ok) return; const v = (await r.json()).version;
           if (!initiale) { initiale = v; return; }
-          if (v && v !== initiale) enAttente = true;
+          if (v && v !== initiale) enAttente = v;
         } catch (e) { return; }
-        if (enAttente && !occupe()) location.reload();
+        if (enAttente && !occupe()) { if (window.Stats?.recharger) window.Stats.recharger(enAttente); else location.reload(); }
       };
       verifier(); this._vTimer = setInterval(verifier, 30000);
       document.addEventListener("visibilitychange", () => { if (!document.hidden) verifier(); });

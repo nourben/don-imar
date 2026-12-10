@@ -18,6 +18,10 @@
   toucher();
 
   const ua = navigator.userAgent || "";
+  // Robots et navigateurs pilotés (tests automatiques, aperçus de liens) : rien n'est compté.
+  const robot = navigator.webdriver === true || /bot|crawl|spider|slurp|preview|headless|lighthouse|facebookexternalhit|whatsapp|telegram|discord|curl|wget|python|node-fetch/i.test(ua);
+  // Rechargement automatique (nouvelle version publiée) : ce n'est pas une nouvelle vue.
+  let auto = false; try { auto = sessionStorage.getItem("st-auto") === "1"; sessionStorage.removeItem("st-auto"); } catch (e) { /* ignoré */ }
   const appareil = /iPad|Tablet/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua)) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? "tablette"
     : /Mobi|iPhone|Android/i.test(ua) ? "mobile" : "ordinateur";
   const nav = /Edg\//.test(ua) ? "Edge" : /SamsungBrowser/.test(ua) ? "Samsung" : /Firefox|FxiOS/.test(ua) ? "Firefox" : /CriOS|Chrome/.test(ua) ? "Chrome" : /Safari/.test(ua) ? "Safari" : "Autre";
@@ -44,6 +48,7 @@
     if (file.length) envoyer(keepalive);
   }
   function pousser(type, extra = {}) {
+    if (robot) return;
     toucher();
     file.push({ type, visiteur: vis.id, session: ses.id, parcours, page, url, site: location.hostname || "local", appareil, navigateur: nav + " · " + os, provenance: provenance || null, ...extra });
     if (!minuterie) minuterie = setTimeout(envoyer, 1500);
@@ -88,5 +93,15 @@
     // Page vue (une fois par chargement, ou à chaque vue d'une application à une page).
     vue(nom) { const k = nom || url; if (vues.has(k)) return; vues.set(k, 1); pousser("vue", nom ? { url: nom } : {}); },
   };
-  Stats.vue();
+  // Rechargement pour une nouvelle version, sans boucle : au plus 3 essais par version, espacés de 2 minutes
+  // (si le serveur renvoie encore l'ancienne page, on ne recharge pas toutes les 30 s).
+  window.Stats.recharger = (version) => {
+    const t = lire(sessionStorage, "maj-essai") || {};
+    const n = t.v === version ? t.n || 0 : 0;
+    if (t.v === version && (n >= 3 || Date.now() - t.t < 120000)) return false;
+    ecrire(sessionStorage, "maj-essai", { v: version, n: n + 1, t: Date.now() });
+    try { sessionStorage.setItem("st-auto", "1"); } catch (e) { /* ignoré */ }
+    envoyer(true); location.reload(); return true;
+  };
+  if (!auto) Stats.vue(); else vues.set(url, 1);
 })();
