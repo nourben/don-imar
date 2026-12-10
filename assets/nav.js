@@ -54,6 +54,11 @@
   // compte : nom du compte, sinon identifiant / e-mail (affiché à côté de « Déconnexion »).
   function maj(role, connecte, compte) {
     nav.querySelector("#navStats").hidden = !ROLES_STATS.includes(role);
+    // Pages réservées : cachées aux comptes connectés qui n'y ont pas accès (bénévole : ni Régie ni Admin ; responsable et régie : pas Admin).
+    // Non connecté : liens visibles (ils mènent à la page de connexion).
+    const regie = nav.querySelector("a.k-regie"), admin = nav.querySelector("a.k-admin");
+    if (regie) regie.hidden = !!role && !["responsable", "regie", "admin"].includes(role);
+    if (admin) admin.hidden = !!role && role !== "admin";
     nav.querySelector("#navCompte").hidden = !connecte;
     const q = nav.querySelector("#navQui"); q.textContent = compte || ""; q.title = compte || ""; q.hidden = !compte;
   }
