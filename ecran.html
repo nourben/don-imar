@@ -28,6 +28,9 @@ body{background:var(--imar);color:#fff;
 /* Rien en haut du grand écran : la barre équipe (statut, son, déconnexion…) est masquée. */
 .bar{display:none!important}
 .entete img{cursor:default;user-select:none;-webkit-user-select:none}
+.fs{position:fixed;top:14px;right:16px;z-index:40;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);color:#fff;border-radius:999px;padding:8px 16px;font:600 14px Inter,sans-serif;cursor:pointer;opacity:.45;transition:opacity .2s;backdrop-filter:blur(4px)}
+.fs:hover,.fs:focus-visible{opacity:1}
+@media(hover:none){.fs{opacity:.6}}
 /* Écran de connexion / accès refusé : carte blanche, texte foncé (le reste de la page est en blanc sur bleu) */
 .login{color:var(--ink)}.login .muted{color:var(--mute)}
 
@@ -71,7 +74,7 @@ body{background:var(--imar);color:#fff;
 .confettis i{position:absolute;top:-20px;width:10px;height:16px;border-radius:2px;animation:tombe linear forwards}
 @keyframes tombe{to{transform:translate(var(--dx),110vh) rotate(var(--r))}}
 
-/* Projection : sans barre latérale (automatique hors GitHub, ou double-clic sur le logo) */
+/* Projection : sans barre latérale (automatique hors GitHub, ou bouton « Plein écran ») */
 body.projection .side,body.projection .burger,body.projection .scrim{display:none!important}
 body.projection{padding-left:0!important}
 body.projection .ecran{min-height:calc(100vh - 50px)}
@@ -148,13 +151,16 @@ body.projection .ecran{min-height:calc(100vh - 50px)}
       </div>
       <footer class="pied"><div class="legende" id="legende"></div><div class="merci">Merci pour votre générosité 💙</div></footer>
     </div>`;
-    // Fonction cachée : double-clic sur le logo = plein écran (et débloque le son du navigateur).
-    c.querySelector(".entete img").addEventListener("dblclick", () => {
-      E.Son.debloquer();
-      if (document.fullscreenElement) { document.exitFullscreen?.().catch(() => {}); if (!PUBLIC) document.body.classList.remove("projection"); }
-      else { document.body.classList.add("projection"); document.documentElement.requestFullscreen?.().catch(() => {}); }
-    });
-    document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && !PUBLIC) document.body.classList.remove("projection"); });
+    // Bouton « Plein écran » discret (légèrement transparent), en haut à droite ; débloque aussi le son du navigateur.
+    if (!document.getElementById("fsBtn")) {
+      const fs = document.createElement("button"); fs.id = "fsBtn"; fs.type = "button"; fs.className = "fs";
+      const maj = () => { const on = !!document.fullscreenElement; fs.innerHTML = on ? "✕ Quitter le plein écran" : "⛶ Plein écran"; fs.setAttribute("aria-pressed", String(on)); };
+      fs.onclick = () => { E.Son.debloquer();
+        if (document.fullscreenElement) { document.exitFullscreen?.().catch(() => {}); if (!PUBLIC) document.body.classList.remove("projection"); }
+        else { document.body.classList.add("projection"); document.documentElement.requestFullscreen?.().catch(() => {}); } };
+      document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && !PUBLIC) document.body.classList.remove("projection"); maj(); });
+      maj(); document.body.append(fs);
+    }
   }
 
   async function rendu() {

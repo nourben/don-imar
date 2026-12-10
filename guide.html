@@ -82,8 +82,8 @@ kbd{font:600 12px ui-monospace,Menlo,monospace;background:#f1f3f0;border:1px sol
         <li><b>Carte, quand le paiement en ligne est activé</b> : une fenêtre récapitule le don et propose « Payer en ligne maintenant » (carte, PayPal, Apple Pay, Google Pay sur la page sécurisée Mollie) ou « Payer sur le terminal d'un bénévole ».</li>
         <li><b>Carte, quand le paiement en ligne est coupé</b> : aucune mention du paiement en ligne, le bénévole vient avec le terminal.</li></ul>
       <h3>Si le paiement en ligne ne marche pas</h3>
-      <ul><li><b>Mollie indisponible</b> : rien n'est enregistré. Dans la fenêtre, « Payer en ligne » est grisé avec un message ; le donateur peut réessayer, payer au terminal, choisir un autre moyen ou ne pas donner. S'il revalide plus tard, le paiement en ligne lui est reproposé.</li>
-        <li><b>Paiement refusé ou annulé sur Mollie</b> : de retour sur le site, « Paiement non abouti » ; rien n'est enregistré. Il peut réessayer, payer au terminal, choisir un autre moyen (formulaire prérempli) ou ne pas donner.</li>
+      <ul><li><b>Mollie indisponible</b> : rien n'est enregistré. Dans la fenêtre, « Payer en ligne » est grisé avec un message ; le donateur peut réessayer, payer au terminal ou choisir un autre moyen. S'il revalide plus tard, le paiement en ligne lui est reproposé.</li>
+        <li><b>Paiement refusé ou annulé sur Mollie</b> : de retour sur le site, « Paiement non abouti » ; rien n'est enregistré. Il peut réessayer, payer au terminal ou choisir un autre moyen (formulaire prérempli).</li>
         <li><b>Paiement encore en vérification</b> : « Paiement en cours de validation ». Le don s'enregistrera tout seul dès que Mollie confirme ; inutile de payer une deuxième fois.</li></ul>
       <p class="note">Sans réseau, le don est gardé sur l'appareil et envoyé automatiquement au retour de la connexion (bandeau « en attente »).</p>
       <p class="note warn" data-r="equipe">Mode test (réglé dans l'admin) : le donateur voit « 🧪 Mode test actif : paiement fictif » avant la page Mollie. Aucun débit réel.</p>` },
@@ -105,9 +105,10 @@ kbd{font:600 12px ui-monospace,Menlo,monospace;background:#f1f3f0;border:1px sol
       <ul><li>Tant que le don n'est pas validé en final, vous pouvez corriger la demande (« Modifier la demande » : montant, moyen, table, coordonnées, commentaire, n° de formulaire papier).</li>
         <li>Vous ne pouvez ni valider en final ni supprimer un don : demandez à un responsable.</li>
         <li>Si l'administrateur a activé la <b>restriction des tables</b>, vous ne voyez que les tables qui vous sont attribuées (rappelées en haut de la page).</li>
+        <li>L'encadré <b>« ⚙️ Options d'affichage »</b> (fermé par défaut, appuyez dessus pour l'ouvrir) regroupe « Tout ouvrir », « Tout réduire », « Classer les tables par montant » et la case « ⏳ Paiements en ligne en attente ». Fermé, il rappelle en une ligne les options choisies.</li>
         <li>« Tout ouvrir », « Tout réduire » et un appui sur le titre d'une table servent à replier les tables ; votre choix est gardé sur votre téléphone. « Classer les tables par montant » trie les tables de la plus grosse à la plus petite.</li></ul>
       <h3>⏳ Paiements en ligne en attente</h3>
-      <p>Un don payé par carte en ligne apparaît grisé dans « À traiter » tant que Mollie n'a pas confirmé le paiement. Vous pouvez ouvrir la fiche, mais pas la traiter ni la modifier. Si le donateur s'inquiète, expliquez-lui que le prestataire de paiement n'a pas encore validé son paiement : le don passera tout seul en « Validé » une fois payé, ou disparaîtra si le paiement échoue. La case « ⏳ Paiements en ligne en attente » (cochée par défaut) les affiche ou les masque.</p>` },
+      <p>Un don payé par carte en ligne apparaît grisé dans « À traiter » tant que Mollie n'a pas confirmé le paiement. Vous pouvez ouvrir la fiche, mais pas la traiter ni la modifier. Si le donateur s'inquiète, expliquez-lui que le prestataire de paiement n'a pas encore validé son paiement : le don passera tout seul en « Validé » une fois payé, ou disparaîtra si le paiement échoue. La case « ⏳ Paiements en ligne en attente » (cochée par défaut, dans « ⚙️ Options d'affichage ») les affiche ou les masque.</p>` },
     { id: "suivi-resp", titre: "Page « Suivi des dons » : responsables et régie", pour: EQUIPE, html: `
       <ul><li>Vous arrivez sur l'onglet <b>« À valider »</b>.</li>
         <li><b>Validation finale</b> : dans la fiche d'un don « Validé bénévole », bouton « Validation finale (montant) ». Le don passe en « Validé » et peut être affiché sur le grand écran par la régie.</li>
@@ -135,7 +136,7 @@ kbd{font:600 12px ui-monospace,Menlo,monospace;background:#f1f3f0;border:1px sol
     { id: "ecran", titre: "Page « Grand écran »", pour: TOUS, html: `
       <p>Page projetée dans la salle, ouverte sans connexion. Elle affiche l'anneau de progression vers l'objectif, le total des dons affichés par la régie et, en mode promesses, les promesses en orange.</p>
       <ul><li>À chaque nouveau don affiché : bulle « + montant », fanfare et paillettes (selon les réglages de la régie).</li>
-        <li>Double-clic sur le logo : plein écran.</li>
+        <li>Bouton « ⛶ Plein écran » (discret, en haut à droite) : passe en plein écran ; le même bouton permet d'en sortir.</li>
         <li>Seuls les dons choisis par la régie y apparaissent : un don enregistré ou validé n'y est pas automatiquement.</li></ul>` },
     { id: "stats", titre: "Page « Statistiques »", pour: EQUIPE, html: `
       <p>Réservée aux rôles responsable, régie et admin. Mesure anonyme (aucun nom, aucune adresse IP, aucune valeur saisie), mise à jour chaque minute. Choix de la période et de l'affichage par heure ou par jour ; chaque module se replie.</p>
@@ -157,11 +158,13 @@ kbd{font:600 12px ui-monospace,Menlo,monospace;background:#f1f3f0;border:1px sol
         <li><b>Comptes</b> : création (e-mail ou identifiant, mot de passe de 6 caractères minimum), rôle, nom, mot de passe, suppression.</li></ul>` },
     { id: "faq", titre: "Questions fréquentes", pour: TOUS, html: `
       <h3>Un donateur dit avoir payé en ligne mais je ne vois pas son don</h3>
-      <p>Cochez « ⏳ Paiements en ligne en attente » dans le suivi et cherchez son nom : s'il est grisé, Mollie n'a pas encore confirmé. S'il n'y est pas, son paiement n'a pas abouti : proposez-lui le terminal ou un autre moyen.</p>
+      <p>Dans le suivi, ouvrez « ⚙️ Options d'affichage », cochez « ⏳ Paiements en ligne en attente » et cherchez son nom : s'il est grisé, Mollie n'a pas encore confirmé. S'il n'y est pas, son paiement n'a pas abouti : proposez-lui le terminal ou un autre moyen.</p>
       <h3>Je me suis trompé de montant ou de table</h3>
       <p>Ouvrez la fiche et utilisez « Modifier la demande » tant que le don n'est pas validé en final. Ensuite, demandez à un responsable.</p>
       <h3>Un don est en double</h3>
       <p>Prévenez un responsable : il le supprime avec le motif « doublon ».</p>
+      <h3>Se déconnecter ou changer de compte</h3>
+      <p>En bas de la barre latérale : le nom du compte connecté (ou son identifiant / e-mail) et le bouton « Déconnexion ».</p>
       <h3>Le site se recharge tout seul</h3>
       <p>Une nouvelle version a été publiée : les pages se mettent à jour d'elles-mêmes quand personne n'est en train de saisir.</p>
       <h3 data-r="equipe">Le paiement en ligne échoue pour tout le monde</h3>
@@ -176,7 +179,7 @@ kbd{font:600 12px ui-monospace,Menlo,monospace;background:#f1f3f0;border:1px sol
     const liste = SECTIONS.filter(voit);
     const ouverts = JSON.parse(localStorage.getItem("guide-ouverts") || "null");
     c.innerHTML = `<div class="gd">
-      <div class="card intro"><p style="margin-top:0">Bienvenue dans le guide de l'équipe du gala. ${role === "benevole" ? "Il présente ce qui concerne votre rôle de <b>bénévole</b>, page par page." : `Vous êtes <b>${R[role]}</b> : vous voyez toutes les règles, pour tous les rôles. Les pastilles de couleur indiquent à qui chaque partie s'adresse.`}</p>
+      <div class="card intro"><p style="margin-top:0">Bienvenue dans le guide de l'équipe du gala. ${role === "benevole" ? "Il présente ce qui concerne les bénévoles, page par page." : "Il présente toutes les règles, pour tous les rôles. Les pastilles de couleur indiquent à qui chaque partie s'adresse."}</p>
         <div class="sommaire">${liste.map((s) => `<a href="#g_${s.id}">${s.titre.replace(/^Page /, "")}</a>`).join("")}</div></div>
       <div class="outils"><button class="btn" id="toutOuv" type="button">Tout ouvrir</button><button class="btn" id="toutRed" type="button">Tout réduire</button><button class="btn" id="imp" type="button">Imprimer</button></div>
       ${liste.map((s) => `<details class="card rub" id="g_${s.id}" data-rub="${s.id}"${!ouverts || ouverts.includes(s.id) ? " open" : ""}><summary><h2>${s.titre}</h2>${role !== "benevole" ? `<span class="roles">${s.pour.map((r) => `<span class="role ${r}">${R[r]}</span>`).join("")}</span>` : ""}</summary><div class="rubc">${s.html}</div></details>`).join("")}

@@ -264,7 +264,7 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 <h3 id="payTitle" class="c2t">Comment souhaitez-vous payer ?</h3>
 <div class="testban" id="testBan" hidden role="note"><b>🧪 Mode test actif</b>Paiement fictif : aucune somme ne sera débitée. La page suivante est une page de test Mollie.</div>
 <dl class="recap" id="c2recap"></dl>
-<p class="indispo" id="cIndispo" hidden role="alert"><b>Le paiement en ligne est indisponible pour le moment.</b> Votre don n'a pas été enregistré. Vous pouvez payer sur le terminal d'un bénévole, choisir un autre moyen de paiement, ou ne pas faire de don.</p>
+<p class="indispo" id="cIndispo" hidden role="alert"><b>Le paiement en ligne est indisponible pour le moment.</b> Votre don n'a pas été enregistré. Vous pouvez payer sur le terminal d'un bénévole ou choisir un autre moyen de paiement.</p>
 <button class="choix" type="button" id="cEnLigne"><span class="ch-t"><b>Payer en ligne maintenant</b><small>Page de paiement sécurisée (Mollie)</small></span>
 <span class="badges" aria-label="Carte bancaire, PayPal, Apple Pay, Google Pay">
 <span class="bdg b-cb"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2 10h20" stroke="currentColor" stroke-width="2"/></svg>Carte</span>
@@ -277,7 +277,6 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 <div class="autres" id="cKo" hidden>
 <button class="choix choix-s" type="button" id="cRessai"><span class="ch-t"><b>Réessayer le paiement en ligne</b><small>Utile après une petite coupure réseau</small></span></button>
 <button class="choix choix-s" type="button" id="cAutre"><span class="ch-t"><b>Choisir un autre moyen de paiement</b><small>Chèque, espèces ou virement</small></span></button>
-<button class="link" type="button" id="cAnnuler">Ne pas faire de don</button>
 </div>
 <button class="link" type="button" id="cRetour">Modifier mon don</button>
 </div>
@@ -288,7 +287,6 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 <button class="wallet w-card" type="button" id="reessayer">Réessayer le paiement en ligne</button>
 <button class="wallet w-google" type="button" id="auTerminal">Payer avec le terminal d'un bénévole</button>
 <button class="wallet w-google" type="button" id="autreMoyen">Choisir un autre moyen de paiement</button>
-<button class="link" type="button" id="pasDeDon">Ne pas faire de don</button>
 <button class="link" type="button" id="s5Fermer" data-close hidden>Fermer</button>
 </div>
 <div class="step center" id="s4">
@@ -328,7 +326,7 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 <script src="assets/stats.js"></script>
 <script src="assets/dateheure.js"></script>
 <script>
-const APP_VERSION="20261210043006";
+const APP_VERSION="20261210044209";
 {
 const TYPES={
  perso:{rate:.66,label:"Particulier",sub:"Grâce à la réduction d'impôt de 66 %, votre don vous coûte trois fois moins.",
@@ -511,7 +509,7 @@ async function submit(e){
    st.envoi=false;btn.disabled=false;btn.textContent=txt;
    if(r&&r.deja_paye){merciEnLigne(r.reference);return}
    // Paiement en ligne indisponible (Mollie pas prêt, coupé dans l'admin, réseau…) : rien n'est enregistré.
-   // On grise le paiement en ligne et le donateur choisit : terminal, autre moyen de paiement, ou pas de don.
+   // On grise le paiement en ligne et le donateur choisit : terminal ou autre moyen de paiement.
    window.Stats&&(Stats.etape("en_ligne_indisponible"),Stats.erreur("Paiement en ligne indisponible"+(r&&r.indisponible?"":" (pas de réponse)"),{genre:"paiement"}));
    st.mode=null;choixCarte(name,contact,true);return;
   }
@@ -567,7 +565,6 @@ function autreMoyen(){st.mode=null;st.pay=null;closeOvSilencieux();render();docu
  const z=$("pays");z.scrollIntoView({behavior:"smooth",block:"center"});$("payMsg").style.display="block";window.Stats&&Stats.etape("autre_moyen")}
 $("cAutre").addEventListener("click",autreMoyen);
 $("cRessai").addEventListener("click",()=>{window.Stats&&Stats.etape("reessai_fenetre",{n:Date.now()});st.mode="enligne";closeOvSilencieux();submit()});
-$("cAnnuler").addEventListener("click",()=>{window.Stats&&Stats.etape("abandon_volontaire");closeOv($("payOv"),true)});
 function closeOvSilencieux(){$("payOv").classList.remove("on");document.body.style.overflow=""}
 let promCtx=null;
 // Fichier calendrier (.ics) : rappel le jour du virement à 9 h.
@@ -615,10 +612,10 @@ function merciEnLigne(ref,ctx){const ov=$("payOv");ctx=ctx||{};window.Stats&&Sta
 function simulerPaiement(nom,methode){const ov=$("payOv");$("simu").hidden=false;$("s3t").textContent="Paiement "+methode+" en cours…";openOv(ov);go(3);
  setTimeout(()=>merciEnLigne((PROM?"PRO-":"DON-")+Date.now().toString(36).slice(-5).toUpperCase(),{nom,montant:st.amount,pay:st.pay,d:{recu:$("recu").checked}}),1600)}
 // Retour de la page de paiement : ?paiement=REF. On vérifie le paiement (le webhook arrive en général en quelques secondes).
-// Écran « Paiement non abouti » (rien d'enregistré : réessayer, terminal, autre moyen, pas de don) ou « en attente » (rien à faire).
+// Écran « Paiement non abouti » (rien d'enregistré : réessayer, terminal, autre moyen) ou « en attente » (rien à faire).
 function etatS5(etat,txt){const echec=etat==="echec";$("s5h").textContent=echec?"Paiement non abouti":"Paiement en cours de validation";
- $("s5t").textContent=txt||"Le paiement n'a pas abouti : votre don n'a pas été enregistré. Vous pouvez réessayer, payer sur le terminal d'un bénévole, choisir un autre moyen de paiement, ou ne pas faire de don.";
- ["reessayer","auTerminal","autreMoyen","pasDeDon"].forEach(id=>$(id).hidden=!echec);$("s5Fermer").hidden=echec;go(5)}
+ $("s5t").textContent=txt||"Le paiement n'a pas abouti : votre don n'a pas été enregistré. Vous pouvez réessayer, payer sur le terminal d'un bénévole ou choisir un autre moyen de paiement.";
+ ["reessayer","auTerminal","autreMoyen"].forEach(id=>$(id).hidden=!echec);$("s5Fermer").hidden=echec;go(5)}
 // Reprendre le formulaire après un paiement non abouti (même don : même client_id), pour choisir un autre moyen.
 function restaurer(d){reset();st.cid=d.client_id;st.type=d.type||"perso";applyType();st.amount=+d.montant||0;$("other").value=st.amount||"";st.table=d.table||null;
  const v={prenom:d.prenom,nom:d.nom,tel:d.telephone,mail:d.email,org:d.raison_sociale,siret:d.siret,rue:d.adresse,cp:d.code_postal,ville:d.ville};
@@ -639,9 +636,8 @@ async function retourPaiement(){
 }
 $("reessayer").addEventListener("click",async()=>{const ctx=lirePaiement();if(!ctx)return;window.Stats&&Stats.etape("reessai");$("s3t").textContent="Préparation du paiement sécurisé…";go(3);
  const r=await appelDon(ctx.d).catch(()=>null);if(r&&r.pay_url){allerPayer(r.pay_url);return}if(r&&r.deja_paye){merciEnLigne(r.reference,ctx);return}
- etatS5("echec","Le paiement en ligne est indisponible pour le moment : votre don n'a pas été enregistré. Vous pouvez réessayer, payer sur le terminal d'un bénévole, choisir un autre moyen de paiement, ou ne pas faire de don.")});
+ etatS5("echec","Le paiement en ligne est indisponible pour le moment : votre don n'a pas été enregistré. Vous pouvez réessayer, payer sur le terminal d'un bénévole ou choisir un autre moyen de paiement.")});
 $("autreMoyen").addEventListener("click",()=>{const ctx=lirePaiement();if(!ctx)return;localStorage.removeItem(PCLE);closeOvSilencieux();restaurer(ctx.d);autreMoyen()});
-$("pasDeDon").addEventListener("click",()=>{window.Stats&&Stats.etape("abandon_volontaire");localStorage.removeItem(PCLE);closeOv($("payOv"),true)});
 $("auTerminal").addEventListener("click",async()=>{const ctx=lirePaiement();if(!ctx)return;window.Stats&&Stats.etape("terminal_apres_echec");$("auTerminal").disabled=true;
  try{await appel("passer_au_terminal",{p_client_id:ctx.d.client_id})}catch(e){}
  localStorage.removeItem(PCLE);$("auTerminal").disabled=false;
@@ -649,9 +645,16 @@ $("auTerminal").addEventListener("click",async()=>{const ctx=lirePaiement();if(!
  ov.querySelector(".m4").textContent=`Un bénévole va venir à votre table${ctx.d.table?" ("+libT(ctx.d.table)+")":""} avec un terminal de paiement pour votre don de ${eur(ctx.montant)}.`;ov.querySelector(".rl").textContent="";
  const dl=ov.querySelector(".recap");dl.textContent="";[["Référence",ctx.ref],["Paiement","Carte bancaire (terminal)"]].forEach(([k,v])=>{const dt=document.createElement("dt");dt.textContent=k;const dd=document.createElement("dd");dd.textContent=v;dl.append(dt,dd)});go(4)});
 document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>closeOv(b.closest(".ov"),true)));
-document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;const ov=document.querySelector(".ov.on");if(!ov)return;
+// Fermeture par Échap ou par un appui hors de la fenêtre (fond grisé), sur mobile comme sur ordinateur.
+// Pendant la préparation du paiement (s3), la fenêtre reste ouverte.
+function fermerOvExterieur(ov){if(!ov||!ov.classList.contains("on"))return;
  if(ov.id==="tblOv"){closeOv(ov,false);return}
- const finished=ov.id==="okOv"||$("s4").classList.contains("on")||$("s5").classList.contains("on");if(ov.id==="payOv"&&$("s3").classList.contains("on"))return;closeOv(ov,finished)});
+ const finished=ov.id==="okOv"||$("s4").classList.contains("on")||$("s5").classList.contains("on");if(ov.id==="payOv"&&$("s3").classList.contains("on"))return;
+ if(ov.id==="payOv"&&!finished)st.mode=null;closeOv(ov,finished)}
+document.addEventListener("keydown",e=>{if(e.key==="Escape")fermerOvExterieur(document.querySelector(".ov.on"))});
+document.querySelectorAll(".ov").forEach(ov=>{let dehors=false;   // appui commencé ET terminé sur le fond (pas un glissé depuis la fenêtre)
+ ov.addEventListener("pointerdown",e=>{dehors=e.target===ov});
+ ov.addEventListener("click",e=>{if(e.target===ov&&dehors)fermerOvExterieur(ov);dehors=false})});
 
 // Mise à jour automatique : recharge la page quand une nouvelle version est publiée
 let pendingReload=false;

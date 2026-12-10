@@ -325,7 +325,7 @@ table.t th.n{text-align:right}
     const nbEt = (k2) => new Set(evts.filter((e) => e.etape === k2).map((e) => e.parcours)).size;
     const pk = [["Fenêtre carte ouverte", nbEt("choix_paiement"), "choix en ligne ou terminal"], ["Choisissent en ligne", nbEt("en_ligne"), ""], ["Choisissent le terminal", nbEt("terminal"), ""],
       ["Envoyés vers Mollie", nbEt("redirection_mollie"), ""], ["Paiements confirmés", nbEt("paiement_confirme"), pct(nbEt("paiement_confirme"), nbEt("redirection_mollie")) + " des envois"], ["Non confirmés", nbEt("paiement_non_confirme"), "retour sans paiement validé"],
-      ["Réessais", nbEt("reessai"), ""], ["Passés au terminal après échec", nbEt("terminal_apres_echec"), ""], ["Paiement en ligne indisponible", nbEt("en_ligne_indisponible"), "Mollie injoignable ou clé invalide"], ["Autre moyen choisi", nbEt("autre_moyen"), "après un échec"], ["Ne font pas de don", nbEt("abandon_volontaire"), "après un échec"], ["En attente chez Mollie", nbEt("paiement_en_attente"), "au retour sur le site"]];
+      ["Réessais", nbEt("reessai"), ""], ["Passés au terminal après échec", nbEt("terminal_apres_echec"), ""], ["Paiement en ligne indisponible", nbEt("en_ligne_indisponible"), "Mollie injoignable ou clé invalide"], ["Autre moyen choisi", nbEt("autre_moyen"), "après un échec"], ["En attente chez Mollie", nbEt("paiement_en_attente"), "au retour sur le site"]];
     c.querySelector("#kpisPay").innerHTML = pk.map(([t, v, s]) => `<div class="kpi"><small>${t}</small><b>${nf(v)}</b><span>${s}</span></div>`).join("");
     c.querySelector("#res_enligne").textContent = `${nbEt("paiement_confirme")} confirmé(s)`;
 

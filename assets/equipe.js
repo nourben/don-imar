@@ -332,10 +332,10 @@
     barreHtml(titre) {
       return `<div class="bar"><h1>${esc(titre)}</h1><span class="pill" id="livePill"><i></i>Connexion…</span>` +
         (DEMO ? (SANS_BASE ? "" : `<span class="pill demo" title="Activé depuis la page admin">Démo : données fictives</span>`) + `<label class="pill demo">Rôle démo <select id="demoRole" style="min-height:0;height:auto;padding:2px 6px;width:auto;border:0;background:transparent;font:inherit;color:inherit;-webkit-appearance:menulist;appearance:auto">${Object.entries(ROLES).filter(([k]) => this._roles.includes(k) || k === "admin").map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label>`
-              : this.anonyme ? "" : `<span class="pill" title="Connecté">${esc(this.nom || "")} · ${esc(ROLES[this.role] || "")}</span>`) +
+              : "") +   // hors démo : pas de rappel du rôle (le compte est en bas de la barre latérale)
         (this._rafraichir ? `<button class="btn icone" type="button" id="refreshBtn" title="Rafraîchir" aria-label="Rafraîchir les données"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>` : "") +
         `<button class="btn" type="button" id="sonBtn" aria-pressed="true"></button>` +
-        (DEMO || this.anonyme ? "" : `<button class="btn" type="button" id="logoutBtn">Déconnexion</button>`) + `</div>`;
+        `</div>`;   // déconnexion : en bas de la barre latérale
     },
     brancherBarre() {
       majBoutonSon();
@@ -343,8 +343,7 @@
       if (rb) rb.onclick = async () => { rb.classList.add("tourne"); rb.disabled = true;
         try { if (DEMO) this._demo.charger(); await this.recharger(); toast("Données à jour"); } finally { setTimeout(() => { rb.classList.remove("tourne"); rb.disabled = false; }, 500); } };
       $("#sonBtn").onclick = () => { if (Son.actif && !Son.pret()) { Son.debloquer(); setTimeout(() => Son.jouer(), 60); } else { Son.actif = !Son.actif; Son.memoriser(); Son.debloquer(); if (Son.actif) setTimeout(() => Son.jouer(), 60); } majBoutonSon(); };
-      if (DEMO) { const s = $("#demoRole"); s.value = this.role; s.onchange = () => { this.role = s.value; localStorage.setItem("demo-role", s.value); this._rendu?.({ nouveaux: [], role: true }); }; }
-      else if ($("#logoutBtn")) $("#logoutBtn").onclick = async () => { await this.sb.auth.signOut(); location.reload(); };
+      if (DEMO) { const s = $("#demoRole"); s.value = this.role; s.onchange = () => { this.role = s.value; localStorage.setItem("demo-role", s.value); window.Nav?.maj(this.role, false); this._rendu?.({ nouveaux: [], role: true }); }; }
     },
     async connexion(racine) {
       return new Promise((resolve) => {
@@ -433,14 +432,22 @@
         if (!session && !publique) { await this.connexion(racine); }
         const [{ data: role }, { data: prof }] = session || !publique ? await Promise.all([this.sb.rpc("mon_role"), this.sb.from("profils").select("nom").maybeSingle()]) : [{ data: null }, { data: null }];
         this.role = role; this.nom = prof?.nom || "";
-        this._uid = (await this.sb.auth.getSession()).data.session?.user?.id || null;
+        const user = (await this.sb.auth.getSession()).data.session?.user;
+        this._uid = user?.id || null;
+        // Nom affiché à côté de « Déconnexion » : nom du profil, sinon identifiant, sinon e-mail.
+        const mail = user?.email || "";
+        this.compte = this.nom || (mail.endsWith("@" + DOMAINE_IDENTIFIANT) ? mail.slice(0, -DOMAINE_IDENTIFIANT.length - 1) : mail);
         if (publique && (!role || !permis(role))) { this.anonyme = true; this.role = null; }
         else if (!role || !permis(role)) {
           racine.innerHTML = `<div class="card login"><h1>Accès refusé</h1><p class="muted">Votre compte n'a pas accès à cette page (${esc(ROLES[role] || "aucun rôle")}). Demandez à la régie.</p><button class="btn" id="lo2">Changer de compte</button></div>`;
           $("#lo2").onclick = async () => { await this.sb.auth.signOut(); location.reload(); };
+          window.Nav?.maj(role, true, this.compte);
           return false;
         }
       }
+      // Barre latérale : Statistiques selon le rôle, Déconnexion si connecté.
+      if (DEMO) window.Nav?.maj(this.role, false);
+      else { try { if (this.anonyme) { localStorage.removeItem("equipe-role"); localStorage.removeItem("equipe-compte"); } else { localStorage.setItem("equipe-role", this.role); localStorage.setItem("equipe-compte", this.compte || ""); } } catch (e) { /* ignoré */ } window.Nav?.maj(this.anonyme ? null : this.role, !!this._uid, this.compte); }
       this.surveillerVersion();
       if (son === "suivi" || son === "regie") this.rattrapagePaiements();
       racine.innerHTML = this.barreHtml(titre) + `<div id="contenu"></div>`;

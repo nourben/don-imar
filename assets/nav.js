@@ -15,13 +15,15 @@
     { k: "don", href: "index.html", t: "Faire un don" },
     { k: "promesse", href: "index.html?promesse", t: "Promesse de don" },
     { grp: "Équipe" },
-    { k: "suivi", href: "suivi.html", t: "Suivi des dons", lock: true },
     { k: "ecran", href: "ecran.html", t: "Grand écran", lock: false },
+    { k: "suivi", href: "suivi.html", t: "Suivi des dons", lock: true },
     { k: "regie", href: "regie.html", t: "Régie", lock: true },
-    { k: "stats", href: "stats.html", t: "Statistiques", lock: true },
     { k: "admin", href: "admin.html", t: "Admin", lock: true },
     { k: "guide", href: "guide.html", t: "Guide d'utilisation", lock: true },
   ];
+  // En bas de la barre : Statistiques (responsable, régie, admin connectés) puis Déconnexion (si connecté).
+  const STATS = { k: "stats", href: "stats.html", t: "Statistiques", lock: true };
+  const ROLES_STATS = ["responsable", "regie", "admin"];
   const courante = document.body.dataset.page ||
     (/[?&]promesse\b/.test(location.search) ? "promesse" : "don");
 
@@ -30,11 +32,13 @@
   const equipeVisible = /(^|\.)github\.io$/.test(location.hostname) || /^(localhost|127\.0\.0\.1|)$/.test(location.hostname);
   if (!equipeVisible && ["don", "promesse", "ecran"].includes(courante)) return;
 
+  function lien(p) { return `<a href="${p.href}" class="k-${p.k}"${p.k === courante ? ' aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true">${ic[p.k]}</svg>${p.t}${p.lock ? '<span class="lock" title="Accès réservé">🔒</span>' : ""}</a>`; }
   const nav = document.createElement("nav");
   nav.className = "side"; nav.id = "side"; nav.setAttribute("aria-label", "Pages du site");
   nav.innerHTML = `<div class="brand"><img src="logo.png" alt="IMAR-ONG"><span>Soirée de solidarité Gaza</span></div>` +
     PAGES.map(p => p.grp ? `<div class="grp">${p.grp}</div>` :
-      `<a href="${p.href}" class="k-${p.k}"${p.k === courante ? ' aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true">${ic[p.k]}</svg>${p.t}${p.lock ? '<span class="lock" title="Accès réservé">🔒</span>' : ""}</a>`).join("");
+      lien(p)).join("") +
+    `<div class="bas"><span id="navStats" hidden>${lien(STATS)}</span><div class="compte" id="navCompte" hidden><span class="qui" id="navQui"></span><button type="button" class="deco" id="navDeco"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Déconnexion</button></div></div>`;
   const burger = document.createElement("button");
   burger.className = "burger"; burger.type = "button";
   burger.setAttribute("aria-label", "Ouvrir le menu"); burger.setAttribute("aria-controls", "side"); burger.setAttribute("aria-expanded", "false");
@@ -45,5 +49,22 @@
   scrim.addEventListener("click", () => toggle(false));
   document.addEventListener("keydown", e => { if (e.key === "Escape" && document.body.classList.contains("side-open")) toggle(false); });
   document.body.prepend(nav, burger, scrim);
+  // Connecté ? Le rôle est mémorisé par les pages équipe (equipe.js) ; la session Supabase est dans le stockage du navigateur.
+  const session = () => { try { return Object.keys(localStorage).some((k) => /^sb-.*-auth-token$/.test(k)); } catch (e) { return false; } };
+  // compte : nom du compte, sinon identifiant / e-mail (affiché à côté de « Déconnexion »).
+  function maj(role, connecte, compte) {
+    nav.querySelector("#navStats").hidden = !ROLES_STATS.includes(role);
+    nav.querySelector("#navCompte").hidden = !connecte;
+    const q = nav.querySelector("#navQui"); q.textContent = compte || ""; q.title = compte || ""; q.hidden = !compte;
+  }
+  nav.querySelector("#navDeco").onclick = async () => {
+    try { if (window.Equipe?.sb) await window.Equipe.sb.auth.signOut(); } catch (e) { /* on nettoie quand même */ }
+    try { Object.keys(localStorage).filter((k) => /^sb-.*-auth-token$/.test(k)).forEach((k) => localStorage.removeItem(k)); localStorage.removeItem("equipe-role"); localStorage.removeItem("equipe-compte"); } catch (e) { /* ignoré */ }
+    location.reload();
+  };
+  const memo = (() => { try { return localStorage.getItem("equipe-role"); } catch (e) { return null; } })();
+  const memoCompte = (() => { try { return localStorage.getItem("equipe-compte"); } catch (e) { return null; } })();
+  maj(session() ? memo : null, session(), session() ? memoCompte : "");
+  window.Nav = { maj };
   document.body.classList.add("has-side");
 })();

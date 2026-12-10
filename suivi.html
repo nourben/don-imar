@@ -17,6 +17,13 @@
 .filters input{max-width:280px}
 .filters select{width:auto}
 .filters .brk{flex-basis:100%;height:0}
+.opts{flex-basis:100%;background:#fff;border:1.5px solid var(--line);border-radius:14px}
+.opts>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;min-height:44px}
+.opts>summary::-webkit-details-marker{display:none}
+.opts>summary::after{content:"";margin-left:auto;width:9px;height:9px;border-right:2.5px solid var(--mute);border-bottom:2.5px solid var(--mute);transform:rotate(45deg);transition:transform .2s}
+.opts:not([open])>summary::after{transform:rotate(-45deg)}
+.opts .ot{font:700 14px Inter,sans-serif}.opts .or{font-size:12.5px;color:var(--mute)}
+.optsc{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:0 14px 12px}
 .mest{margin:0 0 12px;padding:10px 14px;border-radius:12px;background:var(--soft);color:var(--blue);font-size:14px}.mest.vide{background:var(--warnbg);color:var(--warn)}
 .plat .ph{display:flex;align-items:center;gap:10px;margin:0;padding:12px 16px;background:#fafbfd;border-bottom:1px solid var(--line);font:800 18px Outfit,sans-serif}
 .plat .ph small{font:600 13px Inter,sans-serif;color:var(--mute);margin-left:auto}
@@ -170,15 +177,18 @@ body:has(.alertes:not(:empty)) .toasts{bottom:calc(16px + min(33vh, var(--hA, 0p
         <div class="seg" id="vue">${Object.entries(VUES).map(([k, [t]]) => `<button data-v="${k}" aria-pressed="${k === f.vue}">${t} <b data-n="${k}"></b></button>`).join("")}</div>
         <select id="moyen" aria-label="Moyen de paiement"><option value="">Tous les moyens</option><option value="especes">Espèces</option><option value="cheque">Chèque</option><option value="virement">Virement</option><option value="carte">Carte</option><option value="promesse">Promesses</option></select>
         <input id="q" type="search" placeholder="Nom, référence, téléphone…" aria-label="Rechercher">
-        <div class="brk"></div><button class="btn" id="toutOuv" type="button">Tout ouvrir</button><button class="btn" id="toutRed" type="button">Tout réduire</button>
-        <label class="fant" title="Dons payés par carte en ligne dont le paiement n'est pas encore validé par Mollie"><input type="checkbox" id="fantomes"> ⏳ Paiements en ligne en attente</label>
-        <button class="btn tri" id="triMt" type="button" aria-pressed="false" title="Classer les tables de la plus grosse à la plus petite (total des dons affichés)">↓ Classer les tables par montant</button>
+        <details class="opts" id="opts"><summary><span class="ot">⚙️ Options d'affichage</span><span class="or" id="optsRes"></span></summary>
+          <div class="optsc"><button class="btn" id="toutOuv" type="button">Tout ouvrir</button><button class="btn" id="toutRed" type="button">Tout réduire</button>
+          <label class="fant" title="Dons payés par carte en ligne dont le paiement n'est pas encore validé par Mollie"><input type="checkbox" id="fantomes"> ⏳ Paiements en ligne en attente</label>
+          <button class="btn tri" id="triMt" type="button" aria-pressed="false" title="Classer les tables de la plus grosse à la plus petite (total des dons affichés)">↓ Classer les tables par montant</button></div></details>
         <div class="sum" id="sum"></div></div><div id="mesT" class="mest" hidden></div><div id="liste"></div>`;
       if (peutValider()) E.surveillerPaiement(c.querySelector("#alertePay"));   // responsables, régie, admin
       c.querySelector("#triMt").onclick = () => { parMontant = !parMontant; localStorage.setItem("suivi-tri-montant", parMontant ? "1" : ""); rendu(); };
       c.querySelector("#toutOuv").onclick = () => { ouvertes = null; memo(); rendu(); };
       c.querySelector("#toutRed").onclick = () => { ouvertes = []; memo(); rendu(); };
       c.querySelector("#vue").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; f.vue = b.dataset.v; c.querySelectorAll("#vue button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); rendu(); };
+      const op = c.querySelector("#opts"); op.open = localStorage.getItem("suivi-options") === "1";
+      op.addEventListener("toggle", () => localStorage.setItem("suivi-options", op.open ? "1" : ""));
       c.querySelector("#fantomes").onchange = (e) => { fantomes = e.target.checked; localStorage.setItem("suivi-fantomes", fantomes ? "1" : "0"); rendu(); };
       c.querySelector("#moyen").onchange = (e) => { f.moyen = e.target.value; rendu(); };
       c.querySelector("#q").oninput = (e) => { f.q = e.target.value; rendu(); };
@@ -196,6 +206,7 @@ body:has(.alertes:not(:empty)) .toasts{bottom:calc(16px + min(33vh, var(--hA, 0p
     const enCours = visibles().filter((d) => aTraiter(d) || d.statut === "valide_benevole");
     const vieux = visibles().filter((d) => enAttente(d) && Date.now() - new Date(d.cree_le) > 15 * 6e4);
     document.getElementById("fantomes").checked = fantomes;
+    document.getElementById("optsRes").textContent = [parMontant ? "tables classées par montant" : "tables par numéro", fantomes ? "paiements en attente affichés" : "paiements en attente masqués"].join(" · ");
     document.getElementById("sum").innerHTML = `<span class="pill">${eur(enCours.reduce((a, d) => a + +d.montant_eur, 0))} en cours de traitement</span>` +
       (vieux.length ? ` <span class="pill alerte" title="Paiements en ligne toujours pas validés par Mollie">⚠️ ${vieux.length} paiement${vieux.length > 1 ? "s" : ""} en ligne en attente depuis plus de 15 min</span>` : "");
     const mt = document.getElementById("mesT"); mt.hidden = !restreint();
