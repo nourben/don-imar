@@ -327,7 +327,7 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 <script src="assets/stats.js"></script>
 <script src="assets/dateheure.js"></script>
 <script>
-const APP_VERSION="20261210035240";
+const APP_VERSION="20261210041914";
 {
 const TYPES={
  perso:{rate:.66,label:"Particulier",sub:"Grâce à la réduction d'impôt de 66 %, votre don vous coûte trois fois moins.",
@@ -512,7 +512,7 @@ async function submit(e){
    // Paiement en ligne indisponible (Mollie pas prêt, coupé dans l'admin, réseau…) : rien n'est enregistré.
    // On grise le paiement en ligne et le donateur choisit : terminal, autre moyen de paiement, ou pas de don.
    window.Stats&&(Stats.etape("en_ligne_indisponible"),Stats.erreur("Paiement en ligne indisponible"+(r&&r.indisponible?"":" (pas de réponse)"),{genre:"paiement"}));
-   KO_JUSQU=Date.now()+3*6e4;st.mode=null;choixCarte(name,contact);return;
+   st.mode=null;choixCarte(name,contact,true);return;
   }
   try{ref=ref||await envoyer(d)}
   catch(err){window.Stats&&Stats.erreur("Don non enregistré : "+err.message,{genre:"envoi"});$("sendErr").textContent="Votre don n'a pas pu être enregistré : "+err.message+". Vérifiez le formulaire ou appelez un bénévole.";$("sendErr").classList.add("on");$("sendErr").scrollIntoView({behavior:"smooth",block:"center"});return}
@@ -552,9 +552,10 @@ async function submit(e){
  openOv(ov);
 }
 // Fenêtre « Comment souhaitez-vous payer ? » : récapitulatif + en ligne (Mollie) ou terminal.
-let KO_JUSQU=0; // paiement en ligne indisponible : grisé pendant 3 minutes sur cet appareil
-function choixCarte(name,contact){window.Stats&&Stats.etape("choix_paiement");
- const ko=Date.now()<KO_JUSQU;$("cEnLigne").disabled=ko;$("cIndispo").hidden=!ko;$("cKo").hidden=!ko;$("cRetour").hidden=ko;$("testBan").hidden=ko||MODE_PAIEMENT!=="test";const ov=$("payOv"),dl=$("c2recap");dl.textContent="";$("simu").hidden=true;
+// ko = la tentative en ligne vient d'échouer : le bouton est grisé dans CETTE fenêtre seulement.
+// En la quittant puis en revalidant, le paiement en ligne est de nouveau proposé (autant d'essais qu'on veut).
+function choixCarte(name,contact,ko=false){window.Stats&&Stats.etape("choix_paiement");
+ $("cEnLigne").disabled=ko;$("cIndispo").hidden=!ko;$("cKo").hidden=!ko;$("cRetour").hidden=ko;$("testBan").hidden=ko||MODE_PAIEMENT!=="test";const ov=$("payOv"),dl=$("c2recap");dl.textContent="";$("simu").hidden=true;
  [["Montant",eur(st.amount)],["Donateur",isOrg()?`${name} (${T().label})`:contact],["Table",String(st.table)],["E-mail",$("mail").value.trim()]].forEach(([k,v])=>{const dt=document.createElement("dt");dt.textContent=k;const dd=document.createElement("dd");dd.textContent=v;dl.append(dt,dd)});
  openOv(ov);go(2)}
 $("cEnLigne").addEventListener("click",()=>{st.mode="enligne";window.Stats&&Stats.etape("en_ligne");closeOvSilencieux();submit()});
@@ -636,8 +637,8 @@ async function retourPaiement(){
 }
 $("reessayer").addEventListener("click",async()=>{const ctx=lirePaiement();if(!ctx)return;window.Stats&&Stats.etape("reessai");$("s3t").textContent="Préparation du paiement sécurisé…";go(3);
  const r=await appelDon(ctx.d).catch(()=>null);if(r&&r.pay_url){allerPayer(r.pay_url);return}if(r&&r.deja_paye){merciEnLigne(r.reference,ctx);return}
- KO_JUSQU=Date.now()+3*6e4;etatS5("echec","Le paiement en ligne est indisponible pour le moment : votre don n'a pas été enregistré. Vous pouvez payer sur le terminal d'un bénévole, choisir un autre moyen de paiement, ou ne pas faire de don.");$("reessayer").hidden=true});
-$("autreMoyen").addEventListener("click",()=>{const ctx=lirePaiement();if(!ctx)return;localStorage.removeItem(PCLE);closeOvSilencieux();restaurer(ctx.d);KO_JUSQU=Date.now()+3*6e4;autreMoyen()});
+ etatS5("echec","Le paiement en ligne est indisponible pour le moment : votre don n'a pas été enregistré. Vous pouvez réessayer, payer sur le terminal d'un bénévole, choisir un autre moyen de paiement, ou ne pas faire de don.")});
+$("autreMoyen").addEventListener("click",()=>{const ctx=lirePaiement();if(!ctx)return;localStorage.removeItem(PCLE);closeOvSilencieux();restaurer(ctx.d);autreMoyen()});
 $("pasDeDon").addEventListener("click",()=>{window.Stats&&Stats.etape("abandon_volontaire");localStorage.removeItem(PCLE);closeOv($("payOv"),true)});
 $("auTerminal").addEventListener("click",async()=>{const ctx=lirePaiement();if(!ctx)return;window.Stats&&Stats.etape("terminal_apres_echec");$("auTerminal").disabled=true;
  try{await appel("passer_au_terminal",{p_client_id:ctx.d.client_id})}catch(e){}
