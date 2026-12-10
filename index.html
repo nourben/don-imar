@@ -272,10 +272,8 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 <dl class="recap" id="c2recap"></dl>
 <p class="indispo" id="cIndispo" hidden role="alert"><b>Le paiement en ligne est indisponible pour le moment.</b> Votre don n'a pas été enregistré. Vous pouvez payer sur le terminal d'un bénévole ou choisir un autre moyen de paiement.</p>
 <button class="choix" type="button" id="cEnLigne"><span class="ch-t"><b>Payer en ligne maintenant</b><small>Page de paiement sécurisée (Mollie)</small></span>
-<span class="badges" aria-label="Carte bancaire, PayPal, Apple Pay, Google Pay">
+<span class="badges" aria-label="Carte bancaire, Google Pay">
 <span class="bdg b-cb"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2 10h20" stroke="currentColor" stroke-width="2"/></svg>Carte</span>
-<span class="bdg b-pp"><i>Pay</i><i>Pal</i></span>
-<span class="bdg b-ap"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M16.4 12.6c0-2.4 2-3.5 2-3.6-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.2-2.8.8-3.5.8-.7 0-1.8-.8-3-.8-1.6 0-3 .9-3.8 2.3-1.6 2.8-.4 6.9 1.2 9.2.8 1.1 1.7 2.3 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7c1.3 0 2.1-1.1 2.8-2.3.9-1.3 1.3-2.6 1.3-2.6s-2.5-1-2.5-3.5zM14.1 5.6c.6-.8 1.1-1.8 1-2.9-.9 0-2.1.6-2.7 1.4-.6.7-1.1 1.8-1 2.8 1 .1 2.1-.5 2.7-1.3z"/></svg>Pay</span>
 <span class="bdg b-gp"><b><i style="color:#4285f4">G</i></b>Pay</span>
 </span></button>
 <button class="choix" type="button" id="cTerminal"><span class="ch-t"><b>Payer sur le terminal d'un bénévole</b><small>Un bénévole vient à votre table avec un terminal de paiement</small></span>
@@ -332,7 +330,7 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 <script src="assets/stats.js"></script>
 <script src="assets/dateheure.js"></script>
 <script>
-const APP_VERSION="20261210163849";
+const APP_VERSION="20261210165024";
 {
 const TYPES={
  perso:{rate:.66,label:"Particulier",sub:"Grâce à la réduction d'impôt de 66 %, votre don vous coûte trois fois moins.",
@@ -381,9 +379,9 @@ const showReal=()=>T().rate>0&&$("recu").checked;
 
 // Paiement en ligne Mollie : carte bancaire (Apple Pay selon l'appareil) et PayPal, en plus du terminal d'un bénévole.
 const ICARTE='<rect x="2" y="5" width="20" height="14" rx="2.5" stroke="currentColor" stroke-width="2" fill="none"/><path d="M2 10h20" stroke="currentColor" stroke-width="2"/>';
-// Une seule option « Carte bancaire » : à la validation, une fenêtre demande « en ligne » (Mollie : carte, PayPal, Apple Pay, Google Pay) ou « terminal ».
+// Une seule option « Carte bancaire » : à la validation, une fenêtre demande « en ligne » (Mollie ; seule la carte est mise en avant, la page Mollie propose aussi PayPal / Apple Pay) ou « terminal ».
 const CARTE={off:{s:"Sur le terminal d'un bénévole",h:"Après validation, un bénévole vient à votre table avec un terminal de paiement."},
- on:{s:"En ligne ou sur le terminal d'un bénévole",h:"Après validation, vous choisissez : payer en ligne (carte bancaire, PayPal, Apple Pay, Google Pay) ou sur le terminal d'un bénévole."}};
+ on:{s:"En ligne ou sur le terminal d'un bénévole",h:"Après validation, vous choisissez : payer en ligne par carte bancaire ou sur le terminal d'un bénévole."}};
 function appliquerPaiement(){Object.assign(PAYS.find(x=>x.k==="carte"),CARTE[EN_LIGNE?"on":"off"]);
  $("pays").innerHTML=PAYS.map(p=>`<button type="button" class="pay" data-k="${p.k}" aria-pressed="${p.k===st.pay}"><svg viewBox="0 0 24 24">${p.i}</svg><div><b>${p.t}</b><span>${p.s}</span></div></button>`).join("");
  $("testBan").hidden=MODE_PAIEMENT!=="test";if(!EN_LIGNE)st.mode=null}
