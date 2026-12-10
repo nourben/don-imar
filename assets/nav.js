@@ -19,9 +19,9 @@
     { k: "suivi", href: "suivi.html", t: "Suivi des dons", lock: true },
     { k: "regie", href: "regie.html", t: "Régie", lock: true },
     { k: "admin", href: "admin.html", t: "Admin", lock: true },
-    { k: "guide", href: "guide.html", t: "Guide d'utilisation", lock: true },
   ];
-  // En bas de la barre : Statistiques (responsable, régie, admin connectés) puis Déconnexion (si connecté).
+  // En bas de la barre : Guide, Statistiques (responsable, régie, admin connectés) puis Déconnexion (si connecté).
+  const GUIDE = { k: "guide", href: "guide.html", t: "Guide d'utilisation", lock: true };
   const STATS = { k: "stats", href: "stats.html", t: "Statistiques", lock: true };
   const ROLES_STATS = ["responsable", "regie", "admin"];
   const courante = document.body.dataset.page ||
@@ -38,7 +38,7 @@
   nav.innerHTML = `<div class="brand"><img src="logo.png" alt="IMAR-ONG"><span>Soirée de solidarité Gaza</span></div>` +
     PAGES.map(p => p.grp ? `<div class="grp">${p.grp}</div>` :
       lien(p)).join("") +
-    `<div class="bas"><span id="navStats" hidden>${lien(STATS)}</span><div class="compte" id="navCompte" hidden><span class="qui" id="navQui"></span><button type="button" class="deco" id="navDeco"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Déconnexion</button></div></div>`;
+    `<div class="bas">${lien(GUIDE)}<span id="navStats" hidden>${lien(STATS)}</span><div class="compte" id="navCompte" hidden><span class="qui" id="navQui"></span><button type="button" class="deco" id="navDeco"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Déconnexion</button></div></div>`;
   const burger = document.createElement("button");
   burger.className = "burger"; burger.type = "button";
   burger.setAttribute("aria-label", "Ouvrir le menu"); burger.setAttribute("aria-controls", "side"); burger.setAttribute("aria-expanded", "false");
