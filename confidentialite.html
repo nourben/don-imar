@@ -76,6 +76,15 @@ ul{padding-left:20px}li{margin:4px 0}
 <p>Pour fonctionner, le site garde quelques informations techniques dans votre navigateur (stockage local, pas de cookie) : un don en attente d'envoi si la connexion est coupée (effacé dès qu'il est envoyé), le don d'un paiement en ligne en cours (pour afficher le résultat au retour de Mollie et permettre de réessayer sans tout ressaisir, effacé ensuite), quelques réglages du formulaire (nombre et noms des tables) et l'identifiant anonyme de mesure d'audience. Pour les membres de l'équipe uniquement : la session de connexion, le nom du compte et les préférences d'affichage. Vous pouvez tout effacer depuis les réglages de votre navigateur. <span class="todo">À mettre à jour si un outil anti-robots (par exemple Cloudflare Turnstile) est ajouté.</span></p>
 </div></main>
 <footer class="foot"><nav><a href="index.html">Faire un don</a><a href="mentions-legales.html">Mentions légales</a><a href="confidentialite.html" aria-current="page">Confidentialité</a></nav></footer>
+<script>
+// Venu de la page promesse (?promesse) : retour et 1er lien du pied de page vers la promesse, et on garde ?promesse entre les pages légales.
+if (/[?&]promesse\b/.test(location.search)) {
+  document.querySelectorAll('.top a[href="index.html"], .foot a[href="index.html"]').forEach((a) => { a.href = "index.html?promesse"; });
+  const r = document.querySelector(".top a"); if (r) r.textContent = "← Retour au formulaire de promesse";
+  const f = document.querySelector(".foot nav a"); if (f) f.textContent = "Faire une promesse de don";
+  document.querySelectorAll('main a[href="mentions-legales.html"], main a[href="confidentialite.html"], .foot a[href="mentions-legales.html"], .foot a[href="confidentialite.html"]').forEach((a) => { a.href = a.getAttribute("href") + "?promesse"; });
+}
+</script>
 <script src="assets/config.js"></script>
 <script src="assets/stats.js"></script>
 </body>

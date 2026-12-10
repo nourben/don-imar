@@ -328,7 +328,7 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 <script src="assets/stats.js"></script>
 <script src="assets/dateheure.js"></script>
 <script>
-const APP_VERSION="20261210050914";
+const APP_VERSION="20261210051449";
 {
 const TYPES={
  perso:{rate:.66,label:"Particulier",sub:"Grâce à la réduction d'impôt de 66 %, votre don vous coûte trois fois moins.",
@@ -364,7 +364,10 @@ let BASE=!!(CFG.SUPABASE_URL&&CFG.SUPABASE_ANON_KEY); // sans base (ou mode dém
 let EN_LIGNE=false,MODE_PAIEMENT="test";
 try{const r=BASE?JSON.parse(localStorage.getItem("paiement")||"{}"):(JSON.parse(localStorage.getItem("demo-db")||"{}").db||{}).reglages||{};EN_LIGNE=!!(r.paiement_en_ligne);MODE_PAIEMENT=r.paiement_mode==="live"?"live":"test"}catch(e){}
 const PROM=/[?&]promesse\b/.test(location.search); // index.html?promesse : page des promesses de don
-if(PROM){const f=document.getElementById("footDon");f.href="index.html?promesse";f.textContent="Promesse de don"} // pied de page de la page promesse : 1er lien = la promesse (page en cours)
+// Page promesse : 1er lien du pied de page = la promesse (page en cours), et les pages légales sont ouvertes avec ?promesse
+// pour que leur lien « Retour » et leur pied de page ramènent à la promesse.
+if(PROM){const f=document.getElementById("footDon");f.href="index.html?promesse";f.textContent="Faire une promesse de don";
+ document.querySelectorAll('main a[href="mentions-legales.html"],main a[href="confidentialite.html"],.foot a[href="mentions-legales.html"],.foot a[href="confidentialite.html"]').forEach(a=>a.href=a.getAttribute("href")+"?promesse");document.querySelectorAll('.nlmention a').forEach(a=>a.href=a.getAttribute("href").replace("#","?promesse#"))}
 const today=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 const frDate=v=>new Date(v+"T12:00:00").toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
 const st={amount:0,pay:null,type:"perso",table:null};
