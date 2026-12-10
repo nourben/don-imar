@@ -293,6 +293,12 @@
       let affectations = [];
       if (DEMO) { dons = this._demo.db.dons.map((d) => ({ ...d })); reglages = { ...this._demo.db.reglages }; affectations = (this._demo.db.affectations || []).map((a) => ({ ...a }));
         this._uid = ((this._demo.db.comptes || []).find((c) => c.role === this.role) || {}).user_id || null; }   // démo : le compte fictif du rôle choisi
+      else if (this.anonyme) {
+        // Page publique sans compte : aucune donnée personnelle, seulement les réglages utiles à l'affichage.
+        const { data: k, error } = await this.sb.rpc("camembert");
+        if (error || !k) { this.statut("off"); return; }
+        dons = []; reglages = { objectif_eur: k.objectif, mode_promesses: k.mode_promesses, son_ecran: k.son_ecran !== false };
+      }
       else {
         const [a, b, c] = await Promise.all([this.sb.from("dons").select("*").order("cree_le"), this.sb.from("reglages").select("*").single(), this.sb.from("affectations").select("table_num, user_id")]);
         if (a.error || b.error) { this.statut("off"); return; }
@@ -313,10 +319,10 @@
     barreHtml(titre) {
       return `<div class="bar"><h1>${esc(titre)}</h1><span class="pill" id="livePill"><i></i>Connexion…</span>` +
         (DEMO ? (SANS_BASE ? "" : `<span class="pill demo" title="Activé depuis la page admin">Démo : données fictives</span>`) + `<label class="pill demo">Rôle démo <select id="demoRole" style="min-height:0;height:auto;padding:2px 6px;width:auto;border:0;background:transparent;font:inherit;color:inherit;-webkit-appearance:menulist;appearance:auto">${Object.entries(ROLES).filter(([k]) => this._roles.includes(k) || k === "admin").map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label>`
-              : `<span class="pill" title="Connecté">${esc(this.nom || "")} · ${esc(ROLES[this.role] || "")}</span>`) +
+              : this.anonyme ? "" : `<span class="pill" title="Connecté">${esc(this.nom || "")} · ${esc(ROLES[this.role] || "")}</span>`) +
         (this._rafraichir ? `<button class="btn icone" type="button" id="refreshBtn" title="Rafraîchir" aria-label="Rafraîchir les données"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>` : "") +
         `<button class="btn" type="button" id="sonBtn" aria-pressed="true"></button>` +
-        (DEMO ? "" : `<button class="btn" type="button" id="logoutBtn">Déconnexion</button>`) + `</div>`;
+        (DEMO || this.anonyme ? "" : `<button class="btn" type="button" id="logoutBtn">Déconnexion</button>`) + `</div>`;
     },
     brancherBarre() {
       majBoutonSon();
@@ -325,7 +331,7 @@
         try { if (DEMO) this._demo.charger(); await this.recharger(); toast("Données à jour"); } finally { setTimeout(() => { rb.classList.remove("tourne"); rb.disabled = false; }, 500); } };
       $("#sonBtn").onclick = () => { if (Son.actif && !Son.pret()) { Son.debloquer(); setTimeout(() => Son.jouer(), 60); } else { Son.actif = !Son.actif; Son.memoriser(); Son.debloquer(); if (Son.actif) setTimeout(() => Son.jouer(), 60); } majBoutonSon(); };
       if (DEMO) { const s = $("#demoRole"); s.value = this.role; s.onchange = () => { this.role = s.value; localStorage.setItem("demo-role", s.value); this._rendu?.({ nouveaux: [], role: true }); }; }
-      else $("#logoutBtn").onclick = async () => { await this.sb.auth.signOut(); location.reload(); };
+      else if ($("#logoutBtn")) $("#logoutBtn").onclick = async () => { await this.sb.auth.signOut(); location.reload(); };
     },
     async connexion(racine) {
       return new Promise((resolve) => {
@@ -374,7 +380,8 @@
       };
       setTimeout(appeler, 5000); this._rTimer = setInterval(appeler, 60000);
     },
-    async demarrer({ titre, roles, racine, rendu, son = "suivi", alerte = true, vraieBase = false, rafraichir = false }) {
+    // publique : page lisible sans connexion (grand écran) ; sans compte, seuls les chiffres agrégés sont lus (fonction camembert).
+    async demarrer({ titre, roles, racine, rendu, son = "suivi", alerte = true, vraieBase = false, rafraichir = false, publique = false }) {
       this._rendu = rendu; this._rafraichir = rafraichir; this._roles = roles; this._alerte = alerte; Son.regler(son);
       if (!SANS_BASE) {
         this.sb = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY);
@@ -389,11 +396,12 @@
         this.nom = "Démo";
       } else {
         let { data: { session } } = await this.sb.auth.getSession();
-        if (!session) { await this.connexion(racine); }
-        const [{ data: role }, { data: prof }] = await Promise.all([this.sb.rpc("mon_role"), this.sb.from("profils").select("nom").maybeSingle()]);
+        if (!session && !publique) { await this.connexion(racine); }
+        const [{ data: role }, { data: prof }] = session || !publique ? await Promise.all([this.sb.rpc("mon_role"), this.sb.from("profils").select("nom").maybeSingle()]) : [{ data: null }, { data: null }];
         this.role = role; this.nom = prof?.nom || "";
         this._uid = (await this.sb.auth.getSession()).data.session?.user?.id || null;
-        if (!role || !permis(role)) {
+        if (publique && (!role || !permis(role))) { this.anonyme = true; this.role = null; }
+        else if (!role || !permis(role)) {
           racine.innerHTML = `<div class="card login"><h1>Accès refusé</h1><p class="muted">Votre compte n'a pas accès à cette page (${esc(ROLES[role] || "aucun rôle")}). Demandez à la régie.</p><button class="btn" id="lo2">Changer de compte</button></div>`;
           $("#lo2").onclick = async () => { await this.sb.auth.signOut(); location.reload(); };
           return false;

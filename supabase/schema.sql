@@ -550,6 +550,7 @@ language sql stable security definer set search_path = public as $$
   select jsonb_build_object(
     'objectif',        r.objectif_eur,
     'mode_promesses',  r.mode_promesses,
+    'son_ecran',       r.son_ecran,                                        -- le grand écran public (sans compte) sait s'il doit jouer la fanfare
     'dons_total',      coalesce(sum(d.montant_eur) filter (where d.nature = 'don'), 0),
     'dons_nb',         count(*) filter (where d.nature = 'don'),
     'promesses_total', case when r.mode_promesses then coalesce(sum(d.montant_eur) filter (where d.nature = 'promesse'), 0) else 0 end,
@@ -562,7 +563,7 @@ language sql stable security definer set search_path = public as $$
   left join dons d on d.statut <> 'annule' and (
        (d.nature = 'don' and d.statut = 'affiche')                          -- dons passés en affichage par la régie
     or (d.nature = 'promesse' and r.mode_promesses))                       -- promesses : toutes, si le mode est actif
-  group by r.objectif_eur, r.mode_promesses
+  group by r.objectif_eur, r.mode_promesses, r.son_ecran
 $$;
 revoke all on function public.camembert() from public;
 grant execute on function public.camembert() to anon, authenticated;

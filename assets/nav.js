@@ -14,7 +14,7 @@
     { k: "promesse", href: "index.html?promesse", t: "Promesse de don" },
     { grp: "Équipe" },
     { k: "suivi", href: "suivi.html", t: "Suivi des dons", lock: true },
-    { k: "ecran", href: "ecran.html", t: "Grand écran", lock: true },
+    { k: "ecran", href: "ecran.html", t: "Grand écran", lock: false },
     { k: "regie", href: "regie.html", t: "Régie", lock: true },
     { k: "admin", href: "admin.html", t: "Admin", lock: true },
   ];
