@@ -607,7 +607,7 @@ begin
   if p_confirmation is distinct from 'REMETTRE A ZERO' then
     raise exception 'Phrase de confirmation incorrecte' using errcode = '22023';
   end if;
-  if (select gala_demarre from reglages limit 1) then raise exception 'Remise à zéro verrouillée : le gala est démarré' using errcode = '42501'; end if;
+  if (select gala_demarre from reglages limit 1) then raise exception 'Remise à zéro verrouillée : mode de sécurité du gala actif' using errcode = '42501'; end if;
   return _vider_dons(v_qui);
 end $$;
 
@@ -720,7 +720,7 @@ create or replace function public.admin_mode_demo(p_oui boolean) returns void
 language plpgsql security definer set search_path = public as $$
 declare v_qui text := _exiger(array['admin']);
 begin
-  if p_oui and (select gala_demarre from reglages limit 1) then raise exception 'Mode démo verrouillé : le gala est démarré' using errcode = '42501'; end if;
+  if p_oui and (select gala_demarre from reglages limit 1) then raise exception 'Mode démo verrouillé : mode de sécurité du gala actif' using errcode = '42501'; end if;
   update reglages set mode_demo = p_oui where id;
   insert into historique (qui, action, apres) values (v_qui, 'mode_demo', jsonb_build_object('actif', p_oui));
 end $$;
@@ -736,25 +736,24 @@ declare v_qui text := _exiger(array['admin']); v_mode text := nullif(p->>'mode',
 begin
   if mon_role() <> 'admin' then raise exception 'Accès refusé' using errcode = '42501'; end if;
   if v_mode is not null and v_mode not in ('test','live') then raise exception 'Mode invalide' using errcode = '22023'; end if;
-  if v_mode = 'test' and (select gala_demarre from reglages limit 1) then raise exception 'Mode test verrouillé : le gala est démarré (paiement réel obligatoire)' using errcode = '42501'; end if;
+  if v_mode = 'test' and (select gala_demarre from reglages limit 1) then raise exception 'Mode test verrouillé : mode de sécurité du gala actif (paiement réel obligatoire)' using errcode = '42501'; end if;
   update reglages set paiement_en_ligne = coalesce((p->>'actif')::boolean, paiement_en_ligne),
                       paiement_mode = coalesce(v_mode, paiement_mode) where id;
   insert into historique (qui, action, apres) values (v_qui, 'paiement_en_ligne', p);
 end $$;
 
--- Démarrer le gala : paiement en mode réel forcé, démo coupée, tous les dons précédents archivés puis effacés.
+-- Mode de sécurité du gala : paiement en mode réel forcé, démo coupée ; verrouille le mode démo, le mode test et la remise à zéro. Les dons ne sont pas touchés.
 create or replace function public.admin_gala(p_oui boolean, p_confirmation text) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare v_qui text := _exiger(array['admin']); v_res jsonb := '{}'::jsonb;
 begin
   if mon_role() <> 'admin' then raise exception 'Accès refusé' using errcode = '42501'; end if;
   if p_oui then
-    if p_confirmation is distinct from 'DEMARRER LE GALA' then raise exception 'Phrase de confirmation incorrecte' using errcode = '22023'; end if;
+    if p_confirmation is distinct from 'ACTIVER LE MODE SECURITE' then raise exception 'Phrase de confirmation incorrecte' using errcode = '22023'; end if;
     if (select gala_demarre from reglages limit 1) then return jsonb_build_object('deja', true); end if;
-    v_res := _vider_dons(v_qui);
     update reglages set gala_demarre = true, gala_demarre_le = now(), paiement_mode = 'live', mode_demo = false where id;
   else
-    if p_confirmation is distinct from 'ARRETER LE GALA' then raise exception 'Phrase de confirmation incorrecte' using errcode = '22023'; end if;
+    if p_confirmation is distinct from 'ARRETER LE MODE SECURITE' then raise exception 'Phrase de confirmation incorrecte' using errcode = '22023'; end if;
     update reglages set gala_demarre = false where id;
   end if;
   insert into historique (qui, action, apres) values (v_qui, case when p_oui then 'gala_demarre' else 'gala_arrete' end, v_res);

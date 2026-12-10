@@ -90,8 +90,8 @@
 (() => {
   const E = Equipe, { esc, eur, dateHeure } = E;
   const PHRASE = "REMETTRE A ZERO";   // identique à reinitialiser_dons() dans supabase/schema.sql
-  const PH_GALA = { on: "DEMARRER LE GALA", off: "ARRETER LE GALA" };   // identiques à admin_gala() dans supabase/schema.sql
-  const VERROU = `<p class="verrou" hidden>🔒 Verrouillé : le gala est démarré</p>`;
+  const PH_GALA = { on: "ACTIVER LE MODE SECURITE", off: "ARRETER LE MODE SECURITE" };   // identiques à admin_gala() dans supabase/schema.sql
+  const VERROU = `<p class="verrou" hidden>🔒 Verrouillé : le mode de sécurité du gala est actif</p>`;
   let csvFait = false;
 
   // Sauvegarde CSV de tous les dons et promesses (point-virgule + BOM : s'ouvre directement dans Excel).
@@ -114,8 +114,8 @@
     c.innerHTML = `<div class="admin">
       <div class="reserve" id="reserve" hidden>Les actions de cette page sont réservées à l'administrateur. Vous pouvez la consulter, mais les boutons ne fonctionneront pas avec votre compte.</div>
       <div class="rubbar"><button class="btn" id="toutOuv" type="button">Tout ouvrir</button><button class="btn" id="toutRed" type="button">Tout réduire</button></div>
-      ${rub("gala", "Gala démarré", `<label class="switch"><input type="checkbox" id="galaSw"><div><b>Le gala a commencé</b><br><span class="muted" style="font-size:13px">À activer au vrai démarrage du gala. Les dons de test sont archivés puis effacés, le paiement en ligne passe en mode réel, le mode démo est coupé. Ensuite le mode démo, le mode test du paiement et la remise à zéro sont verrouillés.</span></div></label>
-        <span class="etatgala" id="galaEtat">Gala pas encore démarré</span>`)}
+      ${rub("gala", "Gala security status", `<label class="switch"><input type="checkbox" id="galaSw"><div><b>Mode de sécurité du gala</b><br><span class="muted" style="font-size:13px">À activer pour démarrer le gala. Ce mode bloque juste certains paramètres (mode démo, mode test du paiement, remise à zéro) et force les paiements réels. Les dons déjà enregistrés ne sont pas touchés. Désactivez-le pour débloquer ces paramètres.</span></div></label>
+        <span class="etatgala" id="galaEtat">Mode de sécurité inactif</span>`)}
       ${rub("paiement", "Paiement en ligne", `<label class="switch"><input type="checkbox" id="payEnLigne"><div><b>Paiement en ligne (Mollie)</b><br><span class="muted" style="font-size:13px">Activé : au moment de payer par carte, le donateur choisit entre payer en ligne (carte, PayPal, Apple Pay, Google Pay) ou sur le terminal d'un bénévole. Désactivé : le formulaire ne parle pas de paiement en ligne, un bénévole vient avec le terminal.</span></div></label>
         <div style="margin-top:14px"><label class="f">Mode des paiements</label>
           <div class="seg" id="payMode" role="group" aria-label="Mode des paiements"><button type="button" data-m="test" aria-pressed="false">🧪 Test (faux paiements)</button><button type="button" data-m="live" aria-pressed="false">💳 Réel</button></div>
@@ -217,7 +217,7 @@
       document.getElementById("pNon").onclick = () => E.Drawer.fermer();
       document.getElementById("pOui").onclick = async () => { E.Drawer.fermer(); await go(); };
     };
-    // Gala démarré : confirmation dans une fenêtre, avec une phrase à recopier.
+    // Mode de sécurité du gala : confirmation dans une fenêtre, avec une phrase à recopier.
     c.querySelector("#galaSw").onchange = (e) => { const on = e.target.checked; e.target.checked = !on; ouvrirGala(on); };
     const sw = c.querySelector("#demoSw");
     sw.onchange = async () => { const on = sw.checked; const r = await E.rpc("admin_mode_demo", { p_oui: on });
@@ -330,18 +330,17 @@
     document.activeElement?.blur?.(); afficherAff();
   }
   function ouvrirGala(on) {
-    const r = E.reglages, phrase = on ? PH_GALA.on : PH_GALA.off, n = E.dons.length;
+    const r = E.reglages, phrase = on ? PH_GALA.on : PH_GALA.off;
     const points = on ? [
-      n ? `<li>Les <b>${n} ligne${n > 1 ? "s" : ""}</b> actuelle${n > 1 ? "s" : ""} (dons et promesses de test) ${n > 1 ? "seront archivées puis effacées" : "sera archivée puis effacée"} : le compteur repart de 0 €.</li>` : `<li>Aucun don enregistré pour l'instant : rien à effacer.</li>`,
-      (r.paiement_mode || "test") === "test" ? `<li>Le paiement en ligne est en <b>mode test</b> : il va être <b>forcé en mode réel</b> (vrais débits).</li>` : `<li>Le paiement en ligne est déjà en mode réel.</li>`,
+      `<li>Ce mode bloque juste certains paramètres : <b>mode démo</b>, <b>mode test du paiement</b> et <b>remise à zéro</b>, jusqu'à ce que vous l'arrêtiez.</li>`,
+      (r.paiement_mode || "test") === "test" ? `<li>Le paiement en ligne est en <b>mode test</b> : il va être <b>forcé en mode réel</b> (vrais débits).</li>` : `<li>Le paiement en ligne est déjà en mode réel et le restera.</li>`,
       r.mode_demo ? `<li>Le <b>mode démo</b> est actif : il va être <b>désactivé</b>.</li>` : "",
-      `<li>Le paiement en ligne reste ${r.paiement_en_ligne ? "activé" : "désactivé"} (modifiable pendant le gala).</li>`,
-      `<li>Verrouillés jusqu'à l'arrêt du gala : mode démo, mode test du paiement, remise à zéro.</li>`].join("")
-      : `<li>Le mode démo, le mode test du paiement et la remise à zéro redeviennent disponibles.</li><li>Les dons ne sont pas effacés, le paiement reste en mode réel.</li>`;
-    E.Drawer.ouvrir(on ? "Démarrer le gala" : "Arrêter le mode gala", `<div class="cf ${on ? "danger" : ""}"><b>${on ? "⚠️ Vous démarrez réellement le gala" : "Vous quittez le mode gala"}</b><ul style="margin:4px 0 0;padding-left:18px;display:grid;gap:4px">${points}</ul></div>
+      `<li>Le paiement en ligne reste ${r.paiement_en_ligne ? "activé" : "désactivé"} (modifiable à tout moment).</li>`].join("")
+      : `<li>Le mode démo, le mode test du paiement et la remise à zéro redeviennent modifiables.</li><li>Le paiement reste en mode réel tant que vous ne le changez pas.</li>`;
+    E.Drawer.ouvrir(on ? "Activer le mode de sécurité du gala" : "Arrêter le mode de sécurité du gala", `<div class="cf ${on ? "danger" : ""}"><b>${on ? "⚠️ Vous démarrez le gala" : "Vous arrêtez le mode de sécurité"}</b><ul style="margin:4px 0 0;padding-left:18px;display:grid;gap:4px">${points}</ul></div>
       <p style="margin-top:14px">Pour confirmer que vous avez bien compris, tapez <span class="phrase">${phrase}</span> :</p>
       <input id="galaPhrase" autocomplete="off" spellcheck="false" autocapitalize="characters" aria-label="Phrase de confirmation">`,
-      `<button class="btn ${on ? "rouge" : "ok"}" id="gOui" type="button" disabled>${on ? "Démarrer le gala" : "Arrêter le mode gala"}</button><button class="btn" id="gNon" type="button">Annuler</button>`);
+      `<button class="btn ${on ? "rouge" : "ok"}" id="gOui" type="button" disabled>${on ? "Activer le mode de sécurité" : "Arrêter le mode de sécurité"}</button><button class="btn" id="gNon" type="button">Annuler</button>`);
     const inp = document.getElementById("galaPhrase"), oui = document.getElementById("gOui");
     inp.oninput = () => { oui.disabled = inp.value.trim().toUpperCase() !== phrase; };
     inp.focus();
@@ -349,7 +348,7 @@
     oui.onclick = async () => { oui.disabled = true;
       const res = await E.rpc("admin_gala", { p_oui: on, p_confirmation: phrase });
       if (res.error) { oui.disabled = false; return; }
-      E.Drawer.fermer(); E.toast(on ? "Gala démarré : paiement en mode réel, compteur à 0 €" : "Mode gala arrêté"); lots(); };
+      E.Drawer.fermer(); E.toast(on ? "Mode de sécurité du gala activé : paiements réels" : "Mode de sécurité du gala arrêté"); };
   }
   function basculerChip(table, uid) {
     const a = E.affectations.find((x) => x.table_num === table);
@@ -463,7 +462,7 @@
     c.querySelectorAll(".verrou").forEach((v) => { v.hidden = !gala; });
     const gs = c.querySelector("#galaSw"); gs.checked = gala; gs.disabled = !admin;
     const ge = c.querySelector("#galaEtat"); ge.classList.toggle("on", gala);
-    ge.textContent = gala ? "🎉 Gala démarré" + (r.gala_demarre_le ? " le " + dateHeure(r.gala_demarre_le) : "") : "Gala pas encore démarré";
+    ge.textContent = gala ? "🔒 Mode de sécurité actif" + (r.gala_demarre_le ? " depuis le " + dateHeure(r.gala_demarre_le) : "") : "Mode de sécurité inactif";
     const pe = c.querySelector("#payEnLigne"); pe.checked = !!r.paiement_en_ligne; pe.disabled = !admin;
     c.querySelectorAll("#payMode button").forEach((b) => { b.setAttribute("aria-pressed", String(b.dataset.m === mode)); b.disabled = !admin || (gala && b.dataset.m === "test"); });
     c.querySelector("#payModeTxt").innerHTML = mode === "live" ? `<span class="modelive">Réel</span> : clé Mollie « live », les cartes sont vraiment débitées.` : `<span class="modetest">Test</span> : clé Mollie « test », aucun débit ; le donateur voit « mode test actif » avant la page de paiement.`;

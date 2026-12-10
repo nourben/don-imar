@@ -213,17 +213,15 @@
         if ("nb_tables" in p) db.affectations = (db.affectations || []).filter((a) => a.table_num <= +p.nb_tables); histo(null, "reglages", p); },
       admin_affecter({ p_table, p_user_id }) { if (Equipe.role !== "admin") throw new Error("Accès refusé"); if (!(p_table >= 1 && p_table <= db.reglages.nb_tables)) throw new Error("Numéro de table invalide");
         db.affectations = (db.affectations || []).filter((a) => a.table_num !== p_table); if (p_user_id) db.affectations.push({ table_num: p_table, user_id: p_user_id }); histo(null, "affectation_table", { p_table, p_user_id }); },
-      admin_mode_demo({ p_oui }) { if (Equipe.role !== "admin") throw new Error("Accès refusé"); if (p_oui && db.reglages.gala_demarre) throw new Error("Verrouillé : le gala est démarré"); db.reglages.mode_demo = p_oui; },
+      admin_mode_demo({ p_oui }) { if (Equipe.role !== "admin") throw new Error("Accès refusé"); if (p_oui && db.reglages.gala_demarre) throw new Error("Verrouillé : mode de sécurité du gala actif"); db.reglages.mode_demo = p_oui; },
       admin_paiement({ p }) { if (Equipe.role !== "admin") throw new Error("Accès refusé");
         if ("mode" in p && !["test", "live"].includes(p.mode)) throw new Error("Mode de paiement invalide");
-        if (p.mode === "test" && db.reglages.gala_demarre) throw new Error("Verrouillé : le gala est démarré, le paiement est forcément en mode réel");
+        if (p.mode === "test" && db.reglages.gala_demarre) throw new Error("Verrouillé : mode de sécurité du gala actif, le paiement est forcément en mode réel");
         if ("actif" in p) db.reglages.paiement_en_ligne = !!p.actif; if ("mode" in p) db.reglages.paiement_mode = p.mode; histo(null, "paiement", p); },
       admin_gala({ p_oui, p_confirmation }) { if (Equipe.role !== "admin") throw new Error("Accès refusé");
-        if (p_oui) { if (p_confirmation !== "DEMARRER LE GALA") throw new Error("Phrase de confirmation incorrecte"); if (db.reglages.gala_demarre) return;
-          db.archives.push({ lot: "demo-" + Date.now(), le: new Date().toISOString(), par: "Démo (Admin)", dons: db.dons.length });
-          db.dons.length = 0; db.historique.length = 0;
-          Object.assign(db.reglages, { gala_demarre: true, gala_demarre_le: new Date().toISOString(), paiement_mode: "live", mode_demo: false, mode_promesses: false }); }
-        else { if (p_confirmation !== "ARRETER LE GALA") throw new Error("Phrase de confirmation incorrecte"); Object.assign(db.reglages, { gala_demarre: false, gala_demarre_le: null }); }
+        if (p_oui) { if (p_confirmation !== "ACTIVER LE MODE SECURITE") throw new Error("Phrase de confirmation incorrecte"); if (db.reglages.gala_demarre) return;
+          Object.assign(db.reglages, { gala_demarre: true, gala_demarre_le: new Date().toISOString(), paiement_mode: "live", mode_demo: false }); }
+        else { if (p_confirmation !== "ARRETER LE MODE SECURITE") throw new Error("Phrase de confirmation incorrecte"); Object.assign(db.reglages, { gala_demarre: false, gala_demarre_le: null }); }
         histo(null, "gala", { demarre: p_oui }); },
       modifier_saisie_regie({ p_id, p }) { exiger(["regie", "responsable"]); const d = db.dons.find((x) => x.id === p_id);
         if (!d || d.canal !== "manuel") throw new Error("Seules les saisies manuelles de la régie sont modifiables ici");
@@ -240,7 +238,7 @@
           montant_eur: +p.montant, moyen: p.moyen || null, table_num: p.table ? +p.table : null, numero_formulaire: p.numero_formulaire || null, prenom: p.prenom || null, nom: p.nom || null, email: p.email || null, telephone: p.telephone || null,
           adresse: p.adresse || null, commentaire: p.commentaire || null, statut: "saisie_regie", date_promesse: p.date_promesse || null };
         db.dons.push(d); histo(d.id, "saisie_manuelle", p); return d.reference; },
-      reinitialiser_dons({ p_confirmation }) { if (Equipe.role !== "admin") throw new Error("Accès refusé"); if (db.reglages.gala_demarre) throw new Error("Remise à zéro verrouillée : le gala est démarré"); if (p_confirmation !== "REMETTRE A ZERO") throw new Error("Phrase de confirmation incorrecte");
+      reinitialiser_dons({ p_confirmation }) { if (Equipe.role !== "admin") throw new Error("Accès refusé"); if (db.reglages.gala_demarre) throw new Error("Remise à zéro verrouillée : mode de sécurité du gala actif"); if (p_confirmation !== "REMETTRE A ZERO") throw new Error("Phrase de confirmation incorrecte");
         const res = { lot: "demo-" + Date.now(), dons: db.dons.length, paiements: 0, emails: 0, historique: db.historique.length };
         db.archives.push({ lot: res.lot, le: new Date().toISOString(), par: "Démo (Admin)", dons: db.dons.length });
         db.dons.length = 0; db.historique.length = 0; db.reglages.mode_promesses = false; histo(null, "remise_a_zero", res); return res; },

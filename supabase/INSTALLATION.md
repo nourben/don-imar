@@ -32,8 +32,8 @@ Tout se règle dans la page admin, module « Paiement en ligne » :
   payer en ligne (page Mollie : carte, PayPal, Apple Pay, Google Pay) ou sur le terminal d'un bénévole.
 - **Mode Test / Réel** : en Test, la fonction utilise la clé `MOLLIE_API_KEY_TEST` et le donateur voit
   « Mode test actif : paiement fictif » avant la page Mollie. En Réel, elle utilise `MOLLIE_API_KEY_LIVE`.
-- Module « **Gala démarré** » : force le mode Réel, coupe le mode démo, archive puis efface les dons de test.
-  Pendant le gala, le mode test, le mode démo et la remise à zéro sont verrouillés.
+- Module « **Gala security status** » (mode de sécurité du gala, à activer pour démarrer le gala) : force le mode Réel et coupe le mode démo. Les dons déjà enregistrés ne sont pas touchés.
+  Tant qu'il est actif, le mode test, le mode démo et la remise à zéro sont verrouillés.
 
 Si Mollie n'est pas prêt, le don bascule tout seul sur le terminal : rien n'est perdu.
 
@@ -51,7 +51,7 @@ Secrets (Edge Functions › Secrets, à saisir dans Supabase, jamais dans un cha
 | Nom | Valeur | À quoi ça sert |
 |---|---|---|
 | MOLLIE_API_KEY_TEST | la clé `test_…` du profil Mollie | paiements en mode Test (admin) |
-| MOLLIE_API_KEY_LIVE | la clé `live_…` du profil Mollie | paiements en mode Réel (admin, forcé quand le gala est démarré) |
+| MOLLIE_API_KEY_LIVE | la clé `live_…` du profil Mollie | paiements en mode Réel (admin, forcé par le mode de sécurité du gala) |
 | SITES_AUTORISES | `https://nourben.github.io,https://gala-imar.pages.dev` | les sites qui ont le droit d'appeler « don » ; le donateur revient sur celui d'où il vient |
 
 Côté Mollie (tableau de bord, sur ordinateur, profil du site) : activer les moyens de paiement **Cartes**,
