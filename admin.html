@@ -90,6 +90,7 @@
 <script src="assets/stats.js"></script>
 <script src="assets/vendor/supabase-2.120.0.js"></script>
 <script src="assets/qrcode.js"></script>
+<script src="assets/cartes.js"></script>
 <script src="assets/equipe.js"></script>
 <script src="assets/nav.js"></script>
 <script>
@@ -282,47 +283,11 @@
     dessiner(true); btn.disabled = false; comptes();
     E.toast(`${lotCree.length} compte(s) créé(s)` + (lotCree.length < lignes.length ? ` · ${lignes.length - lotCree.length} en erreur (déjà existant ?)` : ""), lotCree.length < lignes.length);
   }
-  // Cartes : A4 paysage, 3 cartes par page. QR code vers la page de suivi, puis identifiant et mot de passe.
+  // Cartes : A4 paysage, 3 cartes par page (assets/cartes.js). Impression dans la page même (marche aussi sur iPhone,
+  // où une fenêtre ouverte par le site ne s'imprime pas).
   async function imprimerCartes(liste) {
     if (!liste.length) { E.toast("Aucun compte créé à imprimer", true); return; }
-    const w = window.open("", "_blank"); if (!w) { E.toast("Autorisez les fenêtres surgissantes pour imprimer les cartes", true); return; }
-    const url = new URL("suivi.html", location.href).href;
-    // Logo intégré à la page (data URL) : il est sûr d'être là au moment de l'impression.
-    let logo = new URL("logo.png", location.href).href;
-    try { const bl = await (await fetch(logo)).blob(); logo = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(bl); }); } catch (e) { /* lien direct */ }
-    const qr = (() => { const q = qrcode(0, "M"); q.addData(url); q.make(); return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); })();
-    const carte = (l) => `<div class="carte"><div class="bande"><div class="lg"><img src="${logo}" alt="IMAR-ONG"></div><div class="v">Soirée de solidarité Gaza · 12/12/2026</div></div>
-      <div class="corps"><div class="sur">IMAR-ONG · Équipe du gala</div><h2>${esc(l.nom)}</h2>
-      <div class="qr">${qr}</div><div class="scan">Scannez pour ouvrir le suivi des dons</div>
-      <div class="ids"><div><span>Identifiant</span><b>${esc(l.id)}</b></div><div><span>Mot de passe</span><b>${esc(l.mdp)}</b></div></div>
-      <div class="pied">Carte personnelle : ne la prêtez pas.</div></div></div>`;
-    const pages = []; for (let i = 0; i < liste.length; i += 3) pages.push(`<section class="page">${liste.slice(i, i + 3).map(carte).join("")}</section>`);
-    w.document.write(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Cartes bénévoles · IMAR-ONG</title>
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@700;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
-<style>
-@page{size:A4 landscape;margin:9mm}
-*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-body{margin:0;font-family:Inter,system-ui,sans-serif;color:#16201a;background:#eef2f7}
-.page{width:279mm;height:192mm;display:grid;grid-template-columns:repeat(3,1fr);gap:7mm;break-after:page;margin:0 auto}
-.page:last-child{break-after:auto}
-@media screen{.page{margin:10mm auto;background:#fff;padding:6mm;height:auto;box-shadow:0 2mm 6mm rgba(0,0,0,.1)}}
-.carte{display:flex;border:.4mm solid #d3dbe6;border-radius:5mm;overflow:hidden;background:#fff;height:190mm}
-@media screen{.carte{height:180mm}}
-.bande{width:24mm;flex:none;background:linear-gradient(180deg,#014b94,#0a63b8);color:#fff;display:flex;flex-direction:column;align-items:center;padding:7mm 0;gap:6mm}
-.lg{width:20mm;height:50mm;position:relative}.lg img{position:absolute;width:50mm;height:20mm;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-90deg);object-fit:contain}
-.bande .v{writing-mode:vertical-rl;transform:rotate(180deg);font:700 4.2mm Outfit,sans-serif;letter-spacing:.3mm;margin-top:auto;white-space:nowrap}
-.corps{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;padding:9mm 5mm 6mm}
-.sur{font-size:3mm;text-transform:uppercase;letter-spacing:.4mm;color:#5d6a62;font-weight:600}
-h2{font:800 9mm Outfit,sans-serif;color:#014b94;margin:1mm 0 0}
-.qr{width:62mm;height:62mm;padding:2.5mm;border:.4mm solid #d3dbe6;border-radius:3mm}.qr svg{width:100%;height:100%;display:block}
-.scan{font-size:3.3mm;color:#5d6a62;margin:-3mm 0 0}
-.ids{width:100%;display:grid;gap:3mm}
-.ids div{background:#eaf1fa;border-radius:3mm;padding:2.5mm 3mm;display:flex;flex-direction:column;gap:.6mm}
-.ids span{font-size:2.8mm;text-transform:uppercase;letter-spacing:.3mm;color:#5d6a62;font-weight:600}
-.ids b{font:700 7mm ui-monospace,Menlo,Consolas,monospace;letter-spacing:.4mm;color:#16201a;word-break:break-all}
-.pied{font-size:2.8mm;color:#8a958e}
-</style></head><body>${pages.join("")}<script>document.fonts.ready.then(()=>setTimeout(()=>print(),300))<\/script></body></html>`);
-    w.document.close();
+    await Cartes.imprimer(liste, { url: new URL("suivi.html", location.href).href, logo: new URL("logo.png", location.href).href });
   }
 
   // Mot de passe généré : 6 caractères (minimum imposé par Supabase), sans caractères ambigus (0/O, 1/l/I).
