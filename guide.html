@@ -91,8 +91,8 @@ kbd{font:600 12px ui-monospace,Menlo,monospace;background:#f1f3f0;border:1px sol
     { id: "promesse", titre: "Page « Promesse de don »", pour: TOUS, html: `
       <p>Pour un donateur qui préfère donner plus tard par virement. Même formulaire, avec une <b>date de virement prévue</b> (aujourd'hui ou plus tard) à la place du moyen de paiement.</p>
       <ul><li>Après l'envoi : la référence à mettre dans le libellé du virement (le RIB d'IMAR-ONG lui est envoyé par e-mail), et un bouton pour ajouter un rappel au calendrier.</li>
-        <li>La promesse apparaît dans le suivi avec l'étiquette « Promesse » et sa date.</li>
-        <li data-r="equipe">Sur le grand écran, les promesses ne comptent que si la régie active le « mode promesses » (couleur orange, séparée des dons).</li></ul>` },
+        <li>La promesse apparaît dans le suivi avec l'étiquette « Promesse » et sa date. Elle suit exactement les mêmes étapes qu'un don : traitée par un bénévole, puis validation finale par un responsable ou la régie.</li>
+        <li data-r="equipe">Elle n'arrive en régie qu'après la validation finale. Sur le grand écran, elle ne compte que si la régie l'a cochée <b>et</b> que le « mode promesses » est activé (couleur orange, séparée des dons).</li></ul>` },
     { id: "suivi-benevole", titre: "Page « Suivi des dons » : ce que fait le bénévole", pour: TOUS, html: `
       <p>Le suivi montre les dons par table, en temps réel (une alerte sonore et un message signalent chaque nouveau don).</p>
       <p>Un bénévole voit deux onglets : <b>À traiter</b> (dons enregistrés qui attendent un bénévole, sa liste de travail) et <b>Supprimés</b> (dons retirés, avec qui les a supprimés, quand et pourquoi).</p>
@@ -126,13 +126,13 @@ kbd{font:600 12px ui-monospace,Menlo,monospace;background:#f1f3f0;border:1px sol
     { id: "regie", titre: "Page « Régie »", pour: EQUIPE, html: `
       <p>Accessible aux rôles régie, responsable et admin.</p>
       <h3>Réglages de la soirée</h3>
-      <ul><li><b>Mode promesses de dons</b> : affiche (ou non) les promesses sur le grand écran, en orange, à côté des dons.</li>
+      <ul><li><b>Mode promesses de dons</b> : affiche (ou non) sur le grand écran les promesses cochées, en orange, à côté des dons. Coupé, aucune promesse n'apparaît, même cochée.</li>
         <li><b>Son du grand écran</b> : fanfare à chaque don affiché (un son de test joue à l'activation).</li>
         <li><b>Animation paillettes</b> : pluie de paillettes sur le grand écran à chaque don affiché.</li></ul>
       <h3>Afficher sur le grand écran</h3>
       <ul><li>L'onglet « Dons » liste les dons validés en final et les saisies régie, du plus gros au plus petit (10 par page dès 11 dons).</li>
         <li>Cochez un don pour l'afficher : il s'ajoute à l'anneau du grand écran (avec la fanfare et les paillettes si activées). Décochez pour le retirer.</li>
-        <li>« Tout afficher sur le grand écran » / « Tout masquer » agissent sur tous les dons d'un coup. Les promesses ne se cochent pas : elles s'affichent toutes avec le mode promesses.</li>
+        <li>L'onglet « Promesses » marche pareil : seulement les promesses validées en final (ou saisies par la régie), à cocher une par une. « Tout afficher sur le grand écran » / « Tout masquer » agissent sur l'onglet ouvert (tous les dons, ou toutes les promesses).</li>
         <li>Les paiements en ligne en attente et les dons non validés n'apparaissent pas en régie.</li>
         <li>🎤 à côté du donateur : il a laissé un message pour le micro. Appuyez dessus pour le lire et, si besoin, le corriger (modifications gardées). 📌 : projet choisi.</li>
         <li>Bouton <b>🗑</b> en bout de ligne : supprime le don (dons comme promesses, même affiché), motif obligatoire. Il passe dans « Supprimés » de la page de suivi.</li></ul>

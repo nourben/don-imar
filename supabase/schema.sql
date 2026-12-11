@@ -502,12 +502,12 @@ declare qui text := _exiger(array['regie','responsable']);
 begin
   if p_oui then
     update dons set statut = 'affiche', affiche_le = now()
-     where id = p_id and statut in ('valide_final','saisie_regie') and nature = 'don';
+     where id = p_id and statut in ('valide_final','saisie_regie');   -- dons et promesses (promesses : cochées une par une, Ben 11/12)
   else   -- retour à l'état précédent : saisie régie pour une saisie manuelle, sinon validé final
     update dons set statut = case when canal = 'manuel' then 'saisie_regie' else 'valide_final' end, affiche_le = null
      where id = p_id and statut = 'affiche';
   end if;
-  if not found then raise exception 'Seuls les dons validés en final ou saisis par la régie peuvent être affichés'; end if;
+  if not found then raise exception 'Seuls les dons et promesses validés en final ou saisis par la régie peuvent être affichés'; end if;
   insert into historique (don_id, qui, action, apres) values (p_id, qui, 'camembert', jsonb_build_object('affiche', p_oui));
 end $$;
 
@@ -658,7 +658,7 @@ language sql stable security definer set search_path = public as $$
   from reglages r
   left join dons d on d.statut <> 'annule' and (
        (d.nature = 'don' and d.statut = 'affiche')                          -- dons passés en affichage par la régie
-    or (d.nature = 'promesse' and r.mode_promesses))                       -- promesses : toutes, si le mode est actif
+    or (d.nature = 'promesse' and d.statut = 'affiche' and r.mode_promesses))   -- promesses : cochées par la régie, et seulement si le mode est actif
   group by r.objectif_eur, r.mode_promesses, r.son_ecran, r.paillettes
 $$;
 revoke all on function public.camembert() from public;

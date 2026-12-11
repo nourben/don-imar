@@ -233,7 +233,7 @@
         d.modifie_le = new Date().toISOString(); db.historique.push({ id: db.historique.length + 1, le: d.modifie_le, don_id: p_id, qui: "Démo (" + ROLES[Equipe.role] + ")", action: "modification_annonce", avant, apres: { micro: d.micro || null, projet: d.projet || null } }); },
       annuler_don({ p_id, p_motif }) { exiger(["responsable", "regie"]); const m = String(p_motif || "").trim().slice(0, 300); if (!m) throw new Error("Indiquez le motif de la suppression"); const d = db.dons.find((x) => x.id === p_id); if (!["enregistre", "valide_benevole", "valide_final", "saisie_regie", "affiche"].includes(d.statut)) throw new Error("Don introuvable ou déjà supprimé"); Object.assign(d, { statut: "annule", affiche_le: null, annule_le: new Date().toISOString(), annule_par: "Démo (" + ROLES[Equipe.role] + ")", motif_annulation: m }); histo(p_id, "suppression", { motif: m }); },
       afficher_camembert({ p_id, p_oui }) { exiger(["regie", "responsable"]); const d = db.dons.find((x) => x.id === p_id);
-        if (p_oui) { if (!["valide_final", "saisie_regie"].includes(d.statut) || d.nature !== "don") throw new Error("Seuls les dons validés en final ou saisis par la régie peuvent être affichés"); Object.assign(d, { statut: "affiche", affiche_le: new Date().toISOString() }); }
+        if (p_oui) { if (!["valide_final", "saisie_regie"].includes(d.statut)) throw new Error("Seuls les dons et promesses validés en final ou saisis par la régie peuvent être affichés"); Object.assign(d, { statut: "affiche", affiche_le: new Date().toISOString() }); }
         else { if (d.statut !== "affiche") return; Object.assign(d, { statut: d.canal === "manuel" ? "saisie_regie" : "valide_final", affiche_le: null }); }
         histo(p_id, "camembert", { affiche: p_oui }); },
       regler({ p }) { exiger(["regie", "responsable"]);
@@ -276,7 +276,7 @@
       admin_definir_role({ p_user_id, p_nom, p_role }) { if (Equipe.role !== "admin") throw new Error("Accès refusé"); const c = db.comptes.find((x) => x.user_id === p_user_id);
         if (p_role && !String(p_nom || "").trim()) throw new Error("Nom obligatoire"); Object.assign(c, { nom: p_role ? p_nom.trim() : null, role: p_role || null }); histo(null, "compte", { p_user_id, p_nom, p_role }); },
       archives_resume() { if (Equipe.role !== "admin") throw new Error("Accès refusé"); return db.archives.slice().reverse(); },
-      camembert() { const r = db.reglages; const sel = db.dons.filter((d) => d.statut !== "annule" && ((d.nature === "don" && d.statut === "affiche") || (d.nature === "promesse" && r.mode_promesses)));
+      camembert() { const r = db.reglages; const sel = db.dons.filter((d) => d.statut !== "annule" && ((d.nature === "don" && d.statut === "affiche") || (d.nature === "promesse" && d.statut === "affiche" && r.mode_promesses)));
         const s = (n) => sel.filter((d) => d.nature === n);
         return { objectif: r.objectif_eur, mode_promesses: r.mode_promesses, son_ecran: r.son_ecran !== false, paillettes: r.paillettes !== false, dons_total: s("don").reduce((a, d) => a + d.montant_eur, 0), dons_nb: s("don").length,
           promesses_total: s("promesse").reduce((a, d) => a + d.montant_eur, 0), promesses_nb: s("promesse").length, tranches: sel.map((d) => ({ montant: d.montant_eur, nature: d.nature })) }; },
