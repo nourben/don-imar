@@ -164,7 +164,13 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 .tblmsg{color:var(--err);font-size:13px;text-align:right;margin:-2px 0 8px;display:none}.tblmsg.on{display:block}
 .tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:10px;margin:16px 0 8px}
 .tgrid button{min-height:64px;border:2px solid var(--line);background:var(--card);border-radius:14px;font:800 22px Outfit,sans-serif;color:var(--ink);cursor:pointer}
-.tgrid button small{display:block;font:600 11px Inter,sans-serif;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px;margin-top:2px;opacity:.85}
+/* Noms de table entiers : 4 cases par ligne sur téléphone (5 sur ordinateur), nom sur 2 lignes au besoin,
+   coupure seulement aux espaces (tirets insécables), noms d'un seul mot très longs un peu plus petits. */
+.tgrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+@media(min-width:600px){.tgrid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.tgrid button{min-height:74px;padding:10px 1px 6px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;font-size:21px;line-height:1}
+.tgrid button small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font:600 12px/1.2 Inter,sans-serif;max-width:100%;white-space:normal;overflow-wrap:anywhere;margin-top:5px;opacity:.85}
+.tgrid button small.long{font-size:10.5px;letter-spacing:-.25px}
 .tblbtn small{font:500 13px Inter,sans-serif;color:var(--mute);max-width:140px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tgrid button[aria-pressed=true]{border-color:var(--olive);background:var(--olive);color:#fff}
 .recapbox .tblrow{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)}
@@ -349,7 +355,7 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 <script src="assets/dateheure.js"></script>
 <script src="assets/vendor/libphonenumber-max-1.13.18.js"></script>
 <script>
-const APP_VERSION="20261211152458";
+const APP_VERSION="20261211153552";
 {
 const TYPES={
  perso:{rate:.66,label:"Particulier",sub:"Grâce à la réduction d'impôt de 66 %, votre don vous coûte trois fois moins.",
@@ -435,7 +441,7 @@ function render(){
 // Statistiques anonymes : étapes atteintes du formulaire (jamais les valeurs saisies).
 function suiviEtapes(){const S=window.Stats;if(!S)return;
  if(st.amount)S.etape("montant");if(st.table)S.etape("table");if(!PROM&&st.pay)S.etape("moyen");if(PROM&&$("datev").value)S.etape("date")}
-const grilleTables=()=>{$("tgrid").innerHTML=Array.from({length:NB_TABLES},(_,i)=>`<button type="button" data-n="${i+1}" aria-pressed="false" aria-label="Table ${i+1}${nomT(i+1)?" : "+esc(nomT(i+1)):""}">${i+1}${nomT(i+1)?`<small>${esc(nomT(i+1))}</small>`:""}</button>`).join("");if(st.table>NB_TABLES){st.table=null;render()}};
+const grilleTables=()=>{$("tgrid").innerHTML=Array.from({length:NB_TABLES},(_,i)=>`<button type="button" data-n="${i+1}" aria-pressed="false" aria-label="Table ${i+1}${nomT(i+1)?" : "+esc(nomT(i+1)):""}">${i+1}${nomT(i+1)?`<small${Math.max(...nomT(i+1).split(/\s+/).map(w=>w.length))>=11?' class="long"':""}>${esc(nomT(i+1).replace(/-/g,"\u2011"))}</small>`:""}</button>`).join("");if(st.table>NB_TABLES){st.table=null;render()}};
 grilleTables();
 function ouvrirTables(){document.querySelectorAll("#tgrid button").forEach(b=>b.setAttribute("aria-pressed",String(+b.dataset.n===st.table)));openOv($("tblOv"));
  setTimeout(()=>{const b=$("tgrid").querySelector('[aria-pressed="true"]')||$("tgrid").querySelector("button");b&&b.focus({preventScroll:true})},60)}
