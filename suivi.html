@@ -308,7 +308,10 @@ body:has(.alertes:not(:empty)) .toasts{bottom:calc(16px + min(33vh, var(--hA, 0p
     if (ab) ab.onclick = () => { const bx = document.getElementById("annulBox"); bx.hidden = false; bx.scrollIntoView({ block: "center", behavior: "smooth" }); document.getElementById("motif").focus(); };
     const ao = document.getElementById("annulOk");
     if (ao) { ao.onclick = async () => { const m = document.getElementById("motif"); if (!m.value.trim()) { m.focus(); E.toast("Indiquez le motif de la suppression", true); return; }
-        if (!(await E.rpc("annuler_don", { p_id: id, p_motif: m.value.trim() })).error) { E.toast("Don supprimé"); E.Drawer.fermer(); } };
+        if (!(await E.confirmerSuppression(d, m.value.trim()))) return;
+        ao.disabled = true;
+        if (!(await E.rpc("annuler_don", { p_id: id, p_motif: m.value.trim() })).error) { E.toast(d.nature === "promesse" ? "Promesse supprimée" : "Don supprimé"); E.Drawer.fermer(); } else ao.disabled = false; };
+      document.getElementById("motif").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); ao.click(); } };
       document.getElementById("annulNo").onclick = () => { document.getElementById("annulBox").hidden = true; }; }
   }
   E.Drawer.onFermer = () => { ouvert = null; };

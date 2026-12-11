@@ -163,6 +163,26 @@
     + `<button type="button" role="radio" data-v="don" class="b-don"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z"/></svg>Don</button>`
     + `<button type="button" role="radio" data-v="promesse" class="b-prom"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M9 3v4M15 3v4M9 15l2 2 4-4"/></svg>Promesse</button></div>`;
 
+  // ---------- Icône corbeille + fenêtre de confirmation ----------
+  const iconeCorbeille = (t = 20) => `<svg viewBox="0 0 24 24" width="${t}" height="${t}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4.5A1.5 1.5 0 0 1 9.5 3h5A1.5 1.5 0 0 1 16 4.5V6M18.5 6l-.8 13.1a2 2 0 0 1-2 1.9H8.3a2 2 0 0 1-2-1.9L5.5 6M10 11v6M14 11v6"/></svg>`;
+  // confirmer({ titre, texte (HTML), oui, non }) → Promise<boolean>. Échap, clic à côté ou « Annuler » = non.
+  function confirmer({ titre, texte = "", oui = "Confirmer", non = "Annuler" }) {
+    return new Promise((resolve) => {
+      const ov = document.createElement("div"); ov.className = "cfov";
+      ov.innerHTML = `<div class="cfbox" role="alertdialog" aria-modal="true" aria-labelledby="cfT" aria-describedby="cfX"><div class="ic">${iconeCorbeille(28)}</div><h3 id="cfT"></h3><p class="tx" id="cfX">${texte}</p>
+        <div class="bt"><button class="btn" type="button" data-r="0"></button><button class="btn rouge" type="button" data-r="1"></button></div></div>`;
+      ov.querySelector("#cfT").textContent = titre; ov.querySelector('[data-r="0"]').textContent = non; ov.querySelector('[data-r="1"]').textContent = oui;
+      const avant = document.activeElement;
+      const fin = (r) => { document.removeEventListener("keydown", clavier, true); ov.remove(); avant?.focus?.({ preventScroll: true }); resolve(r); };
+      // Capture : Échap ferme seulement cette fenêtre (pas la fenêtre de détail derrière). Tab reste dans la fenêtre.
+      const clavier = (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); fin(false); }
+        else if (e.key === "Tab") { const b = [...ov.querySelectorAll("button")], i = b.indexOf(document.activeElement); e.preventDefault(); b[(i + (e.shiftKey ? b.length - 1 : 1)) % b.length].focus(); } };
+      document.addEventListener("keydown", clavier, true);
+      ov.addEventListener("click", (e) => { const b = e.target.closest("[data-r]"); if (b) fin(b.dataset.r === "1"); else if (e.target === ov) fin(false); });
+      document.body.append(ov); setTimeout(() => ov.querySelector('[data-r="0"]').focus(), 30);
+    });
+  }
+
   // ---------- Mode démo : base en mémoire qui imite les fonctions SQL ----------
   function baseDemo() {
     const prenoms = ["Amina", "Yassine", "Sophie", "Karim", "Léa", "Omar", "Inès", "Thomas", "Nadia", "Samir", "Fatou", "Hugo"];
@@ -276,7 +296,7 @@
 
   // ---------- Équipe ----------
   const Equipe = {
-    DEMO, esc, eur, heure, dateHeure, MOYENS, ROLES, ETATS, toast, Drawer, Son, versEmail, identifiant, choixMoyen, choixTable, iconeMoyen, bascule, htmlBascule,
+    DEMO, esc, eur, heure, dateHeure, MOYENS, ROLES, ETATS, toast, Drawer, Son, versEmail, identifiant, choixMoyen, choixTable, iconeMoyen, bascule, htmlBascule, iconeCorbeille, confirmer,
     sb: null, role: null, nom: null, dons: [], reglages: {}, affectations: [],
     // Tables attribuées au compte connecté (affectation des tables, page admin).
     // Tables : le numéro est toujours affiché, le nom (facultatif, réglé dans l'admin) s'ajoute à côté.
@@ -315,14 +335,24 @@
     supprimerDon(id) {
       const d = this.dons.find((x) => x.id === id); if (!d) return;
       const nom = [d.prenom, d.nom].filter(Boolean).join(" ") || d.raison_sociale || "—";
-      Drawer.ouvrir(`🗑 Supprimer · ${d.reference}`, `<p style="margin-top:0"><b>${eur(d.montant_eur)}</b> · ${esc(nom)} · ${esc(this.libTable(d.table_num))}${d.statut === "affiche" ? "<br><span class=\"muted\">Ce don est affiché sur le grand écran : il en sera retiré.</span>" : ""}</p>
+      Drawer.ouvrir(`Supprimer · ${d.reference}`, `<p style="margin-top:0"><b>${eur(d.montant_eur)}</b> · ${esc(nom)} · ${esc(this.libTable(d.table_num))}${d.statut === "affiche" ? "<br><span class=\"muted\">Ce don est affiché sur le grand écran : il en sera retiré.</span>" : ""}</p>
         <label class="f" for="supM">Pourquoi supprimer ce don ? (obligatoire)</label><input id="supM" maxlength="300" placeholder="ex. doublon, erreur de saisie, donateur parti">
         <p class="muted" style="font-size:13px">Le don reste visible dans « Supprimés » (page de suivi), avec votre nom, l'heure et le motif.</p>`,
         `<button class="btn danger" id="supOk" type="button">Supprimer le don</button><button class="btn" id="supNon" type="button">Annuler</button>`);
       $("#supNon").onclick = () => Drawer.fermer();
       $("#supOk").onclick = async () => { const m = $("#supM").value.trim(); if (!m) { $("#supM").focus(); toast("Indiquez le motif de la suppression", true); return; }
-        if (!(await this.rpc("annuler_don", { p_id: id, p_motif: m })).error) { toast("Don supprimé"); Drawer.fermer(); } };
+        if (!(await this.confirmerSuppression(d, m))) return;
+        const ok = $("#supOk"); ok.disabled = true;
+        if (!(await this.rpc("annuler_don", { p_id: id, p_motif: m })).error) { toast(d.nature === "promesse" ? "Promesse supprimée" : "Don supprimé"); Drawer.fermer(); } else ok.disabled = false; };
+      $("#supM").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); $("#supOk").click(); } };
       setTimeout(() => $("#supM")?.focus(), 80);
+    },
+    // Fenêtre « Supprimer ce don ? » (régie et suivi), après la saisie du motif.
+    confirmerSuppression(d, motif) {
+      const prom = d.nature === "promesse", nom = [d.prenom, d.nom].filter(Boolean).join(" ") || d.raison_sociale || "";
+      return confirmer({ titre: prom ? "Supprimer cette promesse ?" : "Supprimer ce don ?", oui: "Oui, supprimer", non: "Annuler",
+        texte: `<b>${eur(d.montant_eur)}</b>${nom ? " · " + esc(nom) : ""}${d.table_num ? " · " + esc(this.libTable(d.table_num)) : ""}<br>Motif : « ${esc(motif)} »<br><br>`
+          + `${prom ? "Elle sera retirée" : "Il sera retiré"} des totaux${d.statut === "affiche" ? " et du grand écran" : ""} et restera visible dans « Supprimés » (page de suivi).` });
     },
     mesTables() { return this.affectations.filter((a) => a.user_id === this._uid).map((a) => a.table_num).sort((x, y) => x - y); }, connu: new Set(), _demo: null,
     async rpc(nom, args = {}) {
