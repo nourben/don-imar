@@ -356,7 +356,7 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 <script src="assets/dateheure.js"></script>
 <script src="assets/vendor/libphonenumber-max-1.13.18.js"></script>
 <script>
-const APP_VERSION="20261211181004";
+const APP_VERSION="20261211182958";
 {
 const TYPES={
  perso:{rate:.66,label:"Particulier",sub:"Grâce à la réduction d'impôt de 66 %, votre don vous coûte trois fois moins.",
@@ -596,7 +596,7 @@ async function submit(e){
  if(BASE){
   const d=charge(),btn=$("go"),txt=btn.textContent;st.envoi=true;btn.disabled=true;btn.textContent="Envoi en cours…";
   if(d.en_ligne){ // carte en ligne / PayPal : la fonction serveur enregistre le don et crée le paiement Mollie
-   let r=null;try{r=await appelDon(d)}catch(err){if(err instanceof Refus){window.Stats&&Stats.erreur("Don en ligne refusé : "+err.message,{genre:"envoi"});$("sendErr").textContent="Votre don n'a pas pu être enregistré : "+err.message+". Vérifiez le formulaire ou appelez un bénévole.";$("sendErr").classList.add("on");st.envoi=false;btn.disabled=false;btn.textContent=txt;return}}
+   let r=null;try{r=await appelDon(d)}catch(err){if(err instanceof Refus){window.Stats&&Stats.erreur("Don en ligne refusé : "+err.message,{genre:"envoi"});$("sendErr").textContent=(PROM?"Votre promesse n'a pas pu être enregistrée : ":"Votre don n'a pas pu être enregistré : ")+err.message+". Vérifiez le formulaire ou appelez un bénévole.";$("sendErr").classList.add("on");st.envoi=false;btn.disabled=false;btn.textContent=txt;return}}
    if(r&&r.pay_url){memoPaiement(d,r.reference);allerPayer(r.pay_url);return}
    st.envoi=false;btn.disabled=false;btn.textContent=txt;
    if(r&&r.deja_paye){merciEnLigne(r.reference);return}
@@ -772,7 +772,9 @@ $("f").addEventListener("change",suiviEtapes);
 retourPaiement();
 if(PROM){document.title="Promesse de don · Solidarité Gaza";$("topSub").textContent="Promesse de don · réglée plus tard";
  $("h-amt").textContent="Votre promesse";$("h-pay").textContent="Votre règlement";$("payCard").querySelector(".sub").textContent="Aucun paiement ce soir : choisissez comment et quand vous réglerez.";
- const fd=$("fDate");fd.style.cssText="margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)";$("payCard").append(fd); // moyen + date dans le même bloc (Ben 11/12)$("go").textContent="Enregistrer ma promesse";
+ const fd=$("fDate");fd.style.cssText="margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)";$("payCard").append(fd); // moyen + date dans le même bloc (Ben 11/12)
+ $("go").textContent="Enregistrer ma promesse de don";$("other").setAttribute("aria-label","Montant de votre promesse en euros");
+ $("attente").textContent="Pas de réseau pour l'instant : votre promesse est gardée sur ce téléphone et sera transmise automatiquement dès le retour de la connexion. Laissez cette page ouverte et montrez cet écran à un bénévole.";
  $("datev").min=today();DateHeure.monter($("datev"),{placeholder:"Choisir la date du versement"});$("datev").addEventListener("change",()=>{if($("datev").value>=today())$("fDate").classList.remove("bad")});
  document.querySelector(".recapbox span").textContent="Montant de votre promesse"}
 function reset(){window.Stats&&Stats.nouveauParcours();$("f").reset();telAvant="";$("telTape").textContent=$("telReste").textContent="";st.projet=null;grilleProjets();$("datev").value="";st.mode=null;st.amount=0;st.cid=null;st.repli=false;$("sendErr").classList.remove("on");st.pay=null;$("promBox").hidden=true;$("fDate").classList.remove("bad");st.type="perso";st.table=null;$("tblMsg").classList.remove("on");$("tblBtn").removeAttribute("aria-invalid");$("addr").hidden=true;$("netBox").classList.remove("on");$("modeBtn").setAttribute("aria-expanded","false");
