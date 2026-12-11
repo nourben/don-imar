@@ -355,7 +355,7 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 <script src="assets/dateheure.js"></script>
 <script src="assets/vendor/libphonenumber-max-1.13.18.js"></script>
 <script>
-const APP_VERSION="20261211180628";
+const APP_VERSION="20261211180814";
 {
 const TYPES={
  perso:{rate:.66,label:"Particulier",sub:"Grâce à la réduction d'impôt de 66 %, votre don vous coûte trois fois moins.",
@@ -771,7 +771,7 @@ $("f").addEventListener("change",suiviEtapes);
 retourPaiement();
 if(PROM){document.title="Promesse de don · Solidarité Gaza";$("topSub").textContent="Promesse de don · réglée plus tard";
  $("h-amt").textContent="Votre promesse";$("h-pay").textContent="Votre règlement";$("payCard").querySelector(".sub").textContent="Aucun paiement ce soir : choisissez comment et quand vous réglerez.";
- const fd=$("fDate");fd.style.marginTop="16px";$("payCard").append(fd); // moyen + date dans le même bloc (Ben 11/12)$("go").textContent="Enregistrer ma promesse";
+ const fd=$("fDate");fd.style.cssText="margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)";$("payCard").append(fd); // moyen + date dans le même bloc (Ben 11/12)$("go").textContent="Enregistrer ma promesse";
  $("datev").min=today();DateHeure.monter($("datev"),{placeholder:"Choisir la date du versement"});$("datev").addEventListener("change",()=>{if($("datev").value>=today())$("fDate").classList.remove("bad")});
  document.querySelector(".recapbox span").textContent="Montant de votre promesse"}
 function reset(){window.Stats&&Stats.nouveauParcours();$("f").reset();telAvant="";$("telTape").textContent=$("telReste").textContent="";st.projet=null;grilleProjets();$("datev").value="";st.mode=null;st.amount=0;st.cid=null;st.repli=false;$("sendErr").classList.remove("on");st.pay=null;$("promBox").hidden=true;$("fDate").classList.remove("bad");st.type="perso";st.table=null;$("tblMsg").classList.remove("on");$("tblBtn").removeAttribute("aria-invalid");$("addr").hidden=true;$("netBox").classList.remove("on");$("modeBtn").setAttribute("aria-expanded","false");
