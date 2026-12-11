@@ -355,7 +355,7 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 <script src="assets/dateheure.js"></script>
 <script src="assets/vendor/libphonenumber-max-1.13.18.js"></script>
 <script>
-const APP_VERSION="20261211175732";
+const APP_VERSION="20261211180628";
 {
 const TYPES={
  perso:{rate:.66,label:"Particulier",sub:"Grâce à la réduction d'impôt de 66 %, votre don vous coûte trois fois moins.",
@@ -664,7 +664,7 @@ $("cAutre").addEventListener("click",autreMoyen);
 $("cRessai").addEventListener("click",()=>{window.Stats&&Stats.etape("reessai_fenetre",{n:Date.now()});st.mode="enligne";closeOvSilencieux();submit()});
 function closeOvSilencieux(){$("payOv").classList.remove("on");document.body.style.overflow=""}
 let promCtx=null;
-// Fichier calendrier (.ics) : rappel le jour du virement à 9 h.
+// Fichier calendrier (.ics) : rappel le jour du versement prévu à 9 h.
 $("icsBtn").addEventListener("click",()=>{if(!promCtx)return;
  const d=promCtx.date.replace(/-/g,""),stamp=new Date().toISOString().replace(/[-:]/g,"").slice(0,15)+"Z";
  const ics=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//IMAR-ONG//Promesse de don//FR","CALSCALE:GREGORIAN","BEGIN:VEVENT",
@@ -770,8 +770,9 @@ $("f").addEventListener("input",e=>{if(e.target.matches("#prenom,#nom,#tel,#mail
 $("f").addEventListener("change",suiviEtapes);
 retourPaiement();
 if(PROM){document.title="Promesse de don · Solidarité Gaza";$("topSub").textContent="Promesse de don · réglée plus tard";
- $("h-amt").textContent="Votre promesse";$("promCard").hidden=false;$("h-pay").textContent="Je réglerai par";$("payCard").querySelector(".sub").textContent="Aucun paiement ce soir : vous réglerez à la date choisie.";$("go").textContent="Enregistrer ma promesse";
- $("datev").min=today();DateHeure.monter($("datev"),{placeholder:"Choisir la date du virement"});$("datev").addEventListener("change",()=>{if($("datev").value>=today())$("fDate").classList.remove("bad")});
+ $("h-amt").textContent="Votre promesse";$("h-pay").textContent="Votre règlement";$("payCard").querySelector(".sub").textContent="Aucun paiement ce soir : choisissez comment et quand vous réglerez.";
+ const fd=$("fDate");fd.style.marginTop="16px";$("payCard").append(fd); // moyen + date dans le même bloc (Ben 11/12)$("go").textContent="Enregistrer ma promesse";
+ $("datev").min=today();DateHeure.monter($("datev"),{placeholder:"Choisir la date du versement"});$("datev").addEventListener("change",()=>{if($("datev").value>=today())$("fDate").classList.remove("bad")});
  document.querySelector(".recapbox span").textContent="Montant de votre promesse"}
 function reset(){window.Stats&&Stats.nouveauParcours();$("f").reset();telAvant="";$("telTape").textContent=$("telReste").textContent="";st.projet=null;grilleProjets();$("datev").value="";st.mode=null;st.amount=0;st.cid=null;st.repli=false;$("sendErr").classList.remove("on");st.pay=null;$("promBox").hidden=true;$("fDate").classList.remove("bad");st.type="perso";st.table=null;$("tblMsg").classList.remove("on");$("tblBtn").removeAttribute("aria-invalid");$("addr").hidden=true;$("netBox").classList.remove("on");$("modeBtn").setAttribute("aria-expanded","false");
  $("payMsg").style.display="none";applyType();window.scrollTo({top:0,behavior:"smooth"})}
