@@ -50,6 +50,11 @@
 @media(max-width:700px){.ajoutf{grid-template-columns:1fr}}
 .pages{display:flex;gap:10px;align-items:center;justify-content:center;margin-top:12px}
 /* Membres : ligne cliquable + bouton ⋮ */
+.comptes th .tri{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;padding:4px 2px;border-radius:6px;font:inherit;color:inherit;white-space:nowrap}
+.comptes th .tri:hover,.comptes th[aria-sort] .tri{color:var(--ink)}.comptes th .tri:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.comptes th .tri i{font-style:normal;font-size:10px;opacity:.35}.comptes th[aria-sort] .tri i{opacity:1;color:var(--blue)}
+.cfiltre{display:flex;gap:8px;align-items:center;margin:4px 0 8px}.cfiltre input{max-width:360px}.cfiltre span{font-size:13px;white-space:nowrap}
+@media(max-width:700px){.comptes thead{display:block}.comptes thead tr{display:flex;flex-wrap:wrap;gap:4px 12px;padding:0 0 6px}.comptes thead th{border:0;padding:0}.comptes thead th:last-child{display:none}.cfiltre input{max-width:none}}
 .comptes tbody tr{cursor:pointer}.comptes tbody tr:hover td{background:#f7f9fc}
 .comptes .kebab{width:40px;min-height:40px;padding:0;border-radius:50%;font:800 20px/1 Inter,sans-serif;letter-spacing:0}
 .comptes .rl{display:inline-block;border-radius:7px;padding:2px 8px;font:600 12px Inter,sans-serif;background:var(--soft);color:var(--blue)}
@@ -177,6 +182,7 @@
             <div><label class="f" for="a_role">Rôle</label><select id="a_role">${Object.entries(E.ROLES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></div>
             <div class="plein"><button class="btn primary" type="submit">Créer le compte</button> <span class="muted" style="font-size:13px">Le compte est confirmé tout de suite : transmettez l'e-mail (ou l'identifiant) et le mot de passe à la personne. Sans e-mail, choisissez un identifiant de 3 à 30 caractères (lettres, chiffres, point, tiret) : il sert à se connecter.</span></div>
           </form></details>
+        <div class="cfiltre"><input id="cFiltre" type="search" placeholder="Filtrer : e-mail, identifiant ou nom" aria-label="Filtrer les comptes par e-mail, identifiant ou nom" autocomplete="off"><span class="muted" id="cNb"></span></div>
         <div id="comptes" class="muted">—</div>`)}
     </div>`;
     // Rubriques réductibles : l'état est mémorisé sur cet appareil.
@@ -187,7 +193,10 @@
     c.querySelector("#toutRed").onclick = () => c.querySelectorAll(".rub").forEach((d) => { d.open = false; });
     // (attribut data-pg : « data-page » existe déjà sur <body>, un clic n'importe où vidait la liste)
     // Ligne d'un membre ou bouton ⋮ : fenêtre d'édition
-    c.querySelector("#comptes").addEventListener("click", (e) => { const b = e.target.closest("[data-pg]"); if (b) { if (!b.disabled) { pageComptes = +b.dataset.pg; afficherComptes(); } return; }
+    c.querySelector("#cFiltre").addEventListener("input", (e) => { filtreComptes = e.target.value; pageComptes = 0; afficherComptes(); });
+    c.querySelector("#comptes").addEventListener("click", (e) => { const t = e.target.closest("[data-tri]");
+      if (t) { triComptes = { col: t.dataset.tri, sens: triComptes.col === t.dataset.tri ? -triComptes.sens : 1 }; localStorage.setItem("admin-tri-comptes", JSON.stringify(triComptes)); pageComptes = 0; afficherComptes(); document.querySelector(`#comptes [data-tri="${t.dataset.tri}"]`)?.focus(); return; }
+      const b = e.target.closest("[data-pg]"); if (b) { if (!b.disabled) { pageComptes = +b.dataset.pg; afficherComptes(); } return; }
       const tr = e.target.closest("tr[data-uid]"); if (tr) ouvrirMembre(tr.dataset.uid); });
     c.querySelector("#comptes").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("tr[data-uid]")) ouvrirMembre(e.target.dataset.uid); });
     // Affectation des tables
@@ -476,7 +485,23 @@
       `<ul style="margin:0;padding-left:18px">${l.map((x) => `<li>${dateHeure(x.le)} · ${esc(x.par)} · ${x.dons} dons et promesses archivés</li>`).join("")}</ul>`;
   }
 
-  const PAR_PAGE = 10; let listeComptes = [], pageComptes = 0;
+  const PAR_PAGE = 10; let listeComptes = [], pageComptes = 0, filtreComptes = "";
+  // Tri des comptes : clic sur le titre d'une colonne (2e clic = ordre inverse), mémorisé sur cet appareil.
+  let triComptes = (() => { try { const t = JSON.parse(localStorage.getItem("admin-tri-comptes")); if (t && t.col) return t; } catch (e) { /* ignoré */ } return { col: "nom", sens: 1 }; })();
+  const sansAccent = (v) => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const ORDRE_ROLES = ["admin", "responsable", "regie", "benevole"];
+  const CLES_TRI = { id: (x) => E.identifiant(x.email || ""), nom: (x) => x.nom || "", role: (x) => { const i = ORDRE_ROLES.indexOf(x.role); return i < 0 ? 99 : i; },
+    tables: (x) => tablesDe(x.user_id)[0] ?? Infinity };
+  function comptesVisibles() {
+    const q = sansAccent(filtreComptes.trim()), cle = CLES_TRI[triComptes.col] || CLES_TRI.nom, s = triComptes.sens;
+    const l = !q ? listeComptes.slice() : listeComptes.filter((x) => [x.email, E.identifiant(x.email || ""), x.nom].some((v) => sansAccent(v).includes(q)));
+    // Valeurs vides (sans nom, sans table…) toujours en bas ; égalité → par nom puis identifiant.
+    const vide = (v) => v === "" || v === Infinity || v === 99;
+    const cmp = (a, b) => typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b), "fr", { numeric: true, sensitivity: "base" });
+    return l.sort((a, b) => { const va = cle(a), vb = cle(b);
+      if (vide(va) !== vide(vb)) return vide(va) ? 1 : -1;
+      return s * cmp(va, vb) || cmp(a.nom || "", b.nom || "") || cmp(E.identifiant(a.email || ""), E.identifiant(b.email || "")); });
+  }
   async function comptes() {
     const el = document.getElementById("comptes"); if (!el) return;
     if (E.role !== "admin") { el.textContent = "Visible par l'administrateur uniquement."; return; }
@@ -486,12 +511,14 @@
     listeComptes = l; afficherComptes();
   }
   function afficherComptes() {
-    const el = document.getElementById("comptes"), tous = listeComptes;
+    const el = document.getElementById("comptes"), tous = comptesVisibles();
+    const nb = document.getElementById("cNb"); if (nb) nb.textContent = filtreComptes.trim() ? `${tous.length} / ${listeComptes.length}` : `${listeComptes.length} comptes`;
+    const th = (col, lib) => { const on = triComptes.col === col; return `<th${on ? ` aria-sort="${triComptes.sens > 0 ? "ascending" : "descending"}"` : ""}><button type="button" class="tri" data-tri="${col}" title="Classer par ${lib.toLowerCase()}">${lib}<i aria-hidden="true">${on ? (triComptes.sens > 0 ? "▲" : "▼") : "▲▼"}</i></button></th>`; };
     const nbPages = Math.max(1, Math.ceil(tous.length / PAR_PAGE)); pageComptes = Math.min(pageComptes, nbPages - 1);
     const l = tous.slice(pageComptes * PAR_PAGE, (pageComptes + 1) * PAR_PAGE);
     el.className = "";
-    el.innerHTML = !tous.length ? '<p class="muted">Aucun compte : créez-les avec « Ajouter un compte ».</p>' :
-      `<table class="comptes"><thead><tr><th>E-mail ou identifiant</th><th>Nom</th><th>Rôle</th><th>Tables</th><th></th></tr></thead><tbody>${l.map((x) => { const id = E.identifiant(x.email || ""), t = tablesDe(x.user_id);
+    el.innerHTML = !listeComptes.length ? '<p class="muted">Aucun compte : créez-les avec « Ajouter un compte ».</p>' : !tous.length ? `<p class="muted">Aucun compte ne correspond à « ${esc(filtreComptes.trim())} ».</p>` :
+      `<table class="comptes"><thead><tr>${th("id", "E-mail ou identifiant")}${th("nom", "Nom")}${th("role", "Rôle")}${th("tables", "Tables")}<th></th></tr></thead><tbody>${l.map((x) => { const id = E.identifiant(x.email || ""), t = tablesDe(x.user_id);
         return `<tr data-uid="${esc(x.user_id)}" tabindex="0" title="Modifier ce membre">
         <td class="c-id">${id !== x.email ? `👤 <b>${esc(id)}</b>` : esc(x.email || "—")}<div class="muted" style="font-size:12px">${x.derniere_connexion ? "dernière connexion " + dateHeure(x.derniere_connexion) : "jamais connecté"}</div></td>
         <td class="c-nom">${esc(x.nom || "—")}</td>
