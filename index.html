@@ -244,9 +244,9 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 </section>
 
 <section class="card" id="promCard" aria-labelledby="h-prom" hidden>
-<h2 id="h-prom">Votre virement</h2>
-<p class="sub">Les promesses de don se règlent par virement. Vous recevrez le RIB d'IMAR-ONG par e-mail.</p>
-<div class="field" id="fDate"><label for="datev">Date prévue de votre virement <i>*</i></label><input id="datev" type="date"><div class="msg">Choisissez une date à partir d'aujourd'hui.</div></div>
+<h2 id="h-prom">Date de votre versement</h2>
+<p class="sub">Quand pensez-vous régler votre promesse ?</p>
+<div class="field" id="fDate"><label for="datev">Date prévue du versement <i>*</i></label><input id="datev" type="date"><div class="msg">Choisissez une date à partir d'aujourd'hui.</div></div>
 </section>
 
 <section class="card" id="plusCard" aria-labelledby="h-plus">
@@ -355,7 +355,7 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 <script src="assets/dateheure.js"></script>
 <script src="assets/vendor/libphonenumber-max-1.13.18.js"></script>
 <script>
-const APP_VERSION="20261211171928";
+const APP_VERSION="20261211175732";
 {
 const TYPES={
  perso:{rate:.66,label:"Particulier",sub:"Grâce à la réduction d'impôt de 66 %, votre don vous coûte trois fois moins.",
@@ -377,6 +377,11 @@ const PAYS=[
 
  {k:"virement",t:"Virement",s:"Vers le compte d'IMAR-ONG",i:'<path d="M3 10l9-6 9 6" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',h:"Un bénévole vous communique le RIB de l'association. Indiquez la référence de votre don dans le libellé du virement."}
 ];
+// Promesse : mêmes moyens que les dons, réglés plus tard, sans paiement en ligne (la carte se règle sur le site ou dans les locaux de l'association).
+const PAYS_PROM={carte:{s:"Sur le site d'IMAR-ONG ou dans ses locaux",h:"Vous réglerez par carte bancaire à la date choisie, sur le site internet d'IMAR-ONG ou dans ses locaux. Aucun paiement n'est demandé ce soir."},
+ cheque:{s:"À l'ordre d'IMAR-ONG",h:"Vous remettrez votre chèque à l'ordre d'IMAR-ONG à la date choisie (dans ses locaux ou par courrier)."},
+ especes:{s:"Dans les locaux d'IMAR-ONG",h:"Vous déposerez la somme dans les locaux d'IMAR-ONG à la date choisie ; le reçu fiscal reste valable."},
+ virement:{s:"Vers le compte d'IMAR-ONG",h:"Un bénévole vous communique le RIB de l'association. Indiquez la référence de votre promesse dans le libellé du virement."}};
 const $=id=>document.getElementById(id);
 const eur=n=>new Intl.NumberFormat("fr-FR",{maximumFractionDigits:0}).format(Math.round(n))+" €";
 let NB_TABLES=+localStorage.getItem("nb-tables")||15; // réglé dans l'admin (reglages.nb_tables), relu au chargement
@@ -407,7 +412,7 @@ const ICARTE='<rect x="2" y="5" width="20" height="14" rx="2.5" stroke="currentC
 // Une seule option « Carte bancaire » : à la validation, une fenêtre demande « en ligne » (Mollie ; seule la carte est mise en avant, la page Mollie propose aussi PayPal / Apple Pay) ou « terminal ».
 const CARTE={off:{s:"Sur le terminal d'un bénévole",h:"Après validation, un bénévole vient à votre table avec un terminal de paiement."},
  on:{s:"En ligne ou sur le terminal d'un bénévole",h:"Après validation, vous choisissez : payer en ligne par carte bancaire ou sur le terminal d'un bénévole."}};
-function appliquerPaiement(){Object.assign(PAYS.find(x=>x.k==="carte"),CARTE[EN_LIGNE?"on":"off"]);
+function appliquerPaiement(){Object.assign(PAYS.find(x=>x.k==="carte"),CARTE[EN_LIGNE&&!PROM?"on":"off"]);if(PROM)PAYS.forEach(p=>Object.assign(p,PAYS_PROM[p.k]||{}));
  $("pays").innerHTML=PAYS.map(p=>`<button type="button" class="pay" data-k="${p.k}" aria-pressed="${p.k===st.pay}"><svg viewBox="0 0 24 24">${p.i}</svg><div><b>${p.t}</b><span>${p.s}</span></div></button>`).join("");
  $("testBan").hidden=MODE_PAIEMENT!=="test";$("priveBan").hidden=!PRIVE;if(!EN_LIGNE)st.mode=null}
 appliquerPaiement();
@@ -440,7 +445,7 @@ function render(){
 }
 // Statistiques anonymes : étapes atteintes du formulaire (jamais les valeurs saisies).
 function suiviEtapes(){const S=window.Stats;if(!S)return;
- if(st.amount)S.etape("montant");if(st.table)S.etape("table");if(!PROM&&st.pay)S.etape("moyen");if(PROM&&$("datev").value)S.etape("date")}
+ if(st.amount)S.etape("montant");if(st.table)S.etape("table");if(st.pay)S.etape("moyen");if(PROM&&$("datev").value)S.etape("date")}
 const grilleTables=()=>{$("tgrid").innerHTML=Array.from({length:NB_TABLES},(_,i)=>`<button type="button" data-n="${i+1}" aria-pressed="false" aria-label="Table ${i+1}${nomT(i+1)?" : "+esc(nomT(i+1)):""}">${i+1}${nomT(i+1)?`<small${Math.max(...nomT(i+1).split(/\s+/).map(w=>w.length))>=11?' class="long"':""}>${esc(nomT(i+1).replace(/-/g,"\u2011"))}</small>`:""}</button>`).join("");if(st.table>NB_TABLES){st.table=null;render()}};
 grilleTables();
 function ouvrirTables(){document.querySelectorAll("#tgrid button").forEach(b=>b.setAttribute("aria-pressed",String(+b.dataset.n===st.table)));openOv($("tblOv"));
@@ -566,7 +571,7 @@ if(BASE){lireConfig().catch(()=>appel("tables_publiques",{}).then(appliquerTable
 if(BASE)appel("mode_demo",{}).then(d=>{if(d===true){BASE=false;$("demoBan").hidden=false}}).catch(()=>{});
 const uuid=()=>crypto.randomUUID?crypto.randomUUID():"10000000-1000-4000-8000-100000000000".replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16));
 function charge(){const o=isOrg(),v=id=>$(id).value.trim(),recu=$("recu").checked;
- return {client_id:st.cid,nature:PROM?"promesse":"don",type:st.type,montant:st.amount,moyen:PROM?"virement":st.pay,en_ligne:!PROM&&st.pay==="carte"&&st.mode==="enligne",retour:location.href.split("#")[0].split("?")[0]+(PROM?"?promesse":""),
+ return {client_id:st.cid,nature:PROM?"promesse":"don",type:st.type,montant:st.amount,moyen:st.pay,en_ligne:!PROM&&st.pay==="carte"&&st.mode==="enligne",retour:location.href.split("#")[0].split("?")[0]+(PROM?"?promesse":""),
   table:st.table,date_promesse:PROM?$("datev").value:null,raison_sociale:o?v("org"):null,siret:o?v("siret"):null,
   prenom:v("prenom"),nom:v("nom"),telephone:telInfo(v("tel")).f||v("tel"),email:v("mail"),recu,adresse:recu?v("rue"):null,code_postal:recu?v("cp"):null,ville:recu?v("ville"):null,newsletter:$("newsletter").checked,projet:st.projet||null,micro:v("micro")||null}}
 
@@ -579,7 +584,7 @@ async function submit(e){
  if(!st.amount){const c=$("other").closest(".custom");$("other").focus();c.scrollIntoView({behavior:"smooth",block:"center"});c.style.borderColor="var(--err)";setTimeout(()=>c.style.borderColor="",1500);return}
  if(!st.table){$("tblMsg").classList.add("on");$("tblBtn").setAttribute("aria-invalid","true");first=$("tblBtn")}
  if(PROM){if(!$("datev").value||$("datev").value<today()){$("fDate").classList.add("bad");first=first||$("datev")}else $("fDate").classList.remove("bad")}
- else if(!st.pay){$("payMsg").style.display="block";first=first||$("pays")}
+ if(!st.pay){$("payMsg").style.display="block";first=first||$("pays")}
  Object.keys(rules).forEach(id=>{if(!check(id))first=first||$(id)});
  if(first){window.Stats&&Stats.etape("champs_manquants",{premier:first.id||first.name||null});first.scrollIntoView({behavior:"smooth",block:"center"});if(first.focus)first.focus({preventScroll:true});return}
  const p=PAYS.find(x=>x.k===st.pay),contact=$("prenom").value.trim()+" "+$("nom").value.trim();
@@ -618,11 +623,15 @@ async function submit(e){
   const ov=$("okOv"),dv=$("datev").value;
   ov.querySelectorAll(".nm").forEach(x=>x.textContent=name);
   ov.querySelector(".okLead").textContent=`Votre promesse de don de ${eur(st.amount)} est bien enregistrée.`;
-  ov.querySelector(".pm").textContent=`Virement prévu le ${frDate(dv)}. Le RIB d'IMAR-ONG vous est envoyé par e-mail : indiquez la référence ${ref} dans le libellé.`;
+  const quand=frDate(dv);
+  ov.querySelector(".pm").textContent=st.pay==="carte"?`Paiement par carte bancaire prévu le ${quand}, sur le site internet d'IMAR-ONG ou dans ses locaux. Gardez votre référence : ${ref}.`
+   :st.pay==="cheque"?`Chèque à l'ordre d'IMAR-ONG prévu le ${quand}, à remettre dans ses locaux ou par courrier. Notez la référence ${ref} au dos.`
+   :st.pay==="especes"?`Versement en espèces prévu le ${quand}, dans les locaux d'IMAR-ONG. Gardez votre référence : ${ref}.`
+   :`Virement prévu le ${quand}. Un bénévole vous communique le RIB d'IMAR-ONG : indiquez la référence ${ref} dans le libellé.`;
   $("promBox").hidden=false;
-  promCtx={ref,date:dv,montant:st.amount,cid:st.cid};
+  promCtx={ref,date:dv,montant:st.amount,cid:st.cid,pay:st.pay};
   const dl=ov.querySelector(".recap");dl.textContent="";
-  rows.concat([["Virement prévu",frDate(dv)]]).forEach(([k,v])=>{const dt=document.createElement("dt");dt.textContent=k;const dd=document.createElement("dd");dd.textContent=v;dl.append(dt,dd)});
+  rows.concat([["Paiement",p?p.t:"—"],["Versement prévu",frDate(dv)]]).forEach(([k,v])=>{const dt=document.createElement("dt");dt.textContent=k;const dd=document.createElement("dd");dd.textContent=v;dl.append(dt,dd)});
   openOv(ov);return;
  }
  if(st.mode==="enligne"&&!BASE){simulerPaiement(name,"en ligne");return} // simulation : pas de base ou mode démo
@@ -660,9 +669,9 @@ $("icsBtn").addEventListener("click",()=>{if(!promCtx)return;
  const d=promCtx.date.replace(/-/g,""),stamp=new Date().toISOString().replace(/[-:]/g,"").slice(0,15)+"Z";
  const ics=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//IMAR-ONG//Promesse de don//FR","CALSCALE:GREGORIAN","BEGIN:VEVENT",
   `UID:${promCtx.ref}@imar-ong`,`DTSTAMP:${stamp}`,`DTSTART:${d}T090000`,`DTEND:${d}T093000`,
-  `SUMMARY:Virement promesse de don IMAR-ONG (${eur(promCtx.montant).replace(/\u202f|\u00a0/g," ")})`,
-  `DESCRIPTION:Promesse de don pour la Soirée de solidarité Gaza.\\nRéférence à indiquer dans le libellé du virement : ${promCtx.ref}`,
-  "BEGIN:VALARM","TRIGGER:-PT0M","ACTION:DISPLAY","DESCRIPTION:Virement IMAR-ONG","END:VALARM","END:VEVENT","END:VCALENDAR"].join("\r\n");
+  `SUMMARY:${({carte:"Paiement par carte",cheque:"Chèque",especes:"Versement en espèces"})[promCtx.pay]||"Virement"} promesse de don IMAR-ONG (${eur(promCtx.montant).replace(/\u202f|\u00a0/g," ")})`,
+  `DESCRIPTION:Promesse de don pour la Soirée de solidarité Gaza.\\n${promCtx.pay==="carte"?"À régler sur le site internet d'IMAR-ONG ou dans ses locaux. ":promCtx.pay==="especes"?"À déposer dans les locaux d'IMAR-ONG. ":""}Référence : ${promCtx.ref}`,
+  "BEGIN:VALARM","TRIGGER:-PT0M","ACTION:DISPLAY","DESCRIPTION:Promesse de don IMAR-ONG","END:VALARM","END:VEVENT","END:VCALENDAR"].join("\r\n");
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([ics],{type:"text/calendar"}));a.download=`promesse-${promCtx.ref}.ics`;document.body.append(a);a.click();a.remove();
  setTimeout(()=>URL.revokeObjectURL(a.href),5000)});
 let lastFocus=null;
@@ -760,11 +769,11 @@ $("f").addEventListener("submit",submit);
 $("f").addEventListener("input",e=>{if(e.target.matches("#prenom,#nom,#tel,#mail,#org,#siret,#rue,#cp,#ville"))window.Stats&&Stats.etape("coordonnees")});
 $("f").addEventListener("change",suiviEtapes);
 retourPaiement();
-if(PROM){document.title="Promesse de don · Solidarité Gaza";$("topSub").textContent="Promesse de don · versement par virement";
- $("h-amt").textContent="Votre promesse";$("payCard").hidden=true;$("promCard").hidden=false;$("go").textContent="Enregistrer ma promesse";
+if(PROM){document.title="Promesse de don · Solidarité Gaza";$("topSub").textContent="Promesse de don · réglée plus tard";
+ $("h-amt").textContent="Votre promesse";$("promCard").hidden=false;$("h-pay").textContent="Je réglerai par";$("payCard").querySelector(".sub").textContent="Aucun paiement ce soir : vous réglerez à la date choisie.";$("go").textContent="Enregistrer ma promesse";
  $("datev").min=today();DateHeure.monter($("datev"),{placeholder:"Choisir la date du virement"});$("datev").addEventListener("change",()=>{if($("datev").value>=today())$("fDate").classList.remove("bad")});
  document.querySelector(".recapbox span").textContent="Montant de votre promesse"}
-function reset(){window.Stats&&Stats.nouveauParcours();$("f").reset();telAvant="";$("telTape").textContent=$("telReste").textContent="";st.projet=null;grilleProjets();$("datev").value="";st.mode=null;st.amount=0;st.cid=null;st.repli=false;$("sendErr").classList.remove("on");st.pay=PROM?"virement":null;$("promBox").hidden=true;$("fDate").classList.remove("bad");st.type="perso";st.table=null;$("tblMsg").classList.remove("on");$("tblBtn").removeAttribute("aria-invalid");$("addr").hidden=true;$("netBox").classList.remove("on");$("modeBtn").setAttribute("aria-expanded","false");
+function reset(){window.Stats&&Stats.nouveauParcours();$("f").reset();telAvant="";$("telTape").textContent=$("telReste").textContent="";st.projet=null;grilleProjets();$("datev").value="";st.mode=null;st.amount=0;st.cid=null;st.repli=false;$("sendErr").classList.remove("on");st.pay=null;$("promBox").hidden=true;$("fDate").classList.remove("bad");st.type="perso";st.table=null;$("tblMsg").classList.remove("on");$("tblBtn").removeAttribute("aria-invalid");$("addr").hidden=true;$("netBox").classList.remove("on");$("modeBtn").setAttribute("aria-expanded","false");
  $("payMsg").style.display="none";applyType();window.scrollTo({top:0,behavior:"smooth"})}
 try{localStorage.removeItem("don-gaza")}catch(e){}
 window.addEventListener("pageshow",e=>{if(e.persisted)reset()});

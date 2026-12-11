@@ -294,7 +294,9 @@ begin
   if v_montant is null or v_montant < 1 or v_montant > 1000000 then raise exception 'Montant invalide' using errcode = '22023'; end if;
   if v_table is null or v_table < 1 or v_table > (select nb_tables from reglages) then raise exception 'Numéro de table invalide' using errcode = '22023'; end if;
   if v_nature = 'promesse' then
-    v_moyen := 'virement';   -- promesses : virement uniquement
+    -- promesses : carte (plus tard, sur le site ou dans les locaux de l'asso), chèque, espèces ou virement ; jamais en ligne ici.
+    v_moyen := coalesce(v_moyen, 'virement');   -- anciennes pages encore ouvertes : virement par défaut
+    if v_moyen not in ('carte','cheque','especes','virement') then raise exception 'Moyen de paiement invalide' using errcode = '22023'; end if;
     if v_date is null or v_date < current_date - 1 or v_date > current_date + 400 then
       raise exception 'Date de virement invalide' using errcode = '22023';
     end if;
@@ -310,7 +312,7 @@ begin
   end if;
   if v_type <> 'perso' and _txt(d,'raison_sociale',200) is null then raise exception 'Raison sociale manquante' using errcode = '22023'; end if;
   perform _txt(d,'siret',20), _txt(d,'adresse',200), _txt(d,'code_postal',10), _txt(d,'ville');
-  v_en_ligne := v_service and v_moyen in ('carte','paypal') and coalesce((d->>'en_ligne')::boolean,false);
+  v_en_ligne := v_service and v_nature = 'don' and v_moyen in ('carte','paypal') and coalesce((d->>'en_ligne')::boolean,false);
   if v_moyen = 'paypal' and not v_en_ligne then raise exception 'PayPal se paie uniquement en ligne' using errcode = '22023'; end if;
 
   -- Même don repris après un paiement en ligne en attente ou échoué (réessai, terminal, autre moyen) : on met à jour la ligne.
