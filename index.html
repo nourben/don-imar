@@ -57,6 +57,11 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 .projs button[aria-pressed=true]{border-color:var(--olive);background:color-mix(in srgb,var(--olive) 12%,var(--card));color:var(--olive)}
 .field input:focus{outline:3px solid color-mix(in srgb,var(--olive) 30%,transparent);border-color:var(--olive)}
 .field.bad input,.field.bad .dh-btn{border-color:var(--err)}
+/* Masque du téléphone : la suite attendue du numéro s'affiche en grisé derrière la saisie (06 12 __ __ __) */
+.masque{position:relative;background:var(--card);border-radius:12px}
+.masque input{position:relative;background:transparent!important}
+.mq{position:absolute;inset:0;display:flex;align-items:center;padding:0 15.5px;font:16px Inter,sans-serif;white-space:pre;color:#a9b2ba;pointer-events:none;overflow:hidden;letter-spacing:normal}
+.mq i{font-style:normal;color:transparent}
 .field .dh-btn{--dh:var(--olive);border-radius:12px}
 .msg{color:var(--err);font-size:13px;margin-top:5px;display:none}
 .senderr{display:none;background:#fdecea;border:1px solid #f5c2bd;color:#8a1c12;border-radius:12px;padding:10px 14px;margin-top:12px;font-size:14px}
@@ -254,7 +259,7 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 <div class="field"><label for="prenom">Prénom <i>*</i></label><input id="prenom" autocomplete="off"><div class="msg">Indiquez le prénom.</div></div>
 <div class="field"><label for="nom">Nom <i>*</i></label><input id="nom" autocomplete="off"><div class="msg">Indiquez le nom.</div></div>
 </div>
-<div class="field"><label for="tel">Téléphone <i>*</i> <small>· étranger : avec l'indicatif (+32, +44…)</small></label><input id="tel" type="tel" inputmode="tel" autocomplete="off" maxlength="25" placeholder="06 12 34 56 78 ou +32 470 12 34 56"><div class="msg" id="telMsg">Numéro invalide.</div></div>
+<div class="field"><label for="tel">Téléphone <i>*</i> <small>· étranger : avec l'indicatif (+32, +44…)</small></label><div class="masque"><span class="mq" aria-hidden="true"><i id="telTape"></i><span id="telReste"></span></span><input id="tel" type="tel" inputmode="tel" autocomplete="off" maxlength="25" placeholder="06 12 34 56 78 ou +32 470 12 34 56"></div><div class="msg" id="telMsg">Numéro invalide.</div></div>
 <div class="field"><label for="mail">E-mail <i>*</i></label><input id="mail" type="email" inputmode="email" autocomplete="off" placeholder="prenom@exemple.fr"><div class="msg">Adresse e-mail invalide.</div></div>
 <div class="addr" id="addr" hidden>
 <div class="field"><label for="rue"><span id="rueLbl">Adresse</span> <i>*</i></label><input id="rue" autocomplete="off" placeholder="12 rue des Oliviers"><div class="msg">Indiquez l'adresse.</div></div>
@@ -344,7 +349,7 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 <script src="assets/dateheure.js"></script>
 <script src="assets/vendor/libphonenumber-max-1.13.18.js"></script>
 <script>
-const APP_VERSION="20261211151907";
+const APP_VERSION="20261211152458";
 {
 const TYPES={
  perso:{rate:.66,label:"Particulier",sub:"Grâce à la réduction d'impôt de 66 %, votre don vous coûte trois fois moins.",
@@ -458,12 +463,32 @@ function telInfo(v){const b=telBrut(v),L=LP();if(!b)return{ok:false,vide:true};
  let p=null;try{p=L.parsePhoneNumber(b,"FR")}catch(e){}
  if(!p||!p.isValid())return{ok:false,etranger:b.startsWith("+")&&!b.startsWith("+33")};
  return{ok:true,f:p.country==="FR"?p.formatNational():p.formatInternational()}}
-$("tel").addEventListener("input",e=>{const el=e.target,fin=el.selectionStart===el.value.length;let v=el.value.replace(/[^\d+ ()-]/g,"");
- if(/^\s*00/.test(v))v="+"+v.replace(/^\s*00/,"");
- if(!v.trim().startsWith("+")){const d=v.replace(/\D/g,"");v=d.startsWith("0")?d.slice(0,10).replace(/(\d{2})(?=\d)/g,"$1 "):d.slice(0,15)}
- else if(fin&&LP()){try{v=new (LP().AsYouType)().input("+"+v.replace(/\D/g,""))}catch(err){}}
- el.value=v});
-$("tel").addEventListener("blur",()=>{const i=telInfo($("tel").value);if(i.ok&&i.f)$("tel").value=i.f});
+// Masque : le numéro se met en forme pendant la frappe (France : 06 12 34 56 78 ; étranger : +44 7400 123456)
+// et la suite attendue s'affiche en grisé. Le curseur reste après le même chiffre, l'effacement saute les espaces.
+const chiffresTel=v=>{v=String(v||"");const t=v.trim(),plus=t.startsWith("+")||t.startsWith("00");let d=v.replace(/\D/g,"");if(!t.startsWith("+")&&t.startsWith("00"))d=d.slice(2);return{plus,d}};
+function gabaritTel(plus,d){const L=LP();if(!plus&&!d)return{aff:"",reste:""};if(plus&&!d)return{aff:"+",reste:""};
+ const max=plus?15:(d.startsWith("0")?10:9);d=d.slice(0,max);const pre=plus?"+":"",pays=plus?undefined:"FR";
+ if(!L)return{aff:plus?pre+d:(d.startsWith("0")?d.replace(/(\d{2})(?=\d)/g,"$1 "):d),reste:"",d};
+ const fmt=x=>{try{return new L.AsYouType(pays).input(pre+x)}catch(e){return pre+x}};
+ // Longueur attendue : la plus courte qui donne un numéro VALIDE (en complétant avec des chiffres d'essai), sinon simplement possible.
+ const essai=(test)=>{for(let k=d.length;k<=max;k++)for(const c of "0512346789"){const x=d+c.repeat(k-d.length);let ok=false;try{ok=test(pre+x)}catch(e){}if(ok)return fmt(x);if(k===d.length)break}return null};
+ // Indicatif pas encore complet (+3…) : pas de masque, on ne devine pas le pays.
+ if(plus){let cc;try{const a=new L.AsYouType();a.input("+"+d);cc=a.getCallingCode()}catch(e){}if(!cc)return{aff:fmt(d),reste:"",d};if(d===String(cc))return{aff:"+"+d,reste:" …",d}}
+ let complet=!plus&&d.startsWith("0")?fmt(d+"6".repeat(10-d.length)):essai(x=>L.isValidPhoneNumber(x,pays))||essai(x=>L.isPossiblePhoneNumber(x,pays));
+ if(!complet)return{aff:fmt(d),reste:"",d};
+ let n=0,i=0;for(;i<complet.length&&n<d.length;i++)if(/\d/.test(complet[i]))n++;
+ return{aff:complet.slice(0,i),reste:complet.slice(i).replace(/\d/g,"_"),d}}
+function majMasqueTel(){const v=$("tel").value,{plus,d}=chiffresTel(v),g=gabaritTel(plus,d);$("telTape").textContent=v?g.aff:"";$("telReste").textContent=v&&g.aff===v?g.reste:""}
+let telAvant="";
+$("tel").addEventListener("input",e=>{const el=e.target,brut=el.value,pos=el.selectionStart??brut.length;
+ let{plus,d}=chiffresTel(brut);let avant=brut.slice(0,pos).replace(/\D/g,"").length;if(!brut.trim().startsWith("+")&&brut.trim().startsWith("00"))avant=Math.max(0,avant-2);
+ // Effacer juste après un espace : on efface le chiffre précédent au lieu de l'espace (sinon rien ne bougerait).
+ if(e.inputType==="deleteContentBackward"&&d===chiffresTel(telAvant).d&&avant>0){d=d.slice(0,avant-1)+d.slice(avant);avant--}
+ const g=gabaritTel(plus,d),aff=g.aff;el.value=aff;telAvant=aff;
+ let c=0,i=0;if(avant===0)i=plus?1:0;else for(;i<aff.length;i++){if(/\d/.test(aff[i])&&++c===avant){i++;break}}
+ try{el.setSelectionRange(i,i)}catch(err){}majMasqueTel()});
+$("tel").addEventListener("blur",()=>{const i=telInfo($("tel").value);if(i.ok&&i.f)$("tel").value=i.f;telAvant=$("tel").value;majMasqueTel()});
+$("tel").addEventListener("focus",majMasqueTel);
 $("cp").addEventListener("input",e=>{e.target.value=e.target.value.replace(/\D/g,"").slice(0,5)});
 
 const isOrg=()=>st.type!=="perso";
@@ -675,7 +700,7 @@ function etatS5(etat,txt){const echec=etat==="echec";$("s5h").textContent=echec?
 // Reprendre le formulaire après un paiement non abouti (même don : même client_id), pour choisir un autre moyen.
 function restaurer(d){reset();st.cid=d.client_id;st.type=d.type||"perso";applyType();st.amount=+d.montant||0;$("other").value=st.amount||"";st.table=d.table||null;
  const v={prenom:d.prenom,nom:d.nom,tel:d.telephone,mail:d.email,org:d.raison_sociale,siret:d.siret,rue:d.adresse,cp:d.code_postal,ville:d.ville};
- for(const[k,x]of Object.entries(v))if(x&&$(k))$(k).value=x;$("recu").checked=!!d.recu;$("addr").hidden=!d.recu;$("newsletter").checked=!!d.newsletter;st.projet=d.projet||null;$("micro").value=d.micro||"";grilleProjets();render()}
+ for(const[k,x]of Object.entries(v))if(x&&$(k))$(k).value=x;telAvant=$("tel").value;majMasqueTel();$("recu").checked=!!d.recu;$("addr").hidden=!d.recu;$("newsletter").checked=!!d.newsletter;st.projet=d.projet||null;$("micro").value=d.micro||"";grilleProjets();render()}
 async function retourPaiement(){
  const ref=new URLSearchParams(location.search).get("paiement");if(!ref||!BASE)return;
  history.replaceState(null,"",location.pathname+(PROM?"?promesse":""));
@@ -733,7 +758,7 @@ if(PROM){document.title="Promesse de don · Solidarité Gaza";$("topSub").textCo
  $("h-amt").textContent="Votre promesse";$("payCard").hidden=true;$("promCard").hidden=false;$("go").textContent="Enregistrer ma promesse";
  $("datev").min=today();DateHeure.monter($("datev"),{placeholder:"Choisir la date du virement"});$("datev").addEventListener("change",()=>{if($("datev").value>=today())$("fDate").classList.remove("bad")});
  document.querySelector(".recapbox span").textContent="Montant de votre promesse"}
-function reset(){window.Stats&&Stats.nouveauParcours();$("f").reset();st.projet=null;grilleProjets();$("datev").value="";st.mode=null;st.amount=0;st.cid=null;st.repli=false;$("sendErr").classList.remove("on");st.pay=PROM?"virement":null;$("promBox").hidden=true;$("fDate").classList.remove("bad");st.type="perso";st.table=null;$("tblMsg").classList.remove("on");$("tblBtn").removeAttribute("aria-invalid");$("addr").hidden=true;$("netBox").classList.remove("on");$("modeBtn").setAttribute("aria-expanded","false");
+function reset(){window.Stats&&Stats.nouveauParcours();$("f").reset();telAvant="";$("telTape").textContent=$("telReste").textContent="";st.projet=null;grilleProjets();$("datev").value="";st.mode=null;st.amount=0;st.cid=null;st.repli=false;$("sendErr").classList.remove("on");st.pay=PROM?"virement":null;$("promBox").hidden=true;$("fDate").classList.remove("bad");st.type="perso";st.table=null;$("tblMsg").classList.remove("on");$("tblBtn").removeAttribute("aria-invalid");$("addr").hidden=true;$("netBox").classList.remove("on");$("modeBtn").setAttribute("aria-expanded","false");
  $("payMsg").style.display="none";applyType();window.scrollTo({top:0,behavior:"smooth"})}
 try{localStorage.removeItem("don-gaza")}catch(e){}
 window.addEventListener("pageshow",e=>{if(e.persisted)reset()});
