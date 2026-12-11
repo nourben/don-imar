@@ -72,6 +72,7 @@
   }
   addEventListener("error", (e) => {
     if (e.target && e.target !== window && e.target.tagName) {   // ressource introuvable (image, script…)
+      if (e.target.closest && e.target.closest(".eveil")) return;   // vidéo « écran allumé » du grand écran : facultative, pas une erreur
       const src = (e.target.src || e.target.href || "").split("/").pop().split("?")[0];
       erreur(`Ressource non chargée : ${e.target.tagName.toLowerCase()} ${src}`, { genre: "ressource" }); return;
     }
