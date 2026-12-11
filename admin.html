@@ -33,9 +33,10 @@
 .comptes td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
 .comptes .neuf{background:#fff6e5;color:#6b4a00;border-radius:99px;padding:1px 8px;font-size:12px;font-weight:600;margin-left:6px}
 /* Mobile : e-mail/identifiant + ⋮ sur la 1re ligne, puis nom et rôle, puis tables (si attribuées). */
-@media(max-width:700px){.comptes thead{display:none}.comptes tr{display:grid;grid-template-columns:1fr auto;grid-template-areas:"id menu" "nom role" "tab tab";align-items:center;gap:6px 12px;padding:12px 0;border-bottom:1px solid var(--line)}.comptes td{border:0;padding:0;min-width:0}
+@media(max-width:700px){.comptes thead{display:none}.comptes tr{display:grid;grid-template-columns:1fr auto;grid-template-areas:"id menu" "nom role" "tab tab" "cx cx";align-items:center;gap:6px 12px;padding:12px 0;border-bottom:1px solid var(--line)}.comptes td{border:0;padding:0;min-width:0}
 .comptes .c-id{grid-area:id;overflow-wrap:anywhere}.comptes .c-menu{grid-area:menu;align-self:start}.comptes .c-nom{grid-area:nom;font-weight:600}.comptes .c-role{grid-area:role;justify-self:end}
-.comptes .c-tab{grid-area:tab;font-size:13px;color:var(--mute)}.comptes .c-tab::before{content:"Tables : "}.comptes .c-tab.vide{display:none}}
+.comptes .c-tab{grid-area:tab;font-size:13px;color:var(--mute)}.comptes .c-tab::before{content:"Tables : "}.comptes .c-tab.vide{display:none}.comptes .c-cx{grid-area:cx;font-size:12px;color:var(--mute)}.comptes .c-cx::before{content:"Dernière connexion : "}}
+.comptes .c-cx{white-space:nowrap}
 .rub>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px}
 .rub>summary::-webkit-details-marker{display:none}
 .rub>summary::after{content:"";margin-left:auto;width:10px;height:10px;border-right:2.5px solid var(--mute);border-bottom:2.5px solid var(--mute);transform:rotate(45deg);transition:transform .2s}
@@ -195,7 +196,7 @@
     // Ligne d'un membre ou bouton ⋮ : fenêtre d'édition
     c.querySelector("#cFiltre").addEventListener("input", (e) => { filtreComptes = e.target.value; pageComptes = 0; afficherComptes(); });
     c.querySelector("#comptes").addEventListener("click", (e) => { const t = e.target.closest("[data-tri]");
-      if (t) { triComptes = { col: t.dataset.tri, sens: triComptes.col === t.dataset.tri ? -triComptes.sens : 1 }; localStorage.setItem("admin-tri-comptes", JSON.stringify(triComptes)); pageComptes = 0; afficherComptes(); document.querySelector(`#comptes [data-tri="${t.dataset.tri}"]`)?.focus(); return; }
+      if (t) { triComptes = { col: t.dataset.tri, sens: triComptes.col === t.dataset.tri ? -triComptes.sens : t.dataset.tri === "connexion" ? -1 : 1 }; localStorage.setItem("admin-tri-comptes", JSON.stringify(triComptes)); pageComptes = 0; afficherComptes(); document.querySelector(`#comptes [data-tri="${t.dataset.tri}"]`)?.focus(); return; }
       const b = e.target.closest("[data-pg]"); if (b) { if (!b.disabled) { pageComptes = +b.dataset.pg; afficherComptes(); } return; }
       const tr = e.target.closest("tr[data-uid]"); if (tr) ouvrirMembre(tr.dataset.uid); });
     c.querySelector("#comptes").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("tr[data-uid]")) ouvrirMembre(e.target.dataset.uid); });
@@ -491,7 +492,7 @@
   const sansAccent = (v) => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const ORDRE_ROLES = ["admin", "responsable", "regie", "benevole"];
   const CLES_TRI = { id: (x) => E.identifiant(x.email || ""), nom: (x) => x.nom || "", role: (x) => { const i = ORDRE_ROLES.indexOf(x.role); return i < 0 ? 99 : i; },
-    tables: (x) => tablesDe(x.user_id)[0] ?? Infinity };
+    tables: (x) => tablesDe(x.user_id)[0] ?? Infinity, connexion: (x) => x.derniere_connexion ? new Date(x.derniere_connexion).getTime() : Infinity };
   function comptesVisibles() {
     const q = sansAccent(filtreComptes.trim()), cle = CLES_TRI[triComptes.col] || CLES_TRI.nom, s = triComptes.sens;
     const l = !q ? listeComptes.slice() : listeComptes.filter((x) => [x.email, E.identifiant(x.email || ""), x.nom].some((v) => sansAccent(v).includes(q)));
@@ -518,12 +519,13 @@
     const l = tous.slice(pageComptes * PAR_PAGE, (pageComptes + 1) * PAR_PAGE);
     el.className = "";
     el.innerHTML = !listeComptes.length ? '<p class="muted">Aucun compte : créez-les avec « Ajouter un compte ».</p>' : !tous.length ? `<p class="muted">Aucun compte ne correspond à « ${esc(filtreComptes.trim())} ».</p>` :
-      `<table class="comptes"><thead><tr>${th("id", "E-mail ou identifiant")}${th("nom", "Nom")}${th("role", "Rôle")}${th("tables", "Tables")}<th></th></tr></thead><tbody>${l.map((x) => { const id = E.identifiant(x.email || ""), t = tablesDe(x.user_id);
+      `<table class="comptes"><thead><tr>${th("id", "E-mail ou identifiant")}${th("nom", "Nom")}${th("role", "Rôle")}${th("tables", "Tables")}${th("connexion", "Dernière connexion")}<th></th></tr></thead><tbody>${l.map((x) => { const id = E.identifiant(x.email || ""), t = tablesDe(x.user_id);
         return `<tr data-uid="${esc(x.user_id)}" tabindex="0" title="Modifier ce membre">
-        <td class="c-id">${id !== x.email ? `👤 <b>${esc(id)}</b>` : esc(x.email || "—")}<div class="muted" style="font-size:12px">${x.derniere_connexion ? "dernière connexion " + dateHeure(x.derniere_connexion) : "jamais connecté"}</div></td>
+        <td class="c-id">${id !== x.email ? `👤 <b>${esc(id)}</b>` : esc(x.email || "—")}</td>
         <td class="c-nom">${esc(x.nom || "—")}</td>
         <td class="c-role"><span class="rl${x.role ? "" : " aucun"}">${x.role ? E.ROLES[x.role] : "sans rôle"}</span></td>
         <td class="c-tab${t.length ? "" : " vide"}">${t.length ? t.join(", ") : '<span class="muted">—</span>'}</td>
+        <td class="c-cx">${x.derniere_connexion ? dateHeure(x.derniere_connexion) : '<span class="muted">jamais</span>'}</td>
         <td class="c-menu" style="text-align:right"><button class="btn kebab" type="button" aria-label="Modifier ${esc(x.nom || id)}" title="Modifier">⋮</button></td></tr>`; }).join("")}</tbody></table>` +
       (nbPages > 1 ? `<nav class="pages" aria-label="Pages des comptes"><button class="btn" type="button" data-pg="${pageComptes - 1}"${pageComptes ? "" : " disabled"}>‹ Précédent</button>
         <span class="muted">Page ${pageComptes + 1} / ${nbPages} · ${tous.length} comptes</span>
