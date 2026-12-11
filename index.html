@@ -332,7 +332,6 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 <p class="attente" id="attente" hidden>Pas de réseau pour l'instant : votre don est gardé sur ce téléphone et sera transmis automatiquement dès le retour de la connexion. Laissez cette page ouverte et montrez cet écran à un bénévole.</p>
 <div class="prombox" id="promBox" hidden>
 <button type="button" class="prombtn" id="icsBtn"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Ajouter à mon calendrier</button>
-<button type="button" class="prombtn" id="rappelBtn" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 6h16v12H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M4 7l8 6 8-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Me rappeler par e-mail la veille</span></button>
 </div>
 <dl class="recap"></dl>
 <button class="close" type="button" data-close>Terminer</button>
@@ -345,7 +344,7 @@ h2{font:700 19px/1.2 Outfit,sans-serif;margin:0 0 4px}
 <script src="assets/dateheure.js"></script>
 <script src="assets/vendor/libphonenumber-max-1.13.18.js"></script>
 <script>
-const APP_VERSION="20261211140318";
+const APP_VERSION="20261211144516";
 {
 const TYPES={
  perso:{rate:.66,label:"Particulier",sub:"Grâce à la réduction d'impôt de 66 %, votre don vous coûte trois fois moins.",
@@ -589,7 +588,7 @@ async function submit(e){
   ov.querySelectorAll(".nm").forEach(x=>x.textContent=name);
   ov.querySelector(".okLead").textContent=`Votre promesse de don de ${eur(st.amount)} est bien enregistrée.`;
   ov.querySelector(".pm").textContent=`Virement prévu le ${frDate(dv)}. Le RIB d'IMAR-ONG vous est envoyé par e-mail : indiquez la référence ${ref} dans le libellé.`;
-  $("promBox").hidden=false;$("rappelBtn").setAttribute("aria-pressed","false");$("rappelBtn").querySelector("span").textContent="Me rappeler par e-mail la veille";
+  $("promBox").hidden=false;
   promCtx={ref,date:dv,montant:st.amount,cid:st.cid};
   const dl=ov.querySelector(".recap");dl.textContent="";
   rows.concat([["Virement prévu",frDate(dv)]]).forEach(([k,v])=>{const dt=document.createElement("dt");dt.textContent=k;const dd=document.createElement("dd");dd.textContent=v;dl.append(dt,dd)});
@@ -635,10 +634,6 @@ $("icsBtn").addEventListener("click",()=>{if(!promCtx)return;
   "BEGIN:VALARM","TRIGGER:-PT0M","ACTION:DISPLAY","DESCRIPTION:Virement IMAR-ONG","END:VALARM","END:VEVENT","END:VCALENDAR"].join("\r\n");
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([ics],{type:"text/calendar"}));a.download=`promesse-${promCtx.ref}.ics`;document.body.append(a);a.click();a.remove();
  setTimeout(()=>URL.revokeObjectURL(a.href),5000)});
-$("rappelBtn").addEventListener("click",()=>{const b=$("rappelBtn"),on=b.getAttribute("aria-pressed")!=="true";b.setAttribute("aria-pressed",String(on));
- b.querySelector("span").textContent=on?"Rappel par e-mail programmé la veille ✓":"Me rappeler par e-mail la veille";
- if(promCtx){promCtx.rappel=on;if(BASE&&promCtx.cid)appel("rappel_promesse",{p_client_id:promCtx.cid,p_oui:on}).catch(()=>{
-  b.setAttribute("aria-pressed",String(!on));b.querySelector("span").textContent="Rappel indisponible pour l'instant, réessayez";})}});
 let lastFocus=null;
 function openOv(ov){lastFocus=document.activeElement;ov.classList.add("on");document.body.style.overflow="hidden";setTimeout(()=>{const b=ov.querySelector(".step.on button,.close");b&&b.focus()},50)}
 function closeOv(ov,done){ov.classList.remove("on");document.body.style.overflow="";if(done)reset();else if(lastFocus)lastFocus.focus()}
