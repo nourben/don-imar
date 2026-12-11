@@ -138,7 +138,11 @@ td .amt{font-size:17px}
     c.querySelector("#paillettes").onchange = async (e) => { const on = e.target.checked; if ((await E.rpc("regler", { p: { paillettes: on } })).error) e.target.checked = !on; else E.toast(on ? "Paillettes activées" : "Paillettes coupées"); };
     c.querySelector("#modeProm").onchange = async (e) => { const on = e.target.checked; if ((await E.rpc("regler", { p: { mode_promesses: on } })).error) e.target.checked = !on; else E.toast(on ? "Mode promesses activé" : "Mode promesses désactivé"); };
     c.querySelector("#ong").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; onglet = b.dataset.o; pages[onglet] = 1; c.querySelectorAll("#ong button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); rendu(); };
-    const tous = async (oui) => { const nat = onglet === "dons" ? "don" : "promesse"; for (const d of E.dons.filter((d) => d.nature === nat && (oui ? ["valide_final", "saisie_regie"].includes(d.statut) : d.statut === "affiche"))) await E.rpc("afficher_camembert", { p_id: d.id, p_oui: oui }); };
+    // Un seul passage à la fois (double appui = 2e passage sur une liste pas encore rafraîchie) ; boutons grisés pendant l'envoi.
+    let enCours = false;
+    const tous = async (oui) => { if (enCours) return; enCours = true; const bs = [c.querySelector("#toutAff"), c.querySelector("#rienAff")]; bs.forEach((b) => { b.disabled = true; });
+      try { const nat = onglet === "dons" ? "don" : "promesse"; for (const d of E.dons.filter((d) => d.nature === nat && (oui ? ["valide_final", "saisie_regie"].includes(d.statut) : d.statut === "affiche"))) await E.rpc("afficher_camembert", { p_id: d.id, p_oui: oui }); }
+      finally { enCours = false; bs.forEach((b) => { b.disabled = false; }); } };
     c.querySelector("#toutAff").onclick = () => tous(true);
     c.querySelector("#rienAff").onclick = () => tous(false);
     // Saisie manuelle : clic sur la ligne = fenêtre de correction.
