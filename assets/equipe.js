@@ -396,11 +396,13 @@
       }
       this.affectations = affectations;
       // Un paiement en ligne en attente n'est pas encore un don : il ne « sonne » qu'une fois payé (ou passé au terminal).
-      const reels = dons.filter((d) => d.statut !== "attente_paiement"), premier = !this._vu; this._vu = true;
+      // Paiement en ligne échoué / abandonné / expiré : le don n'est pas enregistré, mais il reste visible dans « Supprimés »
+      // avec le motif écrit par la base (Ben 12/12). Côté écran, il est traité comme un don supprimé.
+      dons = (dons || []).map((d) => d.statut === "paiement_echoue" ? { ...d, statut: "annule", echec_paiement: true, annule_par: d.annule_par || "Paiement en ligne (Mollie)",
+        annule_le: d.annule_le || d.modifie_le || d.cree_le, motif_annulation: d.motif_annulation || "Échec du paiement en ligne Mollie. Aucun débit, don non enregistré." } : d);
+      const reels = dons.filter((d) => d.statut !== "attente_paiement" && !d.echec_paiement), premier = !this._vu; this._vu = true;
       const nouveaux = premier ? [] : reels.filter((d) => !this.connu.has(d.id));
       reels.forEach((d) => this.connu.add(d.id));
-      // Paiement en ligne échoué / abandonné : le don n'est pas enregistré, il n'apparaît nulle part.
-      dons = (dons || []).filter((d) => d.statut !== "paiement_echoue");
       this.dons = dons; this.reglages = reglages;
       this._rendu?.({ nouveaux });
       if (nouveaux.length && this._alerte !== false) {

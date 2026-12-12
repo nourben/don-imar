@@ -409,6 +409,32 @@ begin
   end if;
 end $$;
 
+-- Paiement en ligne échoué (refusé, annulé, expiré chez Mollie, ou Mollie indisponible) : le don n'est pas effacé,
+-- il apparaît dans « Supprimés » (suivi) avec un motif clair (Ben 12/12). S'il est retenté ou passé au terminal, il en ressort.
+create or replace function public._motif_echec() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v text;
+begin
+  if new.statut = 'paiement_echoue' and (tg_op = 'INSERT' or old.statut is distinct from 'paiement_echoue') then
+    select p.statut into v from paiements p where p.don_id = new.id order by p.cree_le desc limit 1;
+    new.annule_le := now(); new.annule_par := 'Paiement en ligne (Mollie)';
+    new.motif_annulation := case
+      when v is null then 'Échec du paiement en ligne Mollie : service de paiement indisponible au moment du don. Aucun débit, don non enregistré.'
+      when v = 'EXPIRED' then 'Échec du paiement en ligne Mollie : paiement non terminé à temps, expiré chez Mollie. Aucun débit, don non enregistré.'
+      else 'Échec du paiement en ligne Mollie : paiement refusé par la banque ou abandonné par le donateur. Aucun débit, don non enregistré.' end;
+  elsif tg_op = 'UPDATE' and old.statut = 'paiement_echoue' and new.statut not in ('paiement_echoue','annule') then
+    new.annule_le := null; new.annule_par := null; new.motif_annulation := null;   -- nouvel essai, terminal ou finalement payé
+  end if;
+  return new;
+end $$;
+revoke all on function public._motif_echec() from public, anon, authenticated;
+drop trigger if exists dons_motif_echec on public.dons;
+create trigger dons_motif_echec before insert or update of statut on public.dons for each row execute function public._motif_echec();
+-- Échecs déjà présents (avant cette version) : même motif.
+update public.dons d set annule_le = coalesce(d.modifie_le, d.cree_le), annule_par = 'Paiement en ligne (Mollie)',
+  motif_annulation = 'Échec du paiement en ligne Mollie (paiement refusé, abandonné, expiré ou Mollie indisponible). Aucun débit, don non enregistré.'
+ where d.statut = 'paiement_echoue' and d.motif_annulation is null;
+
 -- Le donateur abandonne le paiement en ligne : son don passe au terminal d'un bénévole (preuve : client_id, connu de son seul téléphone).
 create or replace function public.passer_au_terminal(p_client_id uuid) returns void
 language plpgsql security definer set search_path = public as $$

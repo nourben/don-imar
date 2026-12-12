@@ -118,7 +118,7 @@ body:has(.alertes:not(:empty)) .toasts{bottom:calc(16px + min(33vh, var(--hA, 0p
   const aTraiter = (d) => d.statut === "enregistre" && !d.paiement_en_ligne;
   // Paiements en ligne en attente chez Mollie (« dons fantômes ») : visibles grisés dans « À traiter », sans aucune action possible.
   // Sélecteur activé par défaut, pour repérer ceux qui restent bloqués.
-  let fantomes = localStorage.getItem("suivi-fantomes") !== "0";
+  let fantomes = localStorage.getItem("suivi-fantomes2") === "1";   // décochée par défaut (Ben 12/12)
   const enAttente = (d) => d.statut === "attente_paiement";
   const VUES = { a_traiter: ["À traiter", (d) => aTraiter(d) || (fantomes && enAttente(d))], a_valider: ["À valider", (d) => d.statut === "valide_benevole"],
     valides: ["Validés", (d) => ["valide_final", "saisie_regie", "affiche"].includes(d.statut)], tous: ["Tous", (d) => d.statut !== "annule" && (fantomes || !enAttente(d))],
@@ -191,7 +191,7 @@ body:has(.alertes:not(:empty)) .toasts{bottom:calc(16px + min(33vh, var(--hA, 0p
       c.querySelector("#vue").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; f.vue = b.dataset.v; c.querySelectorAll("#vue button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); rendu(); };
       const op = c.querySelector("#opts"); op.open = localStorage.getItem("suivi-options") === "1";
       op.addEventListener("toggle", () => localStorage.setItem("suivi-options", op.open ? "1" : ""));
-      c.querySelector("#fantomes").onchange = (e) => { fantomes = e.target.checked; localStorage.setItem("suivi-fantomes", fantomes ? "1" : "0"); rendu(); };
+      c.querySelector("#fantomes").onchange = (e) => { fantomes = e.target.checked; localStorage.setItem("suivi-fantomes2", fantomes ? "1" : "0"); rendu(); };
       c.querySelector("#moyen").onchange = (e) => { f.moyen = e.target.value; rendu(); };
       c.querySelector("#q").oninput = (e) => { f.q = e.target.value; rendu(); };
       c.querySelector("#liste").onclick = (e) => {
