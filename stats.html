@@ -92,7 +92,7 @@ table.t th.n{text-align:right}
   const duree = (ms) => { const s = Math.round(ms / 1000); return s < 60 ? s + " s" : Math.floor(s / 60) + " min " + String(s % 60).padStart(2, "0") + " s"; };
   const PERIODES = { jour: "Aujourd'hui", h24: "24 dernières heures", j7: "7 derniers jours", j30: "30 derniers jours", tout: "Depuis le début" };
   let periode = localStorage.getItem("stats-periode") || "j7", evts = [], charge = false, mesureFrise = "montant", grain = localStorage.getItem("stats-grain") || "auto";
-  const PAGES = { don: "Formulaire de don", promesse: "Promesse de don", suivi: "Suivi des dons", regie: "Régie", ecran: "Grand écran", admin: "Admin", stats: "Statistiques" };
+  const PAGES = { don: "Formulaire de don", promesse: "Promesse de don", suivi: "Suivi des dons", regie: "Régie", ecran: "Grand écran", ecran_nuit: "Grand écran (nuit)", admin: "Admin", stats: "Statistiques" };
   const ETAPES = {
     don: [["arrivee", "Arrivée sur la page"], ["montant", "Montant choisi"], ["table", "Table choisie"], ["moyen", "Moyen de paiement choisi"], ["coordonnees", "Coordonnées commencées"], ["validation", "Clic sur Valider"], ["envoye", "Don enregistré"]],
     promesse: [["arrivee", "Arrivée sur la page"], ["montant", "Montant choisi"], ["table", "Table choisie"], ["date", "Date du virement choisie"], ["coordonnees", "Coordonnées commencées"], ["validation", "Clic sur Valider"], ["envoye", "Promesse enregistrée"]],

@@ -8,6 +8,7 @@
     admin: '<circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
     stats: '<path d="M3 20h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M5 16l4-5 4 3 6-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
     guide: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H20v3H6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
+    ecran_nuit: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
     regie: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   };
   const PAGES = [
@@ -16,6 +17,7 @@
     { k: "promesse", href: "index.html?promesse", t: "Promesse de don" },
     { grp: "Équipe" },
     { k: "ecran", href: "ecran.html", t: "Grand écran", lock: false },
+    { k: "ecran_nuit", href: "ecran_nuit.html", t: "Grand écran (nuit)", lock: false },
     { k: "suivi", href: "suivi.html", t: "Suivi des dons", lock: true },
     { k: "regie", href: "regie.html", t: "Régie", lock: true },
     { k: "admin", href: "admin.html", t: "Admin", lock: true },
@@ -30,7 +32,7 @@
   // Version publique (Cloudflare, domaine de l'asso) : la page de don s'affiche seule, sans barre latérale.
   // Idem pour le grand écran. La barre reste sur GitHub Pages (version équipe), en local, et sur les autres pages équipe.
   const equipeVisible = /(^|\.)github\.io$/.test(location.hostname) || /^(localhost|127\.0\.0\.1|)$/.test(location.hostname);
-  if (!equipeVisible && ["don", "promesse", "ecran"].includes(courante)) return;
+  if (!equipeVisible && ["don", "promesse", "ecran", "ecran_nuit"].includes(courante)) return;
 
   function lien(p) { return `<a href="${p.href}" class="k-${p.k}"${p.k === courante ? ' aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true">${ic[p.k]}</svg>${p.t}${p.lock ? '<span class="lock" title="Accès réservé">🔒</span>' : ""}</a>`; }
   const nav = document.createElement("nav");
